@@ -21,12 +21,12 @@ mindmap
       Abhängigkeits-Preflight
       Publish über Dev Endpoint
       ASINST und Fkh
-    Support
-      Live-Daten BC Online
+    BC Data Access
+      Kundendaten BC Online
       nur lesend
       App wird wieder entfernt
     Toolkit
-      Channels edge und branch
+      Channel branch für eigene Erweiterungen
       aldc.yaml in .github
       Auto-Migration
 ```
@@ -36,8 +36,8 @@ mindmap
 | **BCQuality als Workstation-Ressource** | Ein Clone für alle Projekte; Agents finden ihn immer, die Projektsuche bleibt sauber. |
 | **AL MCP** (`al-mcp`) | Copilot baut, kompiliert, publiziert und testet direkt — gegen das Ziel, das du gewählt hast. |
 | **Deploy-Run-Verify** | Fehlende Abhängigkeiten werden vor dem Publish erkannt; MS-Testbibliotheken kommen automatisch. |
-| **BC-Datenzugriff** | `@AL Triage` liest bei Support-Fällen echte Kundendaten aus BC Online — nur lesend, mit Bestätigung. |
-| **Release-Channels** | Pilot-Rechner können `edge` oder einen Branch testen, ohne auf ein Release zu warten. |
+| **BC Data Access** | Echte Kundendaten aus BC Online lesen — nur lesend, mit Bestätigung; im normalen Copilot-Chat oder mit `@AL Triage`. |
+| **Release-Channels** | Mit `branch` testest du eigene Erweiterungen am Toolkit in deinem Projekt, ohne auf ein Release zu warten. |
 
 ---
 
@@ -51,9 +51,21 @@ flowchart LR
    D --> E["AL-Repos:<br/>Select AL Target"]
 ```
 
-**Erst die Extension, dann das Toolkit.** Das Workspace-File enthält danach den virtuellen Root
-`aldc-external:/`, den nur Extension ≥ 0.3.0 bereitstellt. Die Extension bietet ihr eigenes Update
-deshalb immer vor dem Toolkit-Update an.
+**Erst die Extension, dann das Toolkit — die Extension schlägt genau diese Reihenfolge selbst vor.** Beim
+Start bietet sie immer zuerst ihr eigenes Update an, danach das Toolkit-Update. Grund: Das Workspace-File
+enthält danach den virtuellen Root `aldc-external:/`, den nur Extension ≥ 0.3.0 bereitstellt.
+
+### MCP-Server — einmal pro Rechner
+
+| Server | Wofür | Einrichtung |
+|---|---|---|
+| `microsoft-learn` | Microsoft-Dokumentation (BC, AL, Azure) | manuell, ohne Anmeldung |
+| `context7` | aktuelle Doku zu Bibliotheken und Frameworks | manuell, ohne Anmeldung |
+| `ado` | Azure DevOps: Work Items, Pull Requests | manuell, einmal mit Entra anmelden |
+| `al-mcp` | Build, Compile, Publish, Tests | automatisch durch die Extension |
+
+Einrichtung: `MCP: Open User Configuration` → Einträge aus **Copy Recommended MCP Server Entries** einfügen.
+Fallback für ADO: Azure CLI.
 
 ---
 
@@ -93,14 +105,17 @@ flowchart LR
    C -.-> D
 ```
 
-| Stufe | Tools | Freigabe |
-|---|---|---|
-| 1 | `al_compile`, `al_build`, Diagnostics, Symbole | keine |
-| 2 | `al_publish`, `al_run_tests` gegen das gewählte Ziel | Umgebung 1× pro Spec + VS-Code-Bestätigung je Aufruf |
-| 3 | `Recreate` / `forceUpgrade` oder fremdes Ziel | explizit pro Aufruf |
+| Stufe | Was passiert | Risiko | Du tust |
+|---|---|---|---|
+| 1 · Lokal | `al_compile`, `al_build`, Diagnostics, Symbole | keins | nichts |
+| 2 · Eigenes Ziel | normaler `al_publish` / `al_run_tests` auf **deinem** gewählten Ziel | Ziel ändert sich, Daten bleiben | Umgebung 1× pro Spec bestätigen, dann jeden Aufruf im VS-Code-Dialog |
+| 3 · Gefährlich | Publish mit `Recreate` / `forceUpgrade` **oder** ein anderes Ziel | Daten können verloren gehen, fremde Umgebung | Agent stoppt, erklärt die Folgen, wartet auf dein ausdrückliches Ja |
 
-Der Server startet automatisch im AL-Workspace und startet neu, wenn Ziel, Credential, AL-Extension oder
-Toolkit wechseln. Ohne gültiges Ziel: nur Build/Compile.
+Stufe 2 bestätigst du routinemässig, Stufe 3 entscheidest du bewusst.
+
+Fehlt das Ziel oder ist es ungültig, rät der Agent nicht: Er zeigt die Konfigurationen und schreibt die
+Auswahl erst nach deiner Antwort. Der Server startet automatisch im AL-Workspace und startet neu, wenn Ziel,
+Credential, AL-Extension oder Toolkit wechseln. Ohne gültiges Ziel: nur Build/Compile.
 
 ---
 
@@ -121,14 +136,17 @@ flowchart LR
 
 ---
 
-## 4 · Support-Fälle mit Live-Daten (BC Online)
+## 4 · BC Data Access (BC Online, nur lesend)
+
+Nutzbar im **normalen Copilot-Chat** (Agent-Modus; Copilot lädt den Skill selbst, wenn eine Frage echte
+Kundendaten braucht) oder mit **`@AL Triage`**, der es bei der Diagnose aktiv anbietet.
 
 ```mermaid
 sequenceDiagram
    actor Dev as Entwickler
-   participant T as AL Triage
+   participant T as Copilot / AL Triage
    participant BC as BC Online (Kunde)
-   Dev->>T: Problem schildern
+   Dev->>T: Frage oder Problem schildern
    T->>Dev: Browser-Anmeldung (eigenes Konto)
    T->>Dev: Tenant, Umgebung, Typ, Mandant, Zweck bestätigen?
    Dev->>T: Ja
@@ -136,22 +154,50 @@ sequenceDiagram
    T->>BC: Tabellen abfragen
    BC-->>T: Datensätze
    T->>BC: App und Daten entfernen
-   T->>Dev: Diagnose mit Belegen (Tabelle, Schlüssel)
+   T->>Dev: Antwort mit Belegen (Tabelle, Schlüssel)
 ```
 
 Sandbox **und** Produktion, ausschliesslich lesend, max. 1000 Zeilen pro Tabelle. Nicht für OnPrem/Fkh
 (dafür AL MCP).
 
+**Ausblick:** Der Business Central MCP Server bringt ab **BC 29** eigene *Data Query Tools*. Wir prüfen sie,
+sobald eine Umgebung mit BC 29 verfügbar ist; die Helfer-App bleibt dann für ältere Versionen.
+
 ---
 
-## 5 · Toolkit-Verteilung
+## 5 · Übersetzung (XLIFF) — KI übersetzt, du prüfst
+
+```mermaid
+flowchart LR
+   S["Sync<br/>neue Texte"] --> R["Bekannte Texte<br/>automatisch"] --> K["KI übersetzt den Rest<br/>„benötigt Überarbeitung“"]
+   K --> P["Review in PoEdit<br/>(du)"] --> V{"Validate:<br/>alles freigegeben?"}
+   V -- "ja" --> OK["PR"]
+   V -- "nein" --> P
+```
+
+Eine KI-Übersetzung ist ein Vorschlag, keine Freigabe. Ohne dein Review blockiert die Validierung den PR.
+
+**Review in PoEdit:**
+
+1. `.xlf` in PoEdit öffnen — KI-Übersetzungen sind als „benötigt Überarbeitung“ markiert und erscheinen gelb.
+2. Gelbe Zeilen durchgehen, bei Bedarf korrigieren.
+3. Geprüfte Zeilen markieren, `Strg+U` (oder *Bearbeiten → Übersetzung benötigt Überarbeitung*) → Markierung entfernt.
+4. Speichern und dem Agent „Review fertig“ melden; er führt die Validierung aus.
+
+---
+
+## 6 · Toolkit-Verteilung
 
 | Channel | Folgt | Für |
 |---|---|---|
 | `release` (Standard) | neuestes freigegebenes Tag | alle |
 | `pinned` | eine feste Version | Sonderfälle |
 | `edge` | Branch `aproda` | Pilot |
-| `branch` | `aprodaAldc.branchName` | Pilot eines Feature-Branches |
+| **`branch`** | **dein Branch** (`aprodaAldc.branchName`) | **eigene Erweiterungen und Tests mit ALDC** |
+
+**Eigene Erweiterungen:** Branch anlegen (Vorschlag: `feature/<kürzel>/<beschreibung>`), Channel `branch`
+wählen und im eigenen Projekt testen. Ist es für alle nützlich, bitte einen Pull Request auf `aproda` —
+wir schauen gemeinsam, wie es am besten integriert wird.
 
 `edge`/`branch` umgehen das Release-Gate; ein Rechner läuft immer auf **einem** Channel.
 
@@ -171,11 +217,22 @@ Committen: Workspace-Datei, `.external/README.md`, `.gitignore`.
 
 ---
 
-## 6 · Kleiner, aber wichtig
+## 7 · BugFixes und Optimierungen
 
-- Agents und Prompts: 9 von 11 Agents auf **Claude Sonnet 5.5**; Tool-Listen mit semantischer Navigation und `#bcquality`.
+**BugFixes**
+
+- BCQuality: kein doppelter Clone mehr, keine Pfad-Schleife der Junction auf sich selbst.
+- `Start AL MCP Server` wirkt im manuellen Modus schon beim ersten Klick.
+- Eine Junction auf einem Netzlaufwerk bricht *Apply Toolkit* nicht mehr ab (Warnung statt Fehler).
+- Sync übersieht keine Dateien mehr, die direkt in einem Ordner liegen (`**/`-Muster).
+- Workspace-Migration behält Kommentare und Formatierung und legt vor dem ersten Umschreiben ein Backup an.
+
+**Optimierungen**
+
+- 9 von 11 Agents auf **Claude Sonnet 5.5**; Tool-Listen mit semantischer Navigation und `#bcquality`.
 - `aldc-validate`: neue Prüfung `agentToolCasing` (falsch geschriebene Tool-Publisher fallen sonst still aus).
-- XLIFF-Tool: robuster unter Strict Mode, findet `alc.exe` versionsrichtig.
+- Deploy-Run-Verify: lesbare Meldungen mit Hinweis bei Compile-, Login- und Verbindungsfehlern statt roher Exceptions.
+- `alc.exe` wird versionsrichtig gefunden (DRV und XLIFF-Tool); XLIFF-Tool robuster unter Strict Mode.
 - Extension: TLS-Prüfung für Kindprozesse wieder aktiv; jeder übersprungene Startup-Abgleich wird geloggt.
 
 ---
@@ -185,5 +242,6 @@ Committen: Workspace-Datei, `.external/README.md`, `.gitignore`.
 - [ ] **Check for Extension Updates** → 0.3.2 installieren, neu laden
 - [ ] **Check for Updates** → **Apply Toolkit to Project (per Repo)**
 - [ ] Workspace-Datei, `.external/README.md`, `.gitignore` committen
-- [ ] AL-Repos: **Select AL Target** (+ **Store Credential** bei Fkh)
+- [ ] MCP-Server `microsoft-learn`, `context7`, `ado` eingerichtet
+- [ ] AL-Repos: **Select AL Target** (+ **Store Credential for AL Target** bei Fkh)
 - [ ] Optional: **Show BCQuality Status** — Statusleiste zeigt *aktiv*
