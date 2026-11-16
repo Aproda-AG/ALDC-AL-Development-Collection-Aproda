@@ -15,17 +15,18 @@ What the Aproda layer adds on top of upstream ALDC:
 
 | Feature | Description |
 |---------|-------------|
-| **ADO work item integration** | `skill-aproda-ado` — maps ADO work items to `req_name`, plans folder, and document headers; controlled Azure CLI operations fetch work item/PR context and create a PR / update a work item after HITL approval |
-| **Deploy-Run-Verify Cycle** | `skill-aproda-deploy-run-verify` — publish → sync → deploy → run → review cycle for on-premises BC instances (VALIDATED, 27/27 green) |
-| **AL MCP integration** | `skill-aproda-al-mcp` — level-1 AL MCP access (`altool launchmcpserver`): `aldc.local.json` target selection, shared library, starter, tool tiers; E-010 phase 2, D-53, synthetic tests only so far |
-| **BC data access (support/RCA)** | `skill-aproda-bc-data-access` — reads live data of a customer's BC SaaS environment (sandbox or production, read-only): browser sign-in, a session-lived helper app installed and removed through the Automation API behind an identity guard; wired into `al-triage`; E-012, D-55. App source fork-only in `tools/aproda-bc-data-access/` |
-| **Fkh transport** | `skill-aproda-fkh` — verified Fkh target resolution (`fkh listcontainers`), app-state inspection (`fkh getappinfo`), recovery and the credential store; since E-010 the DRV engine publishes to Fkh through the same Dev Endpoint chain as ASINST (`altool publishapp` → direct POST, D-53), no longer through `fkh publishapp` (D-36 path 26/26 live, historical) |
+| **ADO work item integration** | `skill-aproda-ado` — maps ADO work items to `req_name`, plans folder, and document headers; reads work item/PR context through the Azure DevOps MCP Server (Azure CLI fallback) and creates a PR / updates a work item only after HITL approval |
+| **Deploy-Run-Verify Cycle** | `skill-aproda-deploy-run-verify` — build → dependency preflight → publish → sync → run tests → review against on-premises BC (ASINST) and Fkh containers; every publish goes through the Dev Endpoint (`altool publishapp`, fallback direct POST); a missing target dependency stops the run — Microsoft test libraries are installed automatically from the BC DVD, everything else is an HITL offer (D-51/D-52) |
+| **AL MCP integration** | `skill-aproda-al-mcp` + the extension's `al-mcp` server — level-1 AL MCP access (`altool launchmcpserver`): per-developer target selection in `aldc.local.json`, SRP-safe starter, tool tiers (compile/build/inspect ungated, publish/test after environment acknowledgement and per-call confirmation); D-53, live-validated on ASINST and Fkh |
+| **BC data access (support/RCA)** | `skill-aproda-bc-data-access` — reads live data of a customer's BC SaaS environment (sandbox or production, read-only): browser sign-in, a session-lived helper app installed and removed through the Automation API behind an identity guard; wired into `al-triage`; D-55, live-validated. App source fork-only in `tools/aproda-bc-data-access/` |
+| **BCQuality access** | The extension resolves the workstation's BCQuality clone (probe-verified), serves it to agents through the `#bcquality` tool and to the Explorer through the constant virtual workspace root `.external` (`aldc-external:/`); nothing of the clone is compiled or searched (D-49/D-54) |
+| **Fkh transport** | `skill-aproda-fkh` — verified Fkh target resolution (`fkh listcontainers`), app-state inspection (`fkh getappinfo`), recovery and the credential store; publishing to Fkh uses the same Dev Endpoint chain as ASINST (D-53) |
 | **AI translation workflow (XLIFF)** | `skill-translate` + `tools/aproda-ps-xliffsync/` — tiered Adaptive Waterfall for XLIFF translation (Stage 0 delegated batch translation with a PoEdit approval gate; Stage 1 deterministic invariant/memory resolution); Stage 0/1 VALIDATED against a real BC app |
 | **HITL Validation instruction** | Auto-applied guardrail that wires the Deploy-Run-Verify Cycle into the HITL Validation phase |
 | **Layer meta-skill** | `skill-aproda-aldc` — explains and extends the Aproda customization layer itself; entry to `site-profile.aproda.md` |
 | **Steward guardrail** | HITL instruction that triggers on any proposed layer edit — all changes require explicit confirmation |
 | **Doc-update workflow** | `/al-doc-update` — updates living documentation after implementation; integrated into `al-developer` and `al-conductor` |
-| **VS Code extension** | `tools/aproda-vscode-extension/` — guided in-workspace initialization, managed layer cache, BCQuality setup, validation, and internal VSIX updates |
+| **VS Code extension** | `tools/aproda-vscode-extension/` — guided setup walkthrough, managed toolkit cache with release channels, project apply/update with layout migration, BCQuality resolver + `.external` mount, AL MCP server provider, chat tools `#aldcConfiguration` / `#bcquality` / `#startAlMcp`, validation, and internal VSIX self-update |
 | **Release skill** | `skills/skill-aproda-aldc-release/` — fork-maintainer-only release governance for the layer and internal VSIX |
 | **Overlay sync tool** | `tools/aproda-sync/` — allowlist-driven syncer to push/pull the layer between fork and projects (`Start-InitNewProject`, `Start-Pull`, `Start-Push`) |
 | **Site profile** | `.github/site-profile.aproda.md` — concrete infrastructure facts (K: drive, NST servers, SRP, remote-PS) |
@@ -38,32 +39,33 @@ What the Aproda layer adds on top of upstream ALDC:
 > - ⚠️ (Noch) nicht kompatibel mit ACT (Aproda Copilot Template) von Antionio. **Nicht getestet und nicht empfohlen, beides gleichzeitig in einem Repo zu verwenden**
 
 ```mermaid
-flowchart LR
-   A["Install internal\nAproda ALDC VSIX"] --> B["Open target Git repository\nin VS Code"]
-   B --> C["Aproda ALDC:\nOpen Get Started"]
-   C --> D["Configure Settings\nmanaged cache + BCQuality"]
-   D --> E["Preview Update Changes"]
-   E --> F["Apply Layer to Project"]
-   F --> G["Install / Update BCQuality"]
-   G --> H["Set up Azure CLI\n(one-time per workstation)"]
-   H --> I["Validate Installation"]
-   I --> J["Read the onboarding guide"]
+flowchart TB
+   subgraph R1["1 · Install and apply"]
+      direction LR
+      A["Install internal<br/>Aproda ALDC VSIX"] --> B["Open target<br/>Git repository"] --> C["Open Get Started"] --> D["Configure Settings"] --> E["Apply Toolkit<br/>to Project"] --> F["Install / Update<br/>BCQuality"]
+   end
+   subgraph R2["2 · Connect and verify"]
+      direction LR
+      G["Set up recommended<br/>MCP servers"] --> H["Set up<br/>Azure CLI"] --> I["Validate<br/>Installation"] --> J["Read the<br/>onboarding guide"] --> K["AL repos:<br/>Select AL Target"]
+   end
+   R1 --> R2
 ```
 
-The internal **Aproda ALDC** extension is the standard path for initializing and updating an open project repository. It owns a managed local cache of this fork, so project developers do not clone the fork themselves.
+The internal **Aproda ALDC** extension is the standard path for initializing and updating an open project repository. It owns a managed local cache of this fork, so project developers do not clone the fork themselves. Every workstation that opens an initialized project needs the extension: the project's `.external` workspace root is served by it.
 
 1. Install the internal VSIX as described in [the extension README](../tools/aproda-vscode-extension/README.md#internal-installation).
 2. Open the target Git repository in VS Code.
-3. On first activation, select **Open Get Started** in the notification, then run **Configure Settings** in the native walkthrough.
-4. Run **Preview Update Changes** and review the result. Run **Apply Layer to Project** only after confirming the preview.
-5. Run **Install / Update BCQuality** when the walkthrough reaches that step. The wizard proposes a shared, standalone `BCQuality-Aproda` location outside project repositories.
-6. Follow the walkthrough's **Set up recommended MCP servers** step (one-time per workstation) so `skill-aproda-ado` can use the Azure DevOps MCP Server — see [Recommended MCP servers](#recommended-mcp-servers-one-time-per-workstation) below.
-7. Follow the walkthrough's **Azure CLI setup** step (one-time per workstation, recommended fallback) so `skill-aproda-ado`'s az-CLI fallback works when MCP isn't reachable — see [Azure CLI setup](#azure-cli-setup-one-time-per-workstation) below.
-8. Run the walkthrough's **Validate Installation** step. If it fails, use **Environment Diagnostics** or **Show Log** to troubleshoot.
+3. On first activation, select **Open Get Started** in the notification, then run **Configure Settings** in the native walkthrough (developer root, toolkit source, channel, BCQuality location, toolkit update checks).
+4. Run **Apply Toolkit to Project (per Repo)**. Run **Preview Update Changes** first to see the pending changes without writing anything. On a project with an older layout, Apply shows a migration preflight and asks before migrating.
+5. Run **Install / Update BCQuality** (one-time per workstation). It reuses a clone the resolver already verifies; otherwise it proposes `<developer root>/BCQuality-Aproda` and asks before cloning.
+6. Follow **Set up recommended MCP servers** (one-time per workstation) so `skill-aproda-ado` can use the Azure DevOps MCP Server — see [Recommended MCP servers](#recommended-mcp-servers-one-time-per-workstation).
+7. Follow **Set up Azure CLI for ADO integration** (one-time per workstation, recommended fallback) — see [Azure CLI setup](#azure-cli-setup-one-time-per-workstation).
+8. Run **Validate Installation**. If it fails, use **Environment Diagnostics** or **Show Log**.
+9. In a repository with AL projects: run **Select AL Target** to choose the `launch.json` configuration the AL MCP server and the Deploy-Run-Verify Cycle use; for `UserPassword` targets also run **Store Credential for AL Target** — see [AL MCP and the AL target](#al-mcp-and-the-al-target-per-repository).
 
-For later changes, use **Check for Updates** and **Check for Extension Updates**.
+**At startup** the extension checks for a newer VSIX first and for a newer toolkit second (at most once per `startupCheck.intervalHours` per repository), reconciles the BCQuality mount and the workspace file, and starts the AL MCP server in AL workspaces (`aprodaAldc.alMcp.start: auto`). A status-bar item shows whether BCQuality is active.
 
-For the full command reference, see [VS Code commands](#vs-code-commands) below.
+For the full command and settings reference, see [VS Code commands](#vs-code-commands) and [VS Code settings](#vs-code-settings) below.
 
 ### VS Code commands
 
@@ -72,18 +74,41 @@ All commands are available via the Command Palette (`Aproda ALDC: …`). Source 
 | Command | Function |
 |---------|----------|
 | **Open Get Started** | Opens the native VS Code walkthrough (configure → apply toolkit → install BCQuality → set up recommended MCP servers → Azure CLI setup → validate installation → read onboarding). |
-| **Configure Settings** | Configures developer root, toolkit source/channel, BCQuality location, and toolkit/extension update checks. |
-| **Apply Toolkit to Project** | Initializes or updates the current repository from the managed toolkit cache (overlay-only, never deletes project files). |
+| **Configure Settings** | Configures developer root, toolkit source (managed cache or local fork), channel (`release` / `edge` / `pinned`), BCQuality location, and toolkit update checks. |
+| **Apply Toolkit to Project (per Repo)** | Initializes or updates the current repository from the managed toolkit cache (overlay-only, never deletes project files); migrates an older project layout after confirmation. |
 | **Preview Update Changes** | Calculates pending toolkit changes for the project without modifying anything. |
-| **Install / Update BCQuality** | Installs or updates the central, standalone `BCQuality-Aproda` clone and reconciles project workspace roots/settings. |
-| **Check for Updates** | Compares the project's installed `aldc.yaml → aproda.layerVersion` against the latest tagged fork release. |
+| **Check for Updates** | Checks the project's toolkit against the configured channel: `release` compares `aldc.yaml → aproda.layerVersion` with the latest tagged release; `edge` / `branch` compare the applied commit (`aproda.appliedRef`) with the tip of `aproda` / `aprodaAldc.branchName`; `pinned` and a local-fork source report no updates. |
 | **Check for Extension Updates** | Checks for a newer internal VSIX release and offers to sign in, download, install, and reload. |
+| **Install / Update BCQuality** | Installs (after confirmation) or updates (`git pull --ff-only`) the workstation's standalone `BCQuality-Aproda` clone and reconciles the `.external` mount. |
+| **Show BCQuality Status** | Shows the resolver chain (every candidate with its verdict), the resolved clone next to the declared `aldc.yaml` value, the mount mode and the junction state. |
+| **Reveal BCQuality Clone** | Opens the resolved clone in the OS file manager. |
+| **Select AL Target** | Lists every `launch.json` configuration with a `server` and writes the selection to the git-ignored `aldc.local.json`; configurations with blocking issues are shown with their issue codes and cannot be selected. |
+| **Store Credential for AL Target** | For `UserPassword` targets: opens a terminal prompt (`Get-Credential`) and saves the credential in the Fkh credential store; the extension never sees the password. |
+| **Start AL MCP Server** / **Restart AL MCP Server** | Starts or restarts the extension-provided `al-mcp` server for the repository's AL projects. |
 | **Validate Installation** | Runs the `aldc-validate` compliance checker against the applied toolkit in the project. |
-| **Environment Diagnostics** | Runs environment checks (e.g. `pwsh`, `git` availability) for the toolkit's prerequisites. |
+| **Environment Diagnostics** | Checks prerequisites (`pwsh`, `git`, active `altool`, AL MCP start mode, duplicate `launchmcpserver` registrations, `.external` mount). |
+| **Copy Recommended MCP Server Entries** / **Copy Azure CLI Setup Commands** | Copy the walkthrough's MCP server JSON or the `az` setup commands to the clipboard. |
 | **(Re)build Toolkit Cache** | Rebuilds the managed local toolkit cache from the configured source; use after a corrupted or stale cache. |
 | **Show Log** | Opens the extension's output/log channel for troubleshooting. |
 | **Open Onboarding Guide** | Opens [`onboarding.aproda.md`](onboarding.aproda.md) (external documentation). |
 | **Reset Toolkit Cache and Settings** | Removes extension-owned local data only; project files and local forks remain untouched. |
+
+### VS Code settings
+
+User settings (`aprodaAldc.*`), all per workstation:
+
+| Setting | Default | Purpose |
+|---------|---------|---------|
+| `devRoot` | — | Base folder for shared Aproda tooling, including the default BCQuality location. |
+| `source.mode` / `source.forkPath` / `source.repositoryUrl` | `managed` | Toolkit source: the managed cache of the fork, or a local fork clone (maintainers). |
+| `channel` | `release` | `release` (latest approved tag), `pinned` (`pinnedVersion`), `edge` (`aproda` branch), `branch` (`branchName`). `edge` and `branch` bypass the release CI gate — pilots only. One channel per workstation: the managed cache is shared by all projects on the machine. |
+| `bcquality.path` | — | Absolute path of the BCQuality clone; highest-precedence resolver source. |
+| `bcquality.autoReconcile` | `true` | Maintains the Global `BCQUALITY_HOME` setting and the `.external` mount once a clone is verified. Removal on `enabled: false` happens regardless. |
+| `external.mount` | `virtual` | `virtual` (the `aldc-external:/` root), `junction` (additionally the disk link `.external/bcquality`), `none`. |
+| `alMcp.start` | `auto` | `auto` starts `al-mcp` once in an AL workspace; `manual` only on request. |
+| `startupCheck.enabled` / `startupCheck.intervalHours` | `true` / `24` | Automatic toolkit update check. |
+| `extensionUpdate.enabled` | `true` | Automatic VSIX update check. |
+| `pwshPath` | `pwsh` | PowerShell executable for the toolkit scripts. |
 
 ---
 
@@ -100,17 +125,21 @@ The launcher writes the layer to `.github/` and materializes `Start-Pull.ps1` fo
 
 ### What initialization changes and what to commit
 
-The bootstrap performs an initial layer pull, a second framework settle-pull, and the project-local initialization. The initialization is idempotent, so it also runs safely after every later pull.
+The bootstrap performs an initial layer pull, a second framework settle-pull, and the project-local initialization. The initialization is idempotent, so it also runs safely after every later pull; its last step migrates an older project layout (`Migrate-AprodaProjectLayout.ps1`, also runnable alone with `-WhatIf`).
 
 Commit the project configuration and persistent working documents created or maintained by the initialization:
 
-- `aldc.code-workspace`, created when absent, with `.github`, `App`, `Test`, and `../BCQuality-Aproda` roots. Rename or remove the `App` and `Test` placeholders to match the repository layout before committing.
-- The workspace setting `chat.useCustomizationsInParentRepositories: true`; existing parseable workspace files are supplemented with the `.github` and BCQuality roots and this setting.
+- `aldc.code-workspace`, created when absent, with the roots `.github` (first, for toolkit discovery), `App`, `Test`, and `.external` — the constant virtual root `{ "name": ".external", "uri": "aldc-external:/" }`, identical in every project and served by the Aproda extension. Rename or remove the `App` and `Test` placeholders to match the repository layout before committing. Existing parseable workspace files are supplemented with the `.github` and `.external` roots; your app roots are never touched.
+- The workspace settings `chat.useCustomizationsInParentRepositories: true` and the `search.exclude` / `files.watcherExclude` rules for `bcquality/**`.
+- `.external/README.md`, seeded once (an unmodified older seed is refreshed; a locally edited one is kept). It explains the mount modes and the optional junction.
 - `.github/plans/memory.md`, seeded once, and the requirement-specific planning documents beneath `.github/plans/`.
 - Project-specific documentation and the root `.gitignore` update.
 
 The root `.gitignore` gets one managed, clearly visible block: `# Aproda ALDC Tool - BEGIN/END`. Future init or pull runs update only this block. It ignores machine- or runtime-local material, notably:
 
+- `.github/aldc.yaml` — the toolkit configuration. It is delivered by every pull (dual-variant, carries `layerVersion` and the applied commit) and therefore never committed in the project.
+- `.github/aldc.local.json` — the developer's AL target selection.
+- `.external/*` except `.external/README.md`, and `*.code-workspace.bak` (the one-time backup written before the first workspace-file migration).
 - `.github/tools/aproda-sync/Start-Pull.ps1` and `Start-Push.ps1`, because they contain a workstation-specific absolute path to the fork.
 - Temporary PowerShell execution folders: `**/PowerShell/_temp/` and `**/PowerShell/_runner/`.
 - The synchronized Aproda/ALDC toolkit folders, preventing their distribution copy from being versioned independently in every consuming project. Project-specific skills can still be added alongside the ignored framework folders.
@@ -119,17 +148,29 @@ The syncer is an allowlist-only overlay: it copies the toolkit layer but never d
 
 ### BCQuality knowledge base (one-time, per workstation)
 
-**[BCQuality](https://github.com/microsoft/BCQuality)** is the official, agent-readable MS BC knowledge base for BC Development. `@Dredd` and the Review Subagent can use it during code review. It is mounted as a second workspace root (read-only) and never compiled into the AL extension.
+**[BCQuality](https://github.com/microsoft/BCQuality)** is the official, agent-readable MS BC knowledge base for BC Development. `@Dredd`, `@AL Triage` and the Review Subagent cite it during reviews and audits. It is never compiled into the AL extension and never appears in project-wide search.
 
-BCQuality defines three layers: **MS** (official Microsoft guidelines), **Community** (supplementary patterns), and **Custom** (company-specific rules). The Aproda fork [`Aproda-AG/BCQuality-Aproda`](https://github.com/Aproda-AG/BCQuality-Aproda) populates the Custom layer with initial Aproda-specific additions.
+BCQuality defines three layers: **MS** (official Microsoft guidelines), **Community** (supplementary patterns), and **Custom** (company-specific rules). The Aproda fork [`Aproda-AG/BCQuality-Aproda`](https://github.com/Aproda-AG/BCQuality-Aproda) populates the Custom layer with Aproda-specific additions.
 
-The extension manages the recommended central clone at the configured developer root and reconciles project workspace files automatically. For the PowerShell fallback, clone it once alongside projects at `../BCQuality-Aproda`:
+**The clone is a workstation property.** One standalone clone per workstation, outside every project repository (default `<developer root>/BCQuality-Aproda`), serves all projects. **Install / Update BCQuality** creates it after confirmation. The extension's resolver finds it and probe-verifies `skills/entry.md`, in this order: `aprodaAldc.bcquality.path` → a mounted workspace folder → `$BCQUALITY_HOME` → `<developer root>/BCQuality-Aproda` → `aldc.yaml → external.bcquality.home`. **Show BCQuality Status** shows the result.
+
+**How it is reached:**
+
+| Consumer | Path |
+|----------|------|
+| Agents | The `#bcquality` tool (`read` / `list` against the resolved clone). Fallback: `aldc-external:/bcquality/<path>`, the resolved path from `#aldcConfiguration` (`resolvedHome`), or `.external/bcquality/<path>` in junction mode. With nothing reachable, the `aldc.yaml` `fallback` policy applies and reviews run on the native A–G checklist. |
+| Explorer | The `.external` workspace root (`aldc-external:/`) shows the clone as `bcquality/`. Edits act on the real files. |
+| Scripts / CI | `$BCQUALITY_HOME` (a Global VS Code setting maintained by the extension). |
+
+The mount mode is the user setting `aprodaAldc.external.mount`: `virtual` (default, no link on disk), `junction` (additionally the link `.external/bcquality` — delete the link only, never recursively), or `none`. `external.bcquality.enabled: false` in `aldc.yaml` switches BCQuality off for a project.
+
+Without the extension (PowerShell fallback), clone it once anywhere outside the repositories and point `$BCQUALITY_HOME` at it, or create the junction by hand per `.external/README.md`:
 
 ```
 git clone https://github.com/Aproda-AG/BCQuality-Aproda BCQuality-Aproda
 ```
 
-The folder must sit **next to** (not inside) the project repo so its `.al` files never enter the AL compiler's scope. Once cloned, it is available to all projects on the same workstation — no per-project setup needed. 
+Full reference: `docs/bcquality.md` (fork) / `.github/docs/bcquality.md` (project).
 
 ### Recommended MCP servers (one-time, per workstation)
 
@@ -159,6 +200,15 @@ az login --tenant 8ad57af3-4ca5-4c66-bc7d-a52dd71dc7c9 --subscription bdcf3613-1
 ```
 
 No automatic installation (deliberately out of scope, see `skill-aproda-ado/SKILL.md`) — install Azure CLI itself following [Microsoft's official instructions](https://learn.microsoft.com/cli/azure/install-azure-cli) if it isn't already on the workstation. Once installed and signed in, it is available to all projects on the same workstation — no per-project setup needed.
+
+### AL MCP and the AL target (per repository)
+
+In a repository with AL projects the extension provides the MCP server `al-mcp` (`altool launchmcpserver` of the active AL Language extension). Copilot uses it through `skill-aproda-al-mcp` in three tiers: compile, build, diagnostics, symbol and page inspection without a gate; `al_publish` / `al_run_tests` against the selected target after one environment acknowledgement per spec plus the VS Code confirmation of every call; destructive publishes (`Recreate`, `forceUpgrade`) or any other target only with explicit approval per call.
+
+- **Target:** **Select AL Target** writes the chosen `launch.json` configuration to `.github/aldc.local.json` (git-ignored, per developer). The same selection drives the Deploy-Run-Verify Cycle. Selecting a target is not an environment acknowledgement — deploying still needs the confirmation in chat.
+- **Credential:** `Windows` targets need nothing. `UserPassword` targets (Fkh containers) need **Store Credential for AL Target** once; the credential lives in the Fkh credential store (`%LOCALAPPDATA%\AprodaFkh\credentials`).
+- **Start:** with `aprodaAldc.alMcp.start: auto` the server starts once per AL workspace and restarts when the target, its `launch.json` configuration, the credential, the AL extension or the toolkit version changes. With `manual`, use **Start AL MCP Server** or the confirmed `#startAlMcp` chat tool. The first start shows VS Code's own MCP trust dialog.
+- Without a valid target or credential the server runs build-only: build, compile, diagnostics and symbol tools work; publish and test calls fail at call time.
 
 ### PowerShell fallback — target repo not in the selection list
 
@@ -206,15 +256,28 @@ See `skill-aproda-ado` for the full naming, URL construction, and CLI operation 
 
 ### Deploy-Run-Verify Cycle
 
-The Deploy-Run-Verify Cycle (`skill-aproda-deploy-run-verify`) is the technical CI surrogate for on-premises BC: it runs a full **deploy → run-tests → review → optimize** cycle against a live NST instance after every implementation increment.
+The Deploy-Run-Verify Cycle (`skill-aproda-deploy-run-verify`) is the technical CI surrogate for on-premises BC: it runs a full **build → deploy → run-tests → review → optimize** cycle against a live BC target after every implementation increment.
 
-- Publishes the `.app` to the target NST, syncs and installs it, then executes the AL test suite.
-- On failure: surfaces the exact error with AL stack trace, feeds it back to the implementation agent for a fix, then re-runs — loop until green (`@al-developer` for direct implementation, `@al-conductor` for orchestrated TDD cycles).
-- On success: the app stays deployed in the **ASINST environment** and is immediately available for manual testing.
+- Builds the apps (`altool compile`, fallback `alc.exe`), checks that every dependency the target needs is present, publishes through the Dev Endpoint (`altool publishapp`, fallback direct POST), syncs and installs, then runs the AL test suite (`altool runtests`, fallback web-client runner).
+- A dependency missing on the target stops the run before any publish. Missing Microsoft test libraries are installed automatically from the BC DVD (only the missing links; DRV config `autoInstallMsTestLibraries`, default `true`). Every other missing dependency — typically an Aproda app from the app-source fileshare — is an HITL offer and installed only after confirmation (D-51/D-52).
+- On failure: surfaces the exact error with AL stack trace (publish rejections, e.g. HTTP 422 compile errors, are reported with the state left on the target), feeds it back to the implementation agent for a fix, then re-runs — loop until green (`@al-developer` for direct implementation, `@al-conductor` for orchestrated TDD cycles).
+- On success: the app stays deployed in the target environment and is immediately available for manual testing.
 
-This loop is wired into both `al-developer` and `al-conductor` as a pre-PR gate.
+This loop is wired into both `al-developer` and `al-conductor` as a pre-PR gate. Targets: **ASINST** (Windows authentication) and **Fkh containers** — an `OnPrem` launch configuration with an HTTPS `.cloudapp.azure.com` server loads `skill-aproda-fkh` for target verification (`fkh listcontainers`) and state reads (`fkh getappinfo`) (D-26, D-53). The target is the one chosen with **Select AL Target**.
 
-For a selected `OnPrem` launch configuration with an HTTPS `.cloudapp.azure.com` server, the lifecycle loads `skill-aproda-fkh` for target verification against `fkh listcontainers` and state reads via `fkh getappinfo` (D-26). Since E-010 (D-53) the engine publishes through `Invoke-DeployRunVerifyPublish` — `altool publishapp`, fallback direct Dev Endpoint POST — on both adapters; the former `Invoke-DeployRunVerifyDeployFkh` adapter (D-36, live-validated 26/26 on 2026-09-12) is removed. The new chain is synthetically tested; its live validation is E-010 test `L-4b.2`.
+---
+
+### BC data access for support cases (SaaS, read-only)
+
+For support cases and root-cause analysis on a customer's **Business Central Online** environment (sandbox or production), `@AL Triage` offers `skill-aproda-bc-data-access` when a diagnosis needs real data or setup instead of asking someone to look it up:
+
+1. **Sign in** — the developer signs in through the browser (Entra, typically a GDAP partner account with the right to manage extensions).
+2. **Acknowledge** — the agent shows tenant, environment, environment type (sandbox / production), company and purpose and waits for an explicit yes; nothing is installed before it.
+3. **Install** — a read-only helper app (no write code) is installed through the Automation API behind an identity guard (≈ 1–2 min).
+4. **Query** — table queries return setup, documents, ledger entries, extension fields and system tables (up to 1000 rows per table).
+5. **Clean up** — the app is uninstalled with data deletion and unpublished; session folder and token are deleted.
+
+Findings are cited by table, key and setup value, never with personal data. OnPrem and Fkh targets are out of scope (they use AL MCP and the Deploy-Run-Verify Cycle). See D-55.
 
 ---
 
@@ -292,31 +355,29 @@ There is **no separate `aproda/` override folder, no agent clones, and no `.vsco
 
 This table **is** the Aproda index (D-17) — the one place to answer "what has Aproda added?". Keep it current. Net-new items never conflict on an Upstream merge; in-place edits are the deliberate merge-points in the [Upstream edits register](decisions.aproda.md).
 
-> **Path convention (T-10, corrected 2026-09-24).** Every row below is written **fork-layout** (repo
-> root), because this file is read in the fork where it is authored. In a consuming project the same
-> item lives under `.github/…` instead, **except** the five files in the [dotGithub exception list]
-> (`readme.aproda.md`, `decisions.aproda.md`, `CHANGELOG.aproda.md`, `site-profile.aproda.md`,
-> `onboarding.aproda.md`), which stay under `.github/` on **both** sides — those five keep the
-> `.github/` prefix here on purpose; nothing else does. Six rows previously carried a stray `.github/`
-> prefix that does not exist in the fork (found by `aldc-validate`'s `aprodaInventoryCoherence` rule,
-> D-47); corrected below.
+> **Path convention.** Every row below is written **fork-layout** (repo root), because this file is
+> read in the fork where it is authored. In a consuming project the same item lives under `.github/…`
+> instead, **except** the five files in the `dotGithub` exception list (`readme.aproda.md`,
+> `decisions.aproda.md`, `CHANGELOG.aproda.md`, `site-profile.aproda.md`, `onboarding.aproda.md`),
+> which stay under `.github/` on **both** sides — those five keep the `.github/` prefix here; nothing
+> else does. `aldc-validate`'s `aprodaInventoryCoherence` rule (D-47) checks this table against disk.
 
 ### Net-new artifacts (`.aproda.` / `skill-aproda-*` — conflict-free)
 
 | Item | Path | Decision | Status |
 |------|------|----------|--------|
 | This README (= the inventory/index) | `.github/readme.aproda.md` | D-1 | live |
-| Design decisions | `.github/decisions.aproda.md` | D-1 | live (D-1…D-47) |
+| Design decisions | `.github/decisions.aproda.md` | D-1 | live (D-1…D-55) |
 | Layer changelog (curated release notes) | `.github/CHANGELOG.aproda.md` | D-27 | live |
 | Site profile (infra facts) | `.github/site-profile.aproda.md` | D-16 | live |
-| Onboarding guide | `.github/onboarding.aproda.md` | D-1 | live (F-14 `dotGithub` gap closed 2026-09-24) |
-| Deploy-Run-Verify Cycle skill | `skills/skill-aproda-deploy-run-verify/` | D-8, D-15 | **VALIDATED** (27/27 green) |
+| Onboarding guide | `.github/onboarding.aproda.md` | D-1 | live |
+| Deploy-Run-Verify Cycle skill | `skills/skill-aproda-deploy-run-verify/` | D-8, D-15, D-51, D-52, D-53 | **VALIDATED** (live on ASINST and Fkh) |
 | Meta-skill (explain + extend the layer) | `skills/skill-aproda-aldc/` | D-16 | live |
-| ADO work-item integration skill | `skills/skill-aproda-ado/` | D-4 | live |
-| Fkh transport skill | `skills/skill-aproda-fkh/` | D-26, D-36 | **VALIDATED** (26/26 live) |
-| AL MCP integration skill (level 1, E-010 phase 2) | `skills/skill-aproda-al-mcp/` | D-53 | synthetic tests green; live validation pending |
-| BC data access skill (support/RCA, E-012) | `skills/skill-aproda-bc-data-access/` | D-55 | synthetic tests green; **live-validated** (E-012 run 4) |
-| BC data access app source (fork-only, never synced) | `tools/aproda-bc-data-access/` | D-55 | builds 0 errors / 0 warnings |
+| ADO work-item integration skill | `skills/skill-aproda-ado/` | D-4, D-48 | live |
+| Fkh transport skill | `skills/skill-aproda-fkh/` | D-26, D-43, D-53 | **VALIDATED** (live) |
+| AL MCP integration skill (level 1) | `skills/skill-aproda-al-mcp/` | D-53 | **VALIDATED** (live on ASINST and Fkh) |
+| BC data access skill (support/RCA, SaaS) | `skills/skill-aproda-bc-data-access/` | D-55 | **VALIDATED** (live) |
+| BC data access app source (fork-only, never synced) | `tools/aproda-bc-data-access/` | D-55 | live |
 | AL Translation Subagent | `agents/al-translate-subagent.aproda.agent.md` | D-32 | live |
 | Steward guardrail (HITL on layer edits) | `instructions/aproda-aldc-steward.aproda.instructions.md` | D-16 | live |
 | HITL Validation instruction | `instructions/hitl-validation.aproda.instructions.md` | D-11 | live |
@@ -330,21 +391,20 @@ This table **is** the Aproda index (D-17) — the one place to answer "what has 
 
 ### In-place Upstream edits (deliberate merge-points)
 
-> **Curated highlights, not the full list** (T-10, corrected 2026-09-24) — this table shows the
-> earliest / highest-impact edits only. The [Upstream edits register in `decisions.aproda.md`](decisions.aproda.md)
-> is the single, complete, authoritative list (47 rows and counting); if the two ever disagree, that
-> register wins.
+> **Curated highlights, not the full list** — the [Upstream edits register in `decisions.aproda.md`](decisions.aproda.md)
+> is the single, complete, authoritative list (99 entries); if the two ever disagree, that register wins.
+> `tools/aproda-sync/Test-InPlaceEditsRegister.ps1` verifies every registered path against `basePin`.
 
 | File | Why | Decision |
 |------|-----|----------|
-| `copilot-instructions.md` | Skills-table rows for the 2 Aproda skills + v1.1→v1.2 drift-fix | D-7 / D-16 / D-17 |
-| `agents/al-architect.agent.md` | CANNOT block corrected (read-only terminal/subagent allowed for context-gathering); duplicate tool removed | D-2 |
-| `agents/al-developer.agent.md` | Deploy-Run-Verify Cycle + `al-doc-update` wiring; SShadowSdk casing + context7 MCP name fix | D-9 / D-14 / D-2 |
-| `agents/al-conductor.agent.md` | Deploy-Run-Verify Cycle gate + `al-doc-update` row (MEDIUM/HIGH) | D-9 / D-14 |
-| `agents/al-implement-subagent.agent.md` | SShadowSdk publisher casing fix | D-2 |
-| `agents/al-agent-builder.agent.md` | SShadowSdk casing + context7 MCP name fix | D-2 |
-| `agents/al-presales.agent.md` | context7 MCP name fix | D-2 |
-| `tools/aldc-validate/index.js` | v1.1→v1.2 banner drift-fix | D-17 |
+| `copilot-instructions.md` | Agent routing and Skills/Instructions/Workflows rows for every Aproda primitive (🟦), primitive counts, BCQuality access rule | D-7 / D-16 / D-46 |
+| `agents/*.agent.md` (all Upstream agents) | Model pins (D-22); tool lists with semantic navigation (`SShadowSdk.al-lsp-for-agents`), ADO MCP tools and the extension tools `#aldcConfiguration` / `#bcquality`, exact publisher casing | D-2 / D-22 / D-48 |
+| `agents/al-developer.agent.md` | Deploy-Run-Verify Cycle and `al-doc-update` wiring | D-9 / D-14 |
+| `agents/al-conductor.agent.md` | Deploy-Run-Verify Cycle gate, `al-doc-update` row (MEDIUM/HIGH), BCQuality evidence | D-9 / D-14 / D-49 |
+| `agents/al-review-subagent.agent.md`, `agents/dredd.agent.md`, `agents/al-triage.agent.md` | BCQuality via `#bcquality` with documented fallback; `al-triage` offers `skill-aproda-bc-data-access` | D-49 / D-54 / D-55 |
+| `agents/al-architect.agent.md` | CANNOT block (read-only terminal/subagent allowed for context-gathering), Model Escalation Gate | D-2 / D-22 |
+| `prompts/*.prompt.md` | Model pins and tool lists | D-2 / D-22 |
+| `tools/aldc-validate/index.js` | Two-rung `aldc.yaml` lookup, catalog/version/inventory coherence and `agentToolCasing` rules | D-17 / D-47 |
 
 ### Personal fallback (not synced)
 
@@ -359,7 +419,7 @@ This table **is** the Aproda index (D-17) — the one place to answer "what has 
 ## Extension Ideas
 
 Open, fork-internal enhancement proposals are tracked in
-[`extension-ideas.md`](extension-ideas.md). An approved item moves to a dedicated
+[`extension-ideas-and-todos.md`](extension-ideas-and-todos.md). An approved item moves to a dedicated
 plan folder; adopted architectural decisions are recorded in
 [`decisions.aproda.md`](decisions.aproda.md).
 
@@ -389,7 +449,7 @@ flowchart TD
 
 ### Pinning
 
-The ALDC base is **pinned** in `aldc.yaml → aproda.basePin` (analogous to the BCQuality SHA pin in `aldc.yaml → external.bcquality`) so upgrades are intentional and reproducible. Current pin: `4f3371f69c3013edb508540673f60e5e8a0b64b6` (the real upstream merge-base, corrected 2026-09-24 — `origin/main` was 27 commits ahead, see E-006 T-12/T-16; the pin no longer claims "in sync"). On each adopted upgrade, bump `aproda.layerVersion`, add a row to the [Version / pin changelog](decisions.aproda.md), and add a curated entry to [`CHANGELOG.aproda.md`](CHANGELOG.aproda.md) (D-27). Scheme: `<ALDC core.version>_aproda.<n>` (D-17).
+The ALDC base is **pinned** in `aldc.yaml → aproda.basePin` (analogous to the BCQuality SHA pin in `aldc.yaml → external.bcquality`) so upgrades are intentional and reproducible. Current pin: `4f3371f69c3013edb508540673f60e5e8a0b64b6`, the real upstream merge-base of the fork (upstream `main` is ahead of it). On each adopted upgrade, bump `aproda.layerVersion`, add a row to the [Version / pin changelog](decisions.aproda.md), and add a curated entry to [`CHANGELOG.aproda.md`](CHANGELOG.aproda.md) (D-27). Scheme: `<ALDC core.version>_aproda.<n>` (D-17).
 
 On every version bump (Upstream upgrade **or** Aproda-layer change), merge the validated candidate to `aproda`. The layer release workflow validates it, waits for the `aproda-layer-release` Environment approval, then creates the matching Git tag and GitHub Release. Do not create or push the tag manually. The tag name matches the composite version string exactly; this makes the exact fork state reproducible and lets projects record which layer version they pulled.
 
@@ -411,22 +471,21 @@ The layer is **not** distributed by `git subtree`. A project's `.github/` has **
 - **pull** (fork → project): overlay the layer into `.github/`; AL-Go and project files are never on the allowlist, so they survive untouched.
 - **push** (project → fork): stage **only** layer files for a fork PR; `plans/`/`documentation/` physically can't reach the fork because they aren't listed (plus a `neverTouch` tripwire as belt-and-suspenders).
 
-`aldc.yaml` is a **dual-variant** file (D-18): it sits at the repo root on both sides but its `toolkitRoot` line must diverge (`".github"` in a project, `"."` in the fork), so the syncer copies it and rewrites that one line to the destination side's value (manifest `dualVariant`) — fully auto-synced, no manual upkeep. **Provenance:** the Root↔`.github/` remap + overlay semantics were distilled from the published ALDC VS Code extension 4.2.0 (`extension.js → installToolkit()`) and **re-implemented in PowerShell as manifest data — no JavaScript adopted or executed** (D-18). The extension's bundled `templates/` is effectively an offline snapshot of Upstream 4.2.0 (== `basePin a900263`), so it can also serve as an offline seed.
+`aldc.yaml` is a **dual-variant** file (D-18, D-50): it lives at `<toolkitRoot>/aldc.yaml` — repo root in the fork, `.github/aldc.yaml` in a project — and the syncer copies it with two per-side adjustments (manifest `dualVariant`): the `toolkitRoot` line is rewritten to the destination side's value (`"."` / `".github"`), and on a pull into a project `aproda.appliedRef` is set to the commit the layer came from (the identity the `edge` / `branch` update check compares). Fully auto-synced, no manual upkeep; tools read it two-rung (`<toolkitRoot>/aldc.yaml`, then the repo root). **Provenance:** the Root↔`.github/` remap + overlay semantics were distilled from the published ALDC VS Code extension 4.2.0 (`extension.js → installToolkit()`) and **re-implemented in PowerShell as manifest data — no JavaScript adopted or executed** (D-18). The extension's bundled `templates/` is an offline snapshot of Upstream 4.2.0 (`a900263`), so it can also serve as an offline seed.
 
 ---
 
 ## Upstream touch-points (kept minimal)
 
-We touch Upstream files in-place only where additive discovery requires it — currently **three** behaviour files plus a cosmetic drift-fix: `copilot-instructions.md` (Skills-table rows so Aproda skills show in routing) and the two agents `al-developer` / `al-conductor` (wiring the Deploy-Run-Verify Cycle + `al-doc-update` triggers); the `aldc-validate` banner was corrected for the v1.2 drift. Each is a *deliberate* merge-point — the full list with exact diffs is the [Upstream edits register](decisions.aproda.md). Everything else is net-new `.aproda.` / `skill-aproda-*` and never conflicts.
+We touch Upstream files in-place only where wiring or discovery requires it. The main touch-points are `copilot-instructions.md` (routing and catalog rows so Aproda primitives are visible), the Upstream agents and prompts (Deploy-Run-Verify / `al-doc-update` wiring, model pins, tool lists, BCQuality access), the catalogs (`skills/index.md`, `agents/index.md`, …), and `tools/aldc-validate`. Each is a *deliberate* merge-point — the full list with exact changes is the [Upstream edits register](decisions.aproda.md), mirrored for the syncer in `aproda-sync.json → inPlaceEdits`. Everything else is net-new `.aproda.` / `skill-aproda-*` and never conflicts.
 
 ---
 
 ## Upstream-owned content the fork does not maintain (do not delete)
 
-T-13/T-14, E-006, added 2026-09-24. These paths are **clean Upstream content**, not Aproda additions — the
-fork keeps them unmodified so they merge cleanly on the next pull. They are excluded from the sweeps
-above on purpose (Phase 4 / D-2: converting inherited files into merge-points to fix a defect Aproda did
-not cause is the wrong trade).
+These paths are **clean Upstream content**, not Aproda additions — the
+fork keeps them unmodified so they merge cleanly on the next pull (D-2: converting inherited files into
+merge-points to fix a defect Aproda did not cause is the wrong trade).
 
 | Path | What it is | Why it stays |
 |------|-----------|---------------|
@@ -438,9 +497,13 @@ not cause is the wrong trade).
 
 ## See also
 
-- [`decisions.aproda.md`](decisions.aproda.md) — the **why** behind this structure (full decision record D-1…D-47).
+- [`decisions.aproda.md`](decisions.aproda.md) — the **why** behind this structure (full decision record D-1…D-55).
 - [`site-profile.aproda.md`](site-profile.aproda.md) — concrete infrastructure facts (K:, NST servers, SRP, remote-PS).
 - [`skills/skill-aproda-aldc/SKILL.md`](skills/skill-aproda-aldc/SKILL.md) — meta-skill: explain & extend this layer.
-- [`skills/skill-aproda-deploy-run-verify/SKILL.md`](skills/skill-aproda-deploy-run-verify/SKILL.md) — Deploy-Run-Verify Cycle (VALIDATED, 27/27).
+- [`skills/skill-aproda-deploy-run-verify/SKILL.md`](skills/skill-aproda-deploy-run-verify/SKILL.md) — Deploy-Run-Verify Cycle.
+- [`skills/skill-aproda-al-mcp/SKILL.md`](skills/skill-aproda-al-mcp/SKILL.md) — AL MCP access, target selection, tool tiers.
+- [`skills/skill-aproda-bc-data-access/SKILL.md`](skills/skill-aproda-bc-data-access/SKILL.md) — live BC SaaS data for support/RCA.
 - [`skills/skill-translate/SKILL.md`](skills/skill-translate/SKILL.md) — AI translation workflow (XLIFF), Stage 0/1 VALIDATED.
+- `docs/bcquality.md` (fork) / `.github/docs/bcquality.md` (project) — BCQuality resolution, mount modes, install, evidence.
+- [`tools/aproda-vscode-extension/README.md`](../tools/aproda-vscode-extension/README.md) — the VS Code extension (fork only).
 - [`_A-ALDC-Plans/E-005-translation-ai-workflow/`](../_A-ALDC-Plans/E-005-translation-ai-workflow/) — translation workflow design rationale, cost model, and measured evidence.

@@ -38,5 +38,6 @@ It is deliberately not a content store; it points at the real sources.
 | [`E-011-bcquality-virtual-mount/`](E-011-bcquality-virtual-mount/) | E-011 | Phase 1 done — D-54, spec and test plan written; phase 2 (extension) next |
 | [`E-012-bc-data-access-skill/`](E-012-bc-data-access-skill/) | E-012 | Accepted — skill live-validated (run 4); polish done; open: release, Relesta note |
 | [`dev-day-2026-09-16/`](dev-day-2026-09-16/) | — | Session notes, not a backlog item |
+| [`releases/`](releases/) | — | Per release: developer-facing "what's new" + an M365 Copilot presentation brief (German, fork-only) |
 
 > Keep this table current when adding a folder — it is the only index of this tree.
