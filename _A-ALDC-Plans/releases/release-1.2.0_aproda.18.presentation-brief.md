@@ -29,6 +29,7 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
 - Jede Folie bekommt **Sprechernotizen** (2–4 Sätze) aus dem Abschnitt *Notizen*.
 - Diagramme werden mit **nativen PowerPoint-Mitteln** gebaut (SmartArt, Formen, Tabellen) wie in *Visual* beschrieben. Kein Mermaid-Code, keine Code-Blöcke als Bild.
 - Auf jeder Folie höchstens **ein** Hauptvisual.
+- Folien mit dem Feld **Befehle** bekommen unten eine schmale, einheitliche Leiste „VS Code: Strg+Shift+P →“ mit den genannten Befehlen in Monospace. Das Präfix `Aproda ALDC:` wird weggelassen; Befehle mit `(VS Code)` sind eingebaute VS-Code-Befehle. Die Leiste zählt nicht zu den 5 Aufzählungspunkten.
 - Farblogik durchgehend: **Grün** = läuft automatisch / ohne Rückfrage, **Gelb** = mit Bestätigung oder Review, **Rot** = Stopp / ausdrückliche Freigabe.
 
 ### Nicht verwenden
@@ -53,13 +54,13 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
 
 - **Titel:** Fünf Neuerungen auf einen Blick
 - **Inhalt:** fünf Kacheln, je mit Icon, Überschrift und einem Satz:
-  1. **BCQuality** — ein Clone pro Rechner, Agents finden ihn immer.
-  2. **AL MCP** — Copilot baut, publiziert und testet direkt.
+  1. **BCQuality** — ein Clone pro Rechner, Agents finden ihn via Tool.
+  2. **MCP Server** — `microsoft-learn` · `context7` · `ado` · `al-mcp`
   3. **Deploy-Run-Verify** — prüft Abhängigkeiten vor dem Publish.
-  4. **BC Data Access** — Kundendaten aus BC Online lesen, nur lesend; im normalen Copilot-Chat oder mit `@AL Triage`.
+  4. **BC Data Access** — Kundendaten aus BC Online lesen, nur lesend; im normalen Copilot-Chat oder mit dem `AL Triage Agent`.
   5. **Release-Channels** — eigener Branch zum Testen und Erweitern.
-- **Visual:** 5 gleich grosse Kacheln in einer Reihe (SmartArt *Horizontale Bildliste* oder 5 abgerundete Rechtecke). Icons: Buch/Schild (BCQuality), Stecker (AL MCP), Kreislauf-Pfeil (DRV), Lupe auf Datenbank (BC Data Access), Weiche/Abzweigung (Channels).
-- **Notizen:** Jede Kachel bekommt eine eigene Folie. BC Data Access braucht keinen speziellen Agent: Der normale Copilot-Chat lädt es selbst, wenn eine Frage echte Kundendaten braucht, und `@AL Triage` bietet es bei der Diagnose an. Wichtig vorab: Es gibt eine feste Upgrade-Reihenfolge.
+- **Visual:** 5 gleich grosse Kacheln in einer Reihe (SmartArt *Horizontale Bildliste* oder 5 abgerundete Rechtecke). Icons: Buch/Schild (BCQuality), Stecker (MCP Server), Kreislauf-Pfeil (DRV), Lupe auf Datenbank (BC Data Access), Weiche/Abzweigung (Channels).
+- **Notizen:** Jede Kachel bekommt eine eigene Folie. Die MCP-Server geben Copilot Zugriff auf Microsoft-Doku, Bibliotheks-Doku, Azure DevOps und mit `al-mcp` auf Build, Publish und Tests deiner AL-Apps. BC Data Access braucht keinen speziellen Agent: Der normale Copilot-Chat lädt es selbst, wenn eine Frage echte Kundendaten braucht, und `AL Triage Agent` bietet es bei der Diagnose an. Wichtig vorab: Es gibt eine feste Upgrade-Reihenfolge.
 
 ### Folie 3 — Upgrade: Reihenfolge zählt
 
@@ -72,6 +73,7 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
   5. AL-Repos: `Select AL Target`
 - **Hervorhebung 1** (Grün, Info-Kasten): „Die Extension schlägt genau diese Reihenfolge selbst vor: zuerst ihr eigenes Update, dann das Toolkit.“
 - **Hervorhebung 2** (Gelb, Warn-Kasten): „Ohne Extension ≥ 0.3.0 fehlt im Workspace der Ordner `.external`.“
+- **Befehle:** `Check for Extension Updates` · `Check for Updates` · `Preview Update Changes` · `Apply Toolkit to Project (per Repo)` · `Reload Window` (VS Code)
 - **Visual:** SmartArt *Einfacher Prozess* (Chevrons, links → rechts). Schritt 1 farblich hervorgehoben. Die zwei Kästen darunter.
 - **Notizen:** Du musst dir die Reihenfolge nicht merken: Beim Start bietet die Extension immer zuerst ihr eigenes Update an und erst danach das Toolkit-Update. Nach dem Update enthält die Workspace-Datei einen virtuellen Root, den nur die neue Extension bereitstellt. Die Layout-Migration läuft beim Apply automatisch.
 
@@ -88,6 +90,7 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
   | `al-mcp` | Build, Compile, Publish, Tests | **automatisch** durch die Extension |
 
 - **Unten (eine Zeile):** Einrichtung: `MCP: Open User Configuration` → Einträge aus `Copy Recommended MCP Server Entries` einfügen. Fallback für ADO: Azure CLI.
+- **Befehle:** `Copy Recommended MCP Server Entries` · `MCP: Open User Configuration` (VS Code) · `Copy Azure CLI Setup Commands` · `Environment Diagnostics`
 - **Visual:** Die Tabelle. Zeile `al-mcp` grün hinterlegt (automatisch), die drei anderen neutral.
 - **Notizen:** Die drei manuellen Server trägst du einmal in deine VS-Code-Benutzerkonfiguration ein; sie gelten dann für alle Projekte. Der Get-Started-Walkthrough führt dich hin, und `Copy Recommended MCP Server Entries` kopiert die genauen Einträge in die Zwischenablage. `al-mcp` musst du nicht eintragen, das bringt die Extension in AL-Workspaces selbst mit. Azure CLI bleibt als Fallback, falls der ADO-Server nicht erreichbar ist.
 
@@ -120,6 +123,7 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
   - Explorer zeigt den Clone unter `.external` → `bcquality/`
   - Anderer Clone: Setting `aprodaAldc.bcquality.path`
   - Status prüfen: `Show BCQuality Status`
+- **Befehle:** `Install / Update BCQuality` · `Show BCQuality Status` · `Reveal BCQuality Clone`
 - **Visual:** In der Mitte ein Kreis „Resolver (Extension)“. Rechts ein Zylinder „BCQuality-Clone auf dem Rechner“, Pfeil Resolver → Clone mit der Beschriftung „findet + prüft“. Links zwei Kästen mit Pfeilen zum Resolver: oben „Agents (Dredd, Review, Triage, Conductor)“, Pfeil beschriftet `#bcquality`; unten „Explorer“, Pfeil beschriftet `.external`.
 - **Notizen:** Die Extension sucht den Clone in fester Reihenfolge: zuerst das Setting, dann ein offener Workspace-Ordner, dann `$BCQUALITY_HOME`, dann der Developer Root, zuletzt `aldc.yaml`. Jeder Kandidat wird geprüft, bevor er gilt. `Install / Update BCQuality` legt den Clone bei Bedarf nach Rückfrage an.
 
@@ -138,6 +142,7 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
   - Fehlt das Ziel, fragt der Agent nach
   - Fkh/UserPassword: einmal `Store Credential for AL Target`
   - Server startet automatisch, Neustart bei Zielwechsel
+- **Befehle:** `Select AL Target` · `Store Credential for AL Target` · `Start AL MCP Server` · `Restart AL MCP Server`
 - **Visual:** Links-nach-rechts-Fluss: Kasten „`launch.json`“ → Kasten „`Select AL Target`“ → Kasten „`aldc.local.json`“. Von dort zwei Pfeile nach rechts zu „al-mcp (Copilot im Chat)“ und „Deploy-Run-Verify“. Unten ein gestrichelter Kasten „Store Credential (nur Fkh)“ mit gestrichelten Pfeilen zu beiden Zielen.
 - **Notizen:** Dieselbe Zielauswahl steuert den MCP-Server und den Deploy-Run-Verify Cycle. Die Datei ist git-ignoriert, jeder Entwickler hat sein eigenes Ziel. Fehlt die Auswahl oder ist sie ungültig, rät der Agent nicht: Er zeigt die Konfigurationen und schreibt die Auswahl erst nach deiner Antwort. Ob ein gültiges Ziel auch das *gewünschte* ist, kann er nicht wissen; deshalb fragt er vor dem ersten Publish einmal nach der Umgebung. Startest du eine Debug-Session mit einer anderen Konfiguration, bietet die Extension den Wechsel an. Das Passwort tippst du nur in ein Terminal, die Extension sieht es nie.
 
@@ -149,8 +154,8 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
   | Stufe | Was passiert | Risiko | Du tust |
   |---|---|---|---|
   | 🟢 1 · Lokal | Compile, Build, Diagnostics, Symbole | keins, nichts verlässt den Rechner | nichts |
-  | 🟡 2 · Eigenes Ziel | normaler Publish und Tests auf **deinem** gewählten Ziel | Ziel ändert sich, Daten bleiben | Umgebung 1× bestätigen, dann jeden Aufruf im VS-Code-Dialog |
-  | 🔴 3 · Gefährlich | Publish mit `Recreate` / `forceUpgrade` **oder** ein anderes Ziel | Daten können verloren gehen, fremde Umgebung | Agent stoppt, erklärt und wartet auf dein ausdrückliches Ja |
+  | 🟡 2 · BC-Zielumgebung | normaler Publish und Tests auf **deinem** gewählten Ziel (aldc.local.json) | Ziel ändert sich, Daten bleiben | 1× pro Spec bestätigen |
+  | 🔴 3 · Gefährlich | Publish mit Mode `Clean` **oder** eine andere Zielumgebung | Daten überschreiben, fremde Umgebung | Agent stoppt, erklärt und wartet auf dein ausdrückliches Ja |
 
 - **Merksatz unter der Tabelle:** „Stufe 2 bestätigst du routinemässig, Stufe 3 entscheidest du bewusst.“
 - **Visual:** Die Tabelle, Zeilen als Ampel hinterlegt (Grün/Gelb/Rot).
@@ -164,6 +169,7 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
   - Fehlende MS-Testbibliothek → automatisch von BC-DVD
   - Andere fehlende App → Stopp mit Angebot
   - Abgelehnter Publish meldet Zustand auf dem Ziel
+- **Befehle:** kein eigener Befehl — der Agent startet den Cycle; das Ziel kommt aus `Select AL Target`.
 - **Visual:** Entscheidungsbaum links → rechts: „Build“ → Raute „Abhängigkeiten vollständig?“. Drei Ausgänge:
   - Grün „vollständig“ → „Publish“ → „Tests“ → „Review“
   - Grün „MS-Testbibliothek fehlt“ → „Auto-Install von BC-DVD“ → zurück zu „Publish“
@@ -205,6 +211,7 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
 ### Folie 14 — Channels und Projekt-Layout
 
 - **Titel:** Channels: eigener Branch zum Erweitern
+- **Befehle:** `Configure Settings` (Channel `release` / `edge` / `pinned`) · `Preferences: Open User Settings` (VS Code) für `branch`: `aprodaAldc.channel` = `branch` und `aprodaAldc.branchName` · `Check for Updates` · `(Re)build Toolkit Cache`
 - **Inhalt links (Tabelle):**
 
   | Channel | Folgt | Für |
@@ -221,7 +228,7 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
   - `.external/README.md` — neu, **committen**
   - `*.code-workspace` — Root `.external`, **committen**
 - **Visual:** Zweispaltig. Links die Tabelle mit hervorgehobener Zeile `branch`, darunter der Kasten. Rechts der Ordnerbaum, zu committende Dateien grün markiert.
-- **Notizen:** Mit dem Channel `branch` lädt die Extension das Toolkit direkt aus deinem Branch. So kannst du eigene Skills, Agents oder Anpassungen mit ALDC in deinem Projekt ausprobieren, ohne auf ein Release zu warten. Wenn etwas für alle nützlich ist, stell einen Pull Request auf `aproda`; wir entscheiden dann zusammen, wie es am besten ins Toolkit kommt. `edge` und `branch` umgehen das Release-Gate, und ein Rechner läuft immer auf einem Channel. Nach der Migration committest du Workspace-Datei, `.external/README.md` und `.gitignore`.
+- **Notizen:** Mit dem Channel `branch` lädt die Extension das Toolkit direkt aus deinem Branch. `Configure Settings` bietet nur `release`, `edge` und `pinned` an; `branch` setzt du in den User-Settings zusammen mit dem Branch-Namen. So kannst du eigene Skills, Agents oder Anpassungen mit ALDC in deinem Projekt ausprobieren, ohne auf ein Release zu warten. Wenn etwas für alle nützlich ist, stell einen Pull Request auf `aproda`; wir entscheiden dann zusammen, wie es am besten ins Toolkit kommt. `edge` und `branch` umgehen das Release-Gate, und ein Rechner läuft immer auf einem Channel. Nach der Migration committest du Workspace-Datei, `.external/README.md` und `.gitignore`.
 
 ### Folie 15 — BugFixes und Optimierungen
 
@@ -251,6 +258,7 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
   - ☐ Workspace-Datei, `.external/README.md`, `.gitignore` committen
   - ☐ MCP-Server `microsoft-learn`, `context7`, `ado` eingerichtet
   - ☐ AL-Repos: `Select AL Target` (+ `Store Credential for AL Target` bei Fkh)
+- **Befehle (bei Problemen):** `Validate Installation` · `Environment Diagnostics` · `Show Log` · `Open Get Started` · `Open Onboarding Guide`
 - **Unten:** „Fragen?“ · Weiterlesen: `onboarding.aproda.md`, `readme.aproda.md`, `CHANGELOG.aproda.md`
 - **Visual:** Checkliste gross und gut lesbar, sonst nichts.
 - **Notizen:** Diese Folie bleibt während der Fragerunde stehen. Alle Befehle findet man in VS Code über die Command Palette unter „Aproda ALDC“. Ob BCQuality läuft, zeigt die Statusleiste; Details mit `Show BCQuality Status`.
@@ -279,7 +287,8 @@ Screenshots ohne Tenant-IDs, Servernamen oder Kundendaten.
 Erstelle eine Präsentation für AL-Entwickler auf Deutsch (Schweiz, "ss" statt "ß") aus der Datei
 /release-1.2.0_aproda.18.presentation-brief. Halte dich exakt an den Folienplan in Abschnitt 2:
 16 Folien, Titel, Inhalt, Visual und Sprechernotizen wie beschrieben. Maximal 5 Aufzählungspunkte pro
-Folie (Folie 15: zwei Spalten). Befehle, Tastenkürzel und Dateinamen unverändert übernehmen. Diagramme
+Folie (Folie 15: zwei Spalten). Befehle, Tastenkürzel und Dateinamen unverändert übernehmen; das Feld
+"Befehle" als schmale Leiste unten auf der Folie ("VS Code: Strg+Shift+P →"). Diagramme
 mit SmartArt, Formen oder Tabellen bauen. Farblogik: Grün = automatisch, Gelb = mit Bestätigung oder
 Review, Rot = Stopp. Keine Fakten ausserhalb der Datei, keine internen Kennungen, keine Fotos von Personen.
 ```
@@ -291,6 +300,7 @@ Review, Rot = Stopp. Keine Fakten ausserhalb der Datei, keine internen Kennungen
 - „Folie 11: Erstelle aus der Beschreibung im Abschnitt *Visual* einen Entscheidungsbaum mit Formen.“
 - „Folie 13: Setze den PoEdit-Ablauf als nummerierten, gelb hinterlegten Kasten unter den Prozess.“
 - „Folie 14: Hebe die Tabellenzeile `branch` farblich hervor.“
+- „Setze auf allen Folien mit dem Feld *Befehle* dieselbe schmale Befehlsleiste unten ein, gleiche Position und Schrift.“
 - „Kürze auf allen Folien jeden Aufzählungspunkt auf höchstens 10 Wörter.“
 - „Prüfe alle Folien: Stehen Befehle, Tastenkürzel und Dateinamen genau so wie in der Briefing-Datei?“
 
@@ -300,6 +310,6 @@ Review, Rot = Stopp. Keine Fakten ausserhalb der Datei, keine internen Kennungen
 - [ ] Folie 3 (Upgrade-Reihenfolge) ist klar und korrekt
 - [ ] Folie 13: PoEdit-Ablauf und `Strg+U` korrekt
 - [ ] Folie 14: Branch-Namenskonvention festgelegt (Vorschlag `feature/<kürzel>/<beschreibung>`) — sonst „Vorschlag“ stehen lassen
-- [ ] Alle Befehle exakt geschrieben (`Apply Toolkit to Project (per Repo)`, `Select AL Target`, …)
+- [ ] Alle Befehle exakt geschrieben (`Apply Toolkit to Project (per Repo)`, `Select AL Target`, …); Befehlsleiste auf Folien 3, 4, 7, 9, 11, 14, 16
 - [ ] Keine erfundenen Zahlen, keine internen IDs, keine sensiblen Daten
 - [ ] Jede Folie hat Sprechernotizen
