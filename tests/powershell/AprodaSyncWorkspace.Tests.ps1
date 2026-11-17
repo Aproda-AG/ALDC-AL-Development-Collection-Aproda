@@ -133,7 +133,7 @@ try {
     }
 
     # Init 4 (D-1): README refresh only for unmodified older seeds
-    foreach ($seedCommit in '1f1d9c2', 'ad66461', '8a796e0') {
+    foreach ($seedCommit in '1f1d9c2', 'ad66461', '8a796e0', '9bd60f8') {
         Invoke-TestCase "D1 Init refreshes the unmodified $seedCommit .external/README.md seed" {
             $p = New-ScratchProject
             $readme = Join-Path $p.Root '.external\README.md'

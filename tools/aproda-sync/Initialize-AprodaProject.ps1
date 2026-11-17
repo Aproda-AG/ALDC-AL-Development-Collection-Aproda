@@ -274,7 +274,8 @@ elseif (Test-Path -LiteralPath $externalReadmeStubPath) {
     $knownOldSeedHashes = @(
         'fa25b6bd1084694c958e640b0cd633505f4d806a73bd9badf4372729c42eb655',
         'fbe112c3f514dc688c6c98cc32c88bac355d7d3f8cca69795f0bb6c6d61304ac',
-        '0d302d9d1281711be7052d818e3847885a757652abcd6fcaf7df4dd73843a1d2'
+        '0d302d9d1281711be7052d818e3847885a757652abcd6fcaf7df4dd73843a1d2',
+        'd69057e92a8e2a3ac438a7dd5c4f8a080e3250157ba0a4bda9ebd26745afe18a'
     )
     $normalise = { param($text) ($text -replace "`r`n", "`n").TrimEnd() }
     $hashOf = { param($text) [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes((& $normalise $text)))).Replace('-', '').ToLowerInvariant() }
