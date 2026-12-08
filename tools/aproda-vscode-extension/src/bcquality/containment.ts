@@ -9,8 +9,11 @@ export interface ContainmentResult {
 
 // Resolve-then-verify, never string-match: mixed separators and ".." are normalised by path.resolve, and
 // realpath is checked afterwards so a symlink planted inside the clone cannot walk the result back out.
-export async function resolveContained(root: string, relativePath: string): Promise<ContainmentResult> {
-    if (path.isAbsolute(relativePath)) {
+export async function resolveContained(root: string, requestedPath: string): Promise<ContainmentResult> {
+    // '\' is a separator on Windows but an ordinary filename character on POSIX; treat it as a separator
+    // everywhere so a traversal like "a\..\.." is judged identically on every platform.
+    const relativePath = requestedPath.replace(/\\/g, "/");
+    if (path.isAbsolute(requestedPath) || path.isAbsolute(relativePath)) {
         return { ok: false, reason: "Path must be relative to the BCQuality clone root, not absolute." };
     }
 
