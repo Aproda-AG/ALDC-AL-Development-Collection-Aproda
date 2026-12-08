@@ -51,8 +51,8 @@ When an ADO work item URL is pasted for a **new** requirement, derive `{req_name
 
 ## Prerequisites
 
-**MCP (preferred backend):** the official Azure DevOps MCP Server, configured once per workstation at
-VS Code user level — see the "Set up recommended MCP servers" walkthrough step and
+**MCP (preferred backend):** the official Azure DevOps MCP Server, configured once per workstation in the
+Copilot Global configuration `~/.copilot/mcp-config.json` — see the "Set up recommended MCP servers" walkthrough step and
 `readme.aproda.md → Recommended MCP servers` (the shipping, authoritative configuration; `_A-ALDC-Plans/`
 is fork-only reference material and never reaches a consumer project). No local install (remote server),
 Microsoft Entra auth (same tenant as `az login`).

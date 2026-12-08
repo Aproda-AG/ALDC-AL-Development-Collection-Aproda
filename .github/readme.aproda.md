@@ -176,17 +176,19 @@ Full reference: `docs/bcquality.md` (fork) / `.github/docs/bcquality.md` (projec
 
 `skill-aproda-ado` prefers the official, Microsoft-hosted Azure DevOps MCP Server over the az-CLI fallback below — no local server, no Node.js dependency. Set up once, globally, for every workspace:
 
-1. Command Palette → **`MCP: Open User Configuration`**.
-2. Add the recommended server bundle to the `"servers": { }` object (safe to merge with anything already there):
+1. Open the **Copilot Global** configuration `~/.copilot/mcp-config.json` (`%USERPROFILE%\.copilot\mcp-config.json`; create it as `{ "mcpServers": { } }` if missing). It is a local file, shared by every workspace and by Copilot CLI on this machine — not synced via GitHub. Alternative: **Chat: Open Customizations** → **MCP Servers** → **Add Server** → **Global** → **Copilot Global**. Do not use **`MCP: Open User Configuration`**: the profile `mcp.json` (`"servers"`) is the deprecated Local-harness format; existing entries there are only forwarded to Copilot.
+2. Add the recommended server bundle to the `"mcpServers": { }` object (safe to merge with anything already there):
 
    ```jsonc
-   "microsoft-learn": { "type": "http", "url": "https://learn.microsoft.com/api/mcp" },
-   "context7": { "type": "http", "url": "https://mcp.context7.com/mcp" },
-   "ado": { "type": "http", "url": "https://mcp.dev.azure.com/alphasol" }
+   "microsoft-learn": { "type": "http", "url": "https://learn.microsoft.com/api/mcp", "tools": ["*"] },
+   "context7": { "type": "http", "url": "https://mcp.context7.com/mcp", "tools": ["*"] },
+   "ado": { "type": "http", "url": "https://mcp.dev.azure.com/alphasol", "tools": ["*"] }
    ```
 
    `microsoft-learn`/`context7` are zero-config. `ado` needs the org-specific URL and a one-time Entra sign-in; no `X-MCP-Toolsets`/`X-MCP-Readonly` headers — the default `all` toolset is used unscoped (do **not** add `X-MCP-Readonly: true`, it would block every Tier-2/3 write the skill performs through MCP). This means most Tier-1 categories still have no MCP tool at all, but `pipelines` tools are technically reachable — Agent Instructions (`SKILL.md`) plus ADO's own permission model are the backstop for that, the same acceptance already made for the uncoded rest of Tier 1 on the az-CLI path.
 3. Sign in with the same Microsoft Entra account used for `az login` on first use.
+
+GitHub needs no entry: the GitHub MCP server is built into Copilot (read-only toolset). Adding the remote `https://api.githubcopilot.com/mcp/` yourself also exposes write tools (merge, push, delete repository) and duplicates the read tools.
 
 For deeper reasoning (why MCP over CLI, troubleshooting, supported clients), see `_A-ALDC-Plans/E-007-azure-cli-skill/howto-setup-ado-mcp.md` — fork-only reference material, not shipped to consumer projects; the configuration above is the authoritative, shipping copy.
 

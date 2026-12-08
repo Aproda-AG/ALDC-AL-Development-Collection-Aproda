@@ -25,7 +25,7 @@ reviews.
   identical in every project. It never reaches the search index, while staying
   fully readable by path. **Never `files.exclude`** — that would block the read
   path the agents depend on. `.external/README.md` is tracked and ships with
-  every project; it explains the mount modes and the manual junction route.
+  every project; it explains the virtual root and its mount modes.
 - **Mount modes** (`aprodaAldc.external.mount`, user setting): `virtual`
   (default) serves the clone through `aldc-external:/`; `junction` additionally
   maintains the real link `.external/bcquality` (a **directory junction** on
@@ -117,7 +117,7 @@ scripts below:
    removed regardless of this setting, because a kill-switch must never leave
    a live BCQuality mount behind.
 5. Without the extension, the virtual root is simply absent; for a real path
-   create the junction by hand per `.external/README.md`:
+   create the junction by hand:
    `New-Item -ItemType Junction -Path .external\bcquality -Target <clone>`
    (Windows, no elevation) / `ln -s <clone> .external/bcquality` (macOS, Linux).
 6. The upstream scripts `tools/bcquality/install.sh` / `install.ps1` still
