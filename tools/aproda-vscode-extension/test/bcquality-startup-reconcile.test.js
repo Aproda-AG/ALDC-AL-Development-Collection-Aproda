@@ -94,12 +94,14 @@ async function testRemoveRefusesRealDirectory() {
 async function testEnvIsWrittenOnlyWhenItDiffers() {
     const target = "C:\\clone";
 
-    globalEnv.windows = { BCQUALITY_HOME: target };
+    // The code under test writes only to the running platform's key.
+    const active = process.platform === "win32" ? "windows" : process.platform === "darwin" ? "osx" : "linux";
+    globalEnv[active] = { BCQUALITY_HOME: target };
     settingsWrites.length = 0;
     await updateBcqualityHomeGlobalSetting(target);
     assert.strictEqual(settingsWrites.length, 0, `an unchanged BCQUALITY_HOME must not be written, got ${JSON.stringify(settingsWrites)}`);
 
-    globalEnv.windows = { BCQUALITY_HOME: "C:\\old", KEEP_ME: "1" };
+    globalEnv[active] = { BCQUALITY_HOME: "C:\\old", KEEP_ME: "1" };
     settingsWrites.length = 0;
     await updateBcqualityHomeGlobalSetting(target);
     assert.strictEqual(settingsWrites.length, 1, "a changed value must be written exactly once");
