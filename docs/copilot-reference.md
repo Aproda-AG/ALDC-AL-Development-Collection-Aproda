@@ -176,7 +176,7 @@ Per [AI agent tools overview](https://learn.microsoft.com/dynamics365/business-c
 | Surface | Tools | Callable from VS Code Copilot Chat |
 |---|---|---|
 | **VS Code Language Model Tools** | `al_build`, `al_publish`, `al_downloadsymbols`, `al_symbolsearch`, `al_symbolrelations` (18.1), `al_getnextobjectid` (18.1), `al_getdiagnostics`, `al_debug`, `al_setbreakpoint`, `al_snapshotdebugging` | ✅ yes |
-| **AL MCP Server** (`altool launchmcpserver`) | measured `tools/list`: `al_build`, `al_compile` (validate without an `.app`), `al_publish`, `al_run_tests` (one codeunit per call), `al_downloadsymbols`, `al_symbolsearch`, `al_symbolrelations`, `al_getdiagnostics`, `al_getnextobjectid`, `al_getpackagedependencies`, `al_inspectpage`, `al_searchtranslations`, `al_writetranslation`, `al_addproject`, `al_auth_login`/`al_auth_logout`. Target per call (`projectPath`; `serverUrl`, `serverInstance`, `port`, `authentication`, `tenant`) | ✅ when registered as an MCP server in VS Code (`mcp.json`; later the Aproda extension, E-010). The qualified name for agent `tools:` frontmatter is **not yet measured** — never add a guessed one |
+| **AL MCP Server** (`altool launchmcpserver`) | measured `tools/list`: `al_build`, `al_compile` (validate without an `.app`), `al_publish`, `al_run_tests` (one codeunit per call), `al_downloadsymbols`, `al_symbolsearch`, `al_symbolrelations`, `al_getdiagnostics`, `al_getnextobjectid`, `al_getpackagedependencies`, `al_inspectpage`, `al_searchtranslations`, `al_writetranslation`, `al_addproject`, `al_auth_login`/`al_auth_logout`. Target per call (`projectPath`; `serverUrl`, `serverInstance`, `port`, `authentication`, `tenant`) | ✅ when registered as an MCP server in VS Code — in Aproda projects the extension provides `al-mcp` (E-010, D-53); a manual `mcp.json` entry was only the interim route. The qualified name for agent `tools:` frontmatter is **not yet measured** — never add a guessed one |
 | **MCP servers registered by the AL extension** | *Business Central Troubleshooting* (only while debugging), *Profiling*, *Snapshot* (`mcpServerDefinitionProviders`) | ✅ appear automatically; profiling/snapshot are preview (BC 2026 wave 2), not mandated |
 | **AL LSP Server** (`altool launchlspserver`) | hover, definitions, cross-project references, rename, formatting … over stdio JSON-RPC | ❌ no named chat tool — this is *not* what `bclsp_*` is; the community extension is what fills that gap in this surface |
 | **`altool` CLI** | `compile`, `workspace compile/create/map`, `publishapp`, `runtests [--testgroups]` (18.1), `GetPackageManifest`, `graph` | terminal route for scripts and the DRV engine (see the principle above); target operations need credentials, which belong in a child process only, never in a shared terminal session |
@@ -230,7 +230,7 @@ separate step; `skill-aproda-deploy-run-verify` → *Build route* owns it.
 
 A third-party Rust MCP server (B0tis, MIT, small/lightly-maintained project) exposing 8 tools: `al_search_objects`, `al_get_object_definition`, `al_find_references`, `al_search_object_members`, `al_get_object_summary`, `al_get_free_id`, `al_packages`, `al_cli_status`. `al_get_free_id` is now covered by the official `al_getnextobjectid` (AL Language 18.1, with `projectPath`); its remaining unique value is `al_cli_status`/`al_packages` for runtime packages (e.g. Base Application) that lack an embedded `SymbolReference.json`.
 
-- **Not bundled** — requires manual install + `mcp.json` config per machine; the binary can be blocked by AppLocker/SRP policies.
+- **Not bundled** — requires manual install + an MCP server entry (e.g. in Copilot Global `mcp-config.json`) per machine; the binary can be blocked by AppLocker/SRP policies.
 - **Not guaranteed available** — several agent files reference `'al-symbols-mcp/*'` in their `tools:` frontmatter, but the server may not be registered in a given session/workspace. When absent, the wildcard silently resolves to zero tools — no error, just missing capability. Verify it actually shows up in the available/deferred tools list before relying on it in a new environment.
 
 ### Tool publisher casing is case-sensitive (verified 2026-09-29)
@@ -246,7 +246,7 @@ casing for this repo's publishers: `SShadowSdk.al-lsp-for-agents`, `aprodaag.apr
 flags any case-variant of these publishers found in `agents/*.agent.md`. The segment after the `/` is the
 tool's `toolReferenceName`, which is not always its call name (see *Call name vs. reference name*).
 
-### Zero-install MCP servers (URL only in `mcp.json`)
+### Zero-install MCP servers (URL only in the MCP configuration — Copilot Global `~/.copilot/mcp-config.json`)
 
 - `microsoft-learn` — `https://learn.microsoft.com/api/mcp` — official MS docs, no auth
 - `context7` — `https://mcp.context7.com/mcp` — library/framework docs, no auth (API key optional for higher rate limits)

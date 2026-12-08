@@ -4,7 +4,7 @@
 > [`findings-01`](findings-01-layer-visibility.md) / [`findings-02`](findings-02-version-drift.md); the
 > *strategy* in [`E-006-plan.md`](E-006-plan.md). **This file tracks what is done and what is next.**
 >
-> **Last updated:** 2026-09-25 · **Branch:** `feature/e007-ado-mcp-cli-and-e006-part1` (renamed from `feature/e006-catalog-consistency`; E-006 commits end at `5f7d042`, E-007 sits on top) · **Layer:** `1.2.0_aproda.17`
+> **Last updated:** 2026-12-08 · **Branch:** `feature/e006-bcquality` (pushed; Blocks 1–3 were merged to `aproda` earlier via `feature/e007-ado-mcp-cli-and-e006-part1`) · **Layer:** `1.2.0_aproda.18` (release candidate, PR to `aproda` pending; latest tag `v1.2.0_aproda.17`)
 
 ---
 
@@ -136,10 +136,11 @@
 
 *Full content in **[`bcquality.md`](bcquality.md)**. Listed here only so the plan stays complete.*
 
-> **✅ Implemented 2026-09-25 — uncommitted.** All eight items below (**T-33, T-22, T-28, T-29, T-17,
+> **✅ Implemented 2026-09-25 — committed and pushed on `feature/e006-bcquality`** (`1f1d9c2`, `3872731`,
+> `331f546`, `4b7f114`, `0e14ce5`, then run-2/3 fixes B-23…B-37). All eight items below (**T-33, T-22, T-28, T-29, T-17,
 > T-24, T-25, T-35**) are done, in the order the plan prescribed, each built by an implementation
 > subagent and then checked by a **separate** review subagent; every review finding was fixed and
-> re-reviewed. The work sits in the working tree — **nothing was committed**, by instruction.
+> re-reviewed. *(At implementation time the work sat uncommitted by instruction; it has since been committed and pushed.)*
 >
 > Independent block-wide review verdict: **PASS WITH FINDINGS**. Scope held: no deferred Block-5 item
 > was implemented, and nothing unrelated rode along. Six new findings (**B-12–B-17**) and three new
@@ -228,7 +229,7 @@ rather than left unnoticed.*
 Block 1  T-8, T-9, T-19                                -> commit + push      ✅ done 2026-09-24
 Block 2  T-7, T-5, T-6                                 -> commit + push      ✅ done 2026-09-24
 Block 3  T-10, T-11, T-13, T-14, T-4                   -> commit + push      ✅ done 2026-09-24
-Block 4  T-33, T-22, T-28, T-29, T-24, T-25 → T-35    ✅ implemented 2026-09-25, UNCOMMITTED
+Block 4  T-33, T-22, T-28, T-29, T-24, T-25 → T-35    ✅ done — committed + pushed (feature/e006-bcquality)
 Block 4  T-36 (scrape reads the source)                ✅ implemented 2026-09-25 — B-13 fixed
 Block 4b T-37, T-38                                    ❌ formally excluded (decided 2026-09-25)
 Block 5  T-23, T-21, T-26, T-27, T-34, T-39, T-40     BCQuality part 2 — deferred, latent / nothing depends on them
@@ -247,7 +248,11 @@ One planned fix turned out to be unnecessary on verification: T-6's `versionCohe
 left as-is, and the register text corrected instead of the file. Only Block 4 (BCQuality) and Block 5
 (upstream) remain, both independent tracks. **Committed as `5f7d042` and pushed.**
 
-**Block 4 status (2026-09-25).** **Implemented, reviewed, uncommitted.** Eight items delivered in the
+**Block 4 status (2026-12-08).** **Implemented, reviewed, committed and pushed** on
+`feature/e006-bcquality`. BCQuality delivery continued via E-011 (virtual `aldc-external:/` root, D-54) and
+was released as layer `1.2.0_aproda.18` with extension `0.3.2` — release candidate; the PR to `aproda` is
+pending and the tag `v1.2.0_aproda.18` is not yet created. Block 5 stays deliberately deferred; Block 4b
+stays formally excluded. *Original implementation note (2026-09-25):* eight items delivered in the
 planned order; 31 files modified and 15 added. Every step was built by one subagent and reviewed by a
 separate one, with fixes re-reviewed — that loop caught, among others, a reproduced **data-loss path** in
 the migration script (a byte-length emptiness guard accepted a 1-byte `.github/aldc.yaml` and then

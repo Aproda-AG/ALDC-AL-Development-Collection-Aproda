@@ -89,10 +89,10 @@ Aproda-ALDC-Toolkits zusammen mit der VS-Code-Extension **0.3.2**.
   | `ado` | Azure DevOps: Work Items, Pull Requests | manuell, einmal mit Entra anmelden |
   | `al-mcp` | Build, Compile, Publish, Tests | **automatisch** durch die Extension |
 
-- **Unten (eine Zeile):** Einrichtung: `MCP: Open User Configuration` → Einträge aus `Copy Recommended MCP Server Entries` einfügen. Fallback für ADO: Azure CLI.
-- **Befehle:** `Copy Recommended MCP Server Entries` · `MCP: Open User Configuration` (VS Code) · `Copy Azure CLI Setup Commands` · `Environment Diagnostics`
+- **Unten (eine Zeile):** Einrichtung: `MCP: Open User Configuration` → **Global** (Copilot Global) wählen → Einträge aus `Copy Recommended MCP Server Entries` einfügen. Fallback für ADO: Azure CLI.
+- **Befehle:** `Copy Recommended MCP Server Entries` · `MCP: Open User Configuration` (VS Code, dort **Global** wählen) · `Copy Azure CLI Setup Commands` · `Environment Diagnostics`
 - **Visual:** Die Tabelle. Zeile `al-mcp` grün hinterlegt (automatisch), die drei anderen neutral.
-- **Notizen:** Die drei manuellen Server trägst du einmal in deine VS-Code-Benutzerkonfiguration ein; sie gelten dann für alle Projekte. Der Get-Started-Walkthrough führt dich hin, und `Copy Recommended MCP Server Entries` kopiert die genauen Einträge in die Zwischenablage. `al-mcp` musst du nicht eintragen, das bringt die Extension in AL-Workspaces selbst mit. Azure CLI bleibt als Fallback, falls der ADO-Server nicht erreichbar ist.
+- **Notizen:** Die drei manuellen Server trägst du einmal in deine Copilot-Global-Konfiguration (`~/.copilot/mcp-config.json`) ein; sie gelten dann für alle Projekte. Der Get-Started-Walkthrough führt dich hin, und `Copy Recommended MCP Server Entries` kopiert die genauen Einträge in die Zwischenablage. `al-mcp` musst du nicht eintragen, das bringt die Extension in AL-Workspaces selbst mit. Azure CLI bleibt als Fallback, falls der ADO-Server nicht erreichbar ist.
 
 ### Folie 5 — Abschnittsfolie
 
@@ -271,7 +271,7 @@ Echte Screenshots wirken stärker als generierte Grafiken. Gut geeignet sind:
 
 | Folie | Screenshot |
 |---|---|
-| 4 | VS-Code-Benutzerkonfiguration `mcp.json` mit den drei Servern |
+| 4 | Copilot-Global-Konfiguration (`mcp-config.json`, `mcpServers`) mit den drei Servern |
 | 6 oder 7 | VS-Code-Explorer mit Root `.external` → `bcquality/` und Statusleiste „BCQuality“ |
 | 9 | Auswahl-Liste von `Select AL Target` |
 | 10 | VS-Code-Bestätigungsdialog bei `al_publish` |

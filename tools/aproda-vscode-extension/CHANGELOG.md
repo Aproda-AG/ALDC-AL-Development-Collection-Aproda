@@ -1,11 +1,8 @@
 # Changelog
 
-## Unreleased
-
-- *Set up recommended MCP servers*: the walkthrough step now points to the Copilot Global configuration `~/.copilot/mcp-config.json` (`mcpServers`) instead of the deprecated profile `mcp.json` (`servers`, Local harness). *Copy Recommended MCP Server Entries* adds `"tools": ["*"]` to each entry and names the target file.
-
 ## 0.3.2
 
+- *Set up recommended MCP servers*: the walkthrough step now points to the Copilot Global configuration `~/.copilot/mcp-config.json` (`mcpServers`; open it via **MCP: Open User Configuration** → **Global**) instead of the deprecated profile `mcp.json` (`servers`, Local harness). *Copy Recommended MCP Server Entries* adds `"tools": ["*"]` to each entry and names the target file.
 - Every skipped startup reconcile now logs its reason (setup not completed, project not initialized, no repository resolved), and an already current workspace file logs *no migration needed*.
 
 ## 0.3.1

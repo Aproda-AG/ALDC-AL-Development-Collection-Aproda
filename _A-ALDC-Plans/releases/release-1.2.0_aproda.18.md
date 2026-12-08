@@ -64,7 +64,7 @@ enthält danach den virtuellen Root `aldc-external:/`, den nur Extension ≥ 0.3
 | `ado` | Azure DevOps: Work Items, Pull Requests | manuell, einmal mit Entra anmelden |
 | `al-mcp` | Build, Compile, Publish, Tests | automatisch durch die Extension |
 
-Einrichtung: `MCP: Open User Configuration` → Einträge aus **Copy Recommended MCP Server Entries** einfügen.
+Einrichtung: `MCP: Open User Configuration` → **Global** (Copilot Global) wählen → Einträge aus **Copy Recommended MCP Server Entries** einfügen.
 Fallback für ADO: Azure CLI.
 
 ---

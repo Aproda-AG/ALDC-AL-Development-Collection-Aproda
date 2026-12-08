@@ -131,7 +131,7 @@ Commit the project configuration and persistent working documents created or mai
 
 - `aldc.code-workspace`, created when absent, with the roots `.github` (first, for toolkit discovery), `App`, `Test`, and `.external` — the constant virtual root `{ "name": ".external", "uri": "aldc-external:/" }`, identical in every project and served by the Aproda extension. Rename or remove the `App` and `Test` placeholders to match the repository layout before committing. Existing parseable workspace files are supplemented with the `.github` and `.external` roots; your app roots are never touched.
 - The workspace settings `chat.useCustomizationsInParentRepositories: true` and the `search.exclude` / `files.watcherExclude` rules for `bcquality/**`.
-- `.external/README.md`, seeded once (an unmodified older seed is refreshed; a locally edited one is kept). It explains the mount modes and the optional junction.
+- `.external/README.md`, seeded once (an unmodified older seed is refreshed; a locally edited one is kept). It explains the virtual `.external` root, the mount modes (`virtual`, `none`) and how agents reach BCQuality.
 - `.github/plans/memory.md`, seeded once, and the requirement-specific planning documents beneath `.github/plans/`.
 - Project-specific documentation and the root `.gitignore` update.
 
@@ -164,7 +164,7 @@ BCQuality defines three layers: **MS** (official Microsoft guidelines), **Commun
 
 The mount mode is the user setting `aprodaAldc.external.mount`: `virtual` (default, no link on disk), `junction` (additionally the link `.external/bcquality` — delete the link only, never recursively), or `none`. `external.bcquality.enabled: false` in `aldc.yaml` switches BCQuality off for a project.
 
-Without the extension (PowerShell fallback), clone it once anywhere outside the repositories and point `$BCQUALITY_HOME` at it, or create the junction by hand per `.external/README.md`:
+Without the extension (PowerShell fallback), clone it once anywhere outside the repositories and point `$BCQUALITY_HOME` at it, or create the optional junction by hand per `docs/bcquality.md` (fork) / `.github/docs/bcquality.md` (project):
 
 ```
 git clone https://github.com/Aproda-AG/BCQuality-Aproda BCQuality-Aproda
@@ -176,7 +176,7 @@ Full reference: `docs/bcquality.md` (fork) / `.github/docs/bcquality.md` (projec
 
 `skill-aproda-ado` prefers the official, Microsoft-hosted Azure DevOps MCP Server over the az-CLI fallback below — no local server, no Node.js dependency. Set up once, globally, for every workspace:
 
-1. Open the **Copilot Global** configuration `~/.copilot/mcp-config.json` (`%USERPROFILE%\.copilot\mcp-config.json`; create it as `{ "mcpServers": { } }` if missing). It is a local file, shared by every workspace and by Copilot CLI on this machine — not synced via GitHub. Alternative: **Chat: Open Customizations** → **MCP Servers** → **Add Server** → **Global** → **Copilot Global**. Do not use **`MCP: Open User Configuration`**: the profile `mcp.json` (`"servers"`) is the deprecated Local-harness format; existing entries there are only forwarded to Copilot.
+1. Open the **Copilot Global** configuration: Command Palette → **`MCP: Open User Configuration`** → in the picker choose the **Global** (**Copilot Global**) entry, i.e. `~/.copilot/mcp-config.json` — not the legacy profile `mcp.json` (`"servers"`), which is the deprecated Local-harness format; existing entries there are only forwarded to Copilot. Alternatives: open the file directly (`%USERPROFILE%\.copilot\mcp-config.json`; create it as `{ "mcpServers": { } }` if missing), or **Chat: Open Customizations** → **MCP Servers** → **Add Server** → **Global** → **Copilot Global**. It is a local file, shared by every workspace and by Copilot CLI on this machine — not synced via GitHub.
 2. Add the recommended server bundle to the `"mcpServers": { }` object (safe to merge with anything already there):
 
    ```jsonc
