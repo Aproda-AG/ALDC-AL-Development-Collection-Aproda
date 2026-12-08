@@ -5,6 +5,11 @@ import { resolveTargetRepo } from "../env/gitRoot";
 import { Logger } from "../log";
 import { run } from "../process";
 
+// npm has no .exe on Windows, and since Node 18.20 spawning a .cmd shim without a shell fails outright
+// with EINVAL (CVE-2024-27980). Hence a shell -- safe here only because this string is a constant:
+// nothing user-influenced is ever concatenated into it, and no argument array is passed alongside.
+export const npmInstallCommand = "npm install --omit=dev --no-package-lock";
+
 export async function validateInstallation(logger: Logger): Promise<void> {
     const repositoryRoot = await resolveTargetRepo();
     if (!repositoryRoot) {
@@ -23,14 +28,15 @@ export async function validateInstallation(logger: Logger): Promise<void> {
             async (progress) => {
                 if (!await pathExists(path.join(validatorRoot, "node_modules", "js-yaml"))) {
                     progress.report({ message: "Installing validator dependencies" });
-                    const install = await run("npm", ["install", "--omit=dev", "--no-package-lock"], { cwd: validatorRoot });
+                    const install = await run(npmInstallCommand, [], { cwd: validatorRoot, shell: true });
                     logResult(logger, install.stdout, install.stderr);
                     if (install.code !== 0) {
                         throw new Error("Could not install ALDC validator dependencies.");
                     }
                 }
                 progress.report({ message: "Running validation" });
-                return run("node", [validator, "--config", "aldc.yaml"], { cwd: repositoryRoot });
+                // No --config: the validator resolves <toolkitRoot>/aldc.yaml itself (two-rung default).
+                return run("node", [validator], { cwd: repositoryRoot });
             }
         );
         logResult(logger, result.stdout, result.stderr);

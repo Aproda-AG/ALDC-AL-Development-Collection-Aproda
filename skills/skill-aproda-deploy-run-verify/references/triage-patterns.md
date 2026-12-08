@@ -9,6 +9,12 @@ When a test fails, match the symptom below → apply the fix → re-deploy → r
 
 ## Patterns
 
+### T-0 — `MISSING TARGET DEPENDENCY` at deploy ✅
+- **Symptom:** the DRV run stops before any publish attempt with `MISSING TARGET DEPENDENCY on <server>: ...`.
+- **Cause:** a configured app's manifest declares a dependency (typically ASFL, another Aproda module, or a third-party app) that is neither in the local app set nor already installed on the target — the preflight check (`Test-DeployRunVerifyTargetDependencies`) catches this before the fkh/NAV error would otherwise be opaque.
+- **Fix:** this is **not** a code bug — do not touch AL source. Missing Microsoft test libraries are installed automatically (see T-12); if the message names `MS test library auto-install not possible`, fix the reason it states (usually `bcDvdRoot` + `bcCountry`). For everything else follow [`dependency-resolution.md`](dependency-resolution.md): match the named app against the known Aproda app sources, get the user's confirmation, install via `Install-DeployRunVerifyResolvedDependency`, re-verify, then re-run the loop.
+- **Proven by:** D-52 (engine preflight added after a live gap surfaced on `flobi-wan-kenobi-gustavgerig-dev-deployment`, 2026-09-29).
+
 ### T-1 — Unhandled `Message` in the runner ✅
 - **Symptom:** test fails on an unexpected UI `Message`, even though the code wraps it in `if GuiAllowed() then`.
 - **Cause:** the client-driven runner has `GuiAllowed()=true`, so the guard does not suppress it (see `runner.md`).
@@ -41,10 +47,51 @@ When a test fails, match the symptom below → apply the fix → re-deploy → r
 - **Fix:** `SKU.Get(LocationCode, ItemNo, VariantCode)`.
 - **Proven by:** `SkuSystemWritePasses`, `SkuDeleteBlocked`.
 
-### T-6 — Install fails on retained tenant data ✅ (deploy-side)
+### T-6 — Install fails on retained tenant data ✅ (deploy-side, former Management-DLL route)
 - **Symptom:** `Install-NAVApp` errors that an earlier version is already installed.
-- **Cause:** prior-version tenant data retained.
-- **Fix:** fall back to `Start-NAVAppDataUpgrade` (see `build-deploy.md`).
+- **Cause:** prior-version tenant data retained. Only seen on the former Management-DLL publish route, which the engine no longer uses; on the Dev Endpoint the equivalent is a `PUBLISH_REJECTED` sync/schema message (T-9).
+- **Fix:** set `fkhSyncMode = ForceSync` for the run (D-39) or, for retained data from a version bump, follow `build-deploy.md`.
+
+### T-7 — `PUBLISH_DUPLICATE` (HTTP 422) ✅ (measured on both adapters)
+- **Symptom:** the publish stops with `PUBLISH_DUPLICATE`; `altool publishapp` exit 1 with `422 UnprocessableEntity`, *duplicate package ID*. A 422 without *duplicate package* is `PUBLISH_REJECTED` (T-12).
+- **Cause:** the exact same package file (same package ID) is already published. A rebuild produces a new package ID even with an unchanged version.
+- **Fix:** **inspect the state, never repeat the publish.** Rebuild (new package ID) and run again, or continue if the version is already installed and `Synced`. A `NotSynced` leftover is removed only after confirmation (`redeploy-recovery.md`).
+
+### T-8 — `ROUTE-FALLBACK` lines and what triggers them ✅
+- **Symptom:** the report shows `ROUTE-FALLBACK: <step> → <route> (<reason>)`.
+- **Cause:** `altool` was missing, lacked the command, could not be started, got no HTTP answer, or (tests) returned no parseable result / an incomplete result. These are the **only** fallback triggers.
+- **Not a fallback trigger:** red tests (`TestRunFailed`), compiler errors, sync/schema messages, HTTP 401/415/422. If a run shows a fallback after one of those, that is an engine defect — report it.
+- **Action:** record the line in the phase report; a recurring `altool unavailable` or `could not be started` reason means the AL extension on the workstation needs attention (`Find-AprodaAlTool`).
+
+### T-9 — `PUBLISH_REJECTED` with a schema message ✅
+- **Symptom:** `PUBLISH_REJECTED` quoting a table-set / schema synchronization error.
+- **Cause:** the changed schema cannot be applied with `Synchronize`.
+- **Fix:** `fkhSyncMode = ForceSync` for the run (D-39: tell the user briefly; it can drop data of changed tables). Not `Recreate`; `forceUpgrade` only on an explicit request.
+
+### T-13 — `STATE AFTER REJECT` / *Target left without an installed version*
+- **Symptom:** `PUBLISH_REJECTED` plus `STATE AFTER REJECT: <app> installed=none; published=…`.
+- **Cause:** the server rejected the new version after it had already unloaded the installed one (typically a failed schema sync).
+- **Fix:** resolve the rejection cause (T-9 / T-12), then publish again with the rebuilt package, or re-publish the previous version; see [`redeploy-recovery.md`](redeploy-recovery.md). If the state read itself failed, a warning says so and the original error stands.
+
+### T-10 — `Incomplete` altool test run ✅ (Q-13a, measured)
+- **Symptom:** `ROUTE-FALLBACK: tests → webClient (Incomplete: requested codeunit(s) missing …)`, or `no test results (empty run)`.
+- **Cause:** a non-test codeunit in the group stopped the run after the first group (`A task was canceled.`) while `succeeded` and `data.success` stayed `true`; or the group contained only a non-test codeunit (`total: 0`). `succeeded: true` alone does not prove a complete run.
+- **Fix:** none needed — the web-client runner takes over for that run. Check that the test app's `Subtype = Test;` codeunits are the only ones in `testCodeunitRange`.
+
+### T-11 — Red altool result ✅ (Q-9, measured)
+- **Symptom:** `succeeded: false`, `errorDetails.code = TestRunFailed`; failing method with error text and AL call stack in `FailureDetails`.
+- **Cause:** tests ran and failed. A blank-method completion record repeats the failure and is **not** counted (11 passed / 1 failed for one failing method, not 2).
+- **Fix:** triage with T-1…T-5; the result is final for the run — it is never re-run on the web-client runner.
+
+### T-12 — `PUBLISH_REJECTED` with HTTP 422 and `AL1024` (missing dependency)
+- **Symptom:** `PUBLISH_REJECTED` quoting `HTTP 422 UnprocessableEntity … Extension compilation failed … AL1024 … could not be found`.
+- **Cause:** the server compiles the package on publish and a dependency (for example a Microsoft test library) is not published on the target. 422 is not specific to duplicates; only the text *duplicate package* is.
+- **Fix:** not a code bug. The preflight normally installs missing Microsoft test libraries itself (`autoInstallMsTestLibraries`, K: DVD), so this only appears when the preflight was skipped (`al` CLI missing) or the switch is off. Install the missing chain (Test Runner → Any → Library Assert → Library Variable Storage → System Application Test Library → …; see [`dependency-resolution.md`](dependency-resolution.md)), then re-run.
+
+### T-14 — `TARGET_INSTANCE_NOT_FOUND` / `TARGET_STATE_READ_FAILED` (ASINST)
+- **Symptom:** the preflight or a state read stops with `TARGET_INSTANCE_NOT_FOUND: ASINST server instance '<name>' does not exist on <server>` or `TARGET_STATE_READ_FAILED: could not read <what> on <server>/<instance>: …`.
+- **Cause:** `serverInstance` is wrong, typically in the selected `launch.json` configuration (the message names it), or the server is unreachable / the Management module cannot be imported. Not a code bug.
+- **Fix:** correct `serverInstance` in that configuration or select another target, then re-run. For `TARGET_STATE_READ_FAILED` check remote access and `mgmtDllPath` from the quoted reason.
 
 ## Regression checklist after a shared-code fix
 

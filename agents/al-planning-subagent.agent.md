@@ -4,8 +4,8 @@ description: 'AL Planning Subagent - AL-aware research and context gathering for
 user-invocable: false
 disable-model-invocation: true
 argument-hint: 'Research goal or problem statement for AL development'
-tools: [vscode/memory, vscode/resolveMemoryFileUri, vscode/askQuestions, read/problems, read/readFile, read/skill, search, web/githubTextSearch, 'al-symbols-mcp/*', 'microsoft-learn/*', ms-dynamics-smb.al/al_symbolsearch, SShadowSdk.al-lsp-for-agents/bclsp_symbolRelations, SShadowSdk.al-lsp-for-agents/bclsp_goToDefinition, SShadowSdk.al-lsp-for-agents/bclsp_findReferences, SShadowSdk.al-lsp-for-agents/bclsp_hover, SShadowSdk.al-lsp-for-agents/bclsp_documentSymbols, todo]
-model: Claude Sonnet 5 (copilot)
+tools: [vscode/memory, vscode/resolveMemoryFileUri, vscode/askQuestions, read/problems, read/readFile, read/skill, search, web/githubTextSearch, 'al-symbols-mcp/*', 'microsoft-learn/*', ms-dynamics-smb.al/al_symbolsearch, ms-dynamics-smb.al/al_symbolrelations, SShadowSdk.al-lsp-for-agents/bclsp_symbolRelations, SShadowSdk.al-lsp-for-agents/bclsp_goToDefinition, SShadowSdk.al-lsp-for-agents/bclsp_findReferences, SShadowSdk.al-lsp-for-agents/bclsp_hover, SShadowSdk.al-lsp-for-agents/bclsp_documentSymbols, todo]
+model: Claude Sonnet 5.5 (copilot)
 handoffs:
   - label: Return to Conductor
     agent: AL Development Conductor
@@ -87,6 +87,8 @@ When you complete your research, return findings by reading and filling `.github
 **Evidence the BCQuality decision.** If the Conductor passed you a resolved BCQuality decision (`active (sha …)` / `not-applicable` / `disabled`), record it verbatim in your findings so it is captured in the plan. Do **not** probe the BCQuality clone yourself — the Conductor already resolved it once.
 
 ## Research Guidelines
+
+> **Navigate semantically, not textually.** `bclsp_goToDefinition`, `bclsp_findReferences`, `bclsp_symbolRelations` and `search/usages` resolve scopes, types and cross-project references; a text search matches characters and cannot tell a declaration from a comment. Use `al_symbolsearch` for anything in compiled `.alpackages` (Base App, libraries) — `bclsp_*` only sees workspace source. Tool inventory and the "exists vs. granted" distinction: [`../docs/copilot-reference.md`](../docs/copilot-reference.md) → *AL/BC Tools & MCP Servers*.
 
 ### Work Autonomously
 - NO pausing for user feedback

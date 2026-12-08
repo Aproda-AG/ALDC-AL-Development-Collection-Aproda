@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 
 export type SourceMode = "managed" | "localFork";
-export type Channel = "release" | "edge" | "pinned";
+export type Channel = "release" | "edge" | "pinned" | "branch";
 
 const section = "aprodaAldc";
 
@@ -10,13 +10,17 @@ export const globalSettingKeys = [
     "bcquality.path",
     "bcquality.setEnvInWorkspace",
     "bcquality.autoFixWorkspacePath",
+    "bcquality.autoReconcile",
+    "external.mount",
     "gettingStartedUrl",
     "source.mode",
     "source.forkPath",
     "source.repositoryUrl",
     "channel",
     "pinnedVersion",
+    "branchName",
     "pwshPath",
+    "alMcp.start",
     "startupCheck.enabled",
     "startupCheck.intervalHours",
     "extensionUpdate.enabled"
@@ -34,8 +38,21 @@ export function setBcqualityEnvInWorkspace(): boolean {
     return vscode.workspace.getConfiguration(section).get<boolean>("bcquality.setEnvInWorkspace", true);
 }
 
-export function autoFixBcqualityWorkspacePath(): boolean {
-    return vscode.workspace.getConfiguration(section).get<boolean>("bcquality.autoFixWorkspacePath", true);
+// "autoFixWorkspacePath" is deprecated (kept only so existing user settings do not silently change meaning):
+// honour it as a fallback when the new key was never explicitly set.
+export function autoReconcileBcquality(): boolean {
+    const configuration = vscode.workspace.getConfiguration(section);
+    if (!hasConfiguredValue("bcquality.autoReconcile") && hasConfiguredValue("bcquality.autoFixWorkspacePath")) {
+        return configuration.get<boolean>("bcquality.autoFixWorkspacePath", true);
+    }
+    return configuration.get<boolean>("bcquality.autoReconcile", true);
+}
+
+export type ExternalMount = "virtual" | "junction" | "none";
+
+export function externalMount(): ExternalMount {
+    const value = vscode.workspace.getConfiguration(section).get<string>("external.mount", "virtual");
+    return value === "junction" || value === "none" ? value : "virtual";
 }
 
 export function gettingStartedUrl(): string {
@@ -62,8 +79,18 @@ export function pinnedVersion(): string {
     return vscode.workspace.getConfiguration(section).get<string>("pinnedVersion", "").trim();
 }
 
+export function branchName(): string {
+    return vscode.workspace.getConfiguration(section).get<string>("branchName", "").trim();
+}
+
 export function pwshPath(): string {
     return vscode.workspace.getConfiguration(section).get<string>("pwshPath", "pwsh").trim() || "pwsh";
+}
+
+export type AlMcpStartMode = "auto" | "manual";
+
+export function alMcpStartMode(): AlMcpStartMode {
+    return vscode.workspace.getConfiguration(section).get<string>("alMcp.start", "auto") === "manual" ? "manual" : "auto";
 }
 
 export function startupChecksEnabled(): boolean {

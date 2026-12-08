@@ -7,7 +7,7 @@
 > **Governed by [D-44](../.github/decisions.aproda.md)** — the fourth self-knowledge artifact under D-16,
 > referenced from `skill-aproda-aldc`'s knowledge map.
 >
-> **Last verified:** 2026-09-23 · **Layer:** `1.2.0_aproda.17` · **Core:** `1.2.0`
+> **Last verified:** 2026-09-23 (§4 state table and §7 reference-project measurements — not re-run) · **Layer:** `1.2.0_aproda.18` (release candidate, PR to `aproda` pending; latest tag `v1.2.0_aproda.17`; verified against `aldc.yaml` 2026-12-08) · **Core:** `1.2.0` (verified 2026-12-08)
 
 ---
 
@@ -332,7 +332,7 @@ Get-ChildItem agents,skills,instructions,prompts,.github -Recurse -File -Include
 
 ### 7.3 Only verifiable in a real project repo — **first measured 2026-09-23**
 
-> Reference project: `straub-medical-ag-base` (AL-Go repo, layer `1.2.0_aproda.17`). Sync confirmed
+> Reference project: `straub-medical-ag-base` (AL-Go repo, layer `1.2.0_aproda.17` — last verified on `.17` on 2026-09-23, not re-measured against `.18`). Sync confirmed
 > current — it already carries the A′ pointer added the same day. These rows are no longer assumptions.
 
 | # | What to check | Result |

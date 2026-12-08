@@ -25,6 +25,9 @@
 | E-003 | Run Auto-Cleanup on task completion (Aproda VS Code extension command) | `todos.md` session note | Medium | Proposed |
 | E-004 | Next AL object ID suggestion via a rule-based system + global per-repo assignment | Session note (Aproda) | Medium | Proposed |
 | E-005 | Tiered AI translation workflow for XLIFF (Adaptive Waterfall) | Session note (Aproda) | High | In Progress |
+| E-008 | Use BCQuality for **implementation**, not only for review (shift-left) | Session note (Aproda), 2026-09-25 | High | Proposed |
+| E-010 | AL MCP integration (`altool launchmcpserver`) as a reusable skill | Prototype in Gustav Gerig AG Base, 2026-10-15 | High | Approved |
+| E-012 | BC Data Access skill — agents read live BC sandbox data via a signed API | Colleague prototype in Relesta AG, 2026-11-13 | High | Approved |
 
 ## Status Values
 
@@ -96,3 +99,43 @@
 - **Source:** Session note (Aproda)
 - **Plans folder:** `_A-ALDC-Plans/E-005-translation-ai-workflow/`
 - **Summary:** Cost-and-quality-optimized, staged AI translation workflow for BC/AL XLIFF files (Stage 0 delegated execution, Stage 1 deterministic resolution, Stage 2 terminology/glossary, Stage 3 adaptive retrieval). Stage 0 and Stage 1 are implemented and validated against a real BC app; Stage 2/3 are still design-only.
+
+## E-008 - Use BCQuality for Implementation, Not Only for Review (Shift-Left)
+
+- **Status:** Proposed
+- **Source:** Session note (Aproda), 2026-09-25 — arose while deciding E-006 T-29
+- **Problem:** BCQuality is consulted **only after the code exists**. `aldc.yaml → external.bcquality.consumedBy` lists exactly three agents: `al-review-subagent`, `dredd`, `al-triage`. The knowledge that would have prevented a defect is therefore applied at the moment the defect is *found*, not at the moment it is *written* — every cited finding is, by construction, rework.
+- **Proposal:** Let the authoring side consult BCQuality **through the same routed contract**: invoke `skills/entry.md` with a task context whose `goal` describes authoring rather than reviewing, and apply the dispatched knowledge while writing. Candidate consumers: `al-implement-subagent` (per phase, scoped to the objects it is about to create) and `al-developer`.
+- **Constraints:**
+  - **Today's action skills are *review* skills** (`microsoft/skills/review/al-*-review.md`) — they judge finished code against a diff or file. Reusing them naively for authoring is a category error. An authoring path needs either a new action skill in the **`custom/`** layer (which exists for exactly this) or direct consumption of the knowledge files, shaped by READ.
+  - **Never by ad-hoc search.** Routed consumption is what enforces the relevance filters (`bc-version`, `technologies`, `countries`, `application-area`) and the consumer's policy pruning — BCQuality states the guarantee explicitly: *"policy-excluded rules cannot leak into discovery."* A grep bypasses both, and can surface an `## Anti Pattern` body without its label.
+  - **Token budget and double work.** If implementer and reviewer both consult, findings duplicate and cost doubles. Ownership per domain must be defined — e.g. the implementer consumes knowledge, the reviewer keeps the citable verdict.
+  - Must degrade exactly like the review path: absent clone → `not-applicable`, never blocking.
+- **Acceptance Criteria:**
+  - The authoring agent applies cited BCQuality knowledge and names it in its skills-evidencing line.
+  - No duplicated findings between implementation and review for the same object.
+  - Measurable effect: fewer BCQuality findings at review time for comparable phases.
+  - Works through `entry.md`; no direct knowledge-file globbing.
+- **Approval Gate:** Approve a dedicated plan before any change. Depends on E-006 Block 4 (`#bcquality` tool / resolver) being in place, since the authoring path needs the same access channel.
+
+## E-010 - AL MCP Integration as a Reusable Skill
+
+- **Status:** Approved (2026-10-15, Florian; decision record D-53, D-16 confirmed)
+- **Source:** Validated prototype in *Gustav Gerig AG Base* (`Base/.vscode/mcp.json` + `Start-AlMcpWithFkhCredential.ps1`), 2026-10-15
+- **Plans folder:** `_A-ALDC-Plans/E-010-al-mcp-integration/` — `E-010-plan.md` (architecture + review), `E-010.spec.md`, `E-010.test-plan.md`, `E-010.rollout.md`
+- **Problem:** Agents cannot build a specific project in a multi-root workspace (`al_build scope:current` follows the focused editor), cannot compile without producing an `.app`, and cannot publish or run a single test codeunit. The prototype solves this for one repo with hardcoded target and project paths.
+- **Proposal:** New `skill-aproda-al-mcp` (SRP-safe starter + shared target/`altool` library), registered by the Aproda extension; one git-ignored target selection (`aldc.local.json`) for extension, starter and DRV; DRV engine prefers the `altool` CLI per step; every publish through the Dev Endpoint; credentials from the existing Fkh DPAPI store; DRV stays the lifecycle and phase-gate owner.
+- **Constraints:** Target is a per-call parameter of MCP `al_publish` — every call carries the complete target bundle; Tier-2/3 tool calls need HITL. No secret in any file or global environment. Missing credential must degrade to build-only, never remove the whole tool set.
+- **Acceptance Criteria:** See `E-010-plan.md` (*Acceptance criteria*) and `E-010.test-plan.md`.
+- **Approval Gate:** Passed 2026-10-15 (Phase-0 measurements complete, D-53 recorded). Each phase is gated as listed in `E-010-plan.md` → *Phases*.
+
+## E-012 - BC Data Access Skill (Read Live BC Data from Agents)
+
+- **Status:** Approved (2026-11-13, Florian; decision record D-55, D-16 confirmed)
+- **Source:** Colleague prototype in the *Relesta AG* project (`skill-aproda-data-access` + 4 AL objects + `DataAccessApi.ps1`), reviewed 2026-11-13
+- **Plans folder:** `_A-ALDC-Plans/E-012-bc-data-access-skill/` — `E-012-plan.md` (analysis, findings, decisions, live runs 1–3), `E-012.spec.md`, `E-012.test-plan.md`, evidence `E-012-evidence-run-{1,2,3}.md`
+- **Problem:** No ALDC agent can read live BC records. Support cases and root-cause analysis on customer setups depend on the user looking data up by hand.
+- **Proposal:** New `skill-aproda-bc-data-access` for SaaS: browser Entra login (auth code + PKCE) → the skill installs its own read-only app (`DA APD`, IDs 91050–91099) as a PTE through the Automation API → generic table reader via the app's API page → guarded uninstall with data deletion + unpublish. `al-triage` wired in place; generally discoverable through the skill description.
+- **Constraints:** Read-only, also on production; personal customer data never persisted in `plans/`, `documentation/` or git; identity guard (app id + name + publisher + PTE) before every uninstall/unpublish; Automation API `extensionUpload` is deprecated (removal planned 2027 wave 1); BC MCP Data Query Tools re-evaluated with BC 29.
+- **Acceptance Criteria:** See `E-012.test-plan.md` → *Acceptance*.
+- **Approval Gate:** Passed 2026-11-13. Implementation per `E-012.spec.md` (phase 3), live validation per the test plan (phase 5).

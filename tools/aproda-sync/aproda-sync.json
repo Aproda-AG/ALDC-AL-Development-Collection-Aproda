@@ -43,21 +43,49 @@
         }
     },
     // DUAL-VARIANT files (D-18, dual-variant rewrite — implemented): files that
-    // exist at the SAME physical path on BOTH sides but whose CONTENT must diverge
-    // on a few lines. They live at the repo ROOT (not under .github/), so they
+    // exist on BOTH sides but whose CONTENT must diverge on a few lines. They
     // bypass the logical-path machinery above and are handled by a dedicated copy
     // + per-side line-rewrite step. aldc.yaml is the sole case: everything is
     // copied verbatim EXCEPT the `toolkitRoot` line, which is rewritten to the
     // destination side's value (project => ".github", fork => "."). This is why
     // aldc.yaml is no longer manually maintained.
+    // `sidePaths` (T-33): aldc.yaml lives at <toolkitRoot>/aldc.yaml, so its
+    // PHYSICAL path also diverges — repo root in the fork, .github/ in a project.
+    // `path` stays as the fallback for entries whose location is side-independent.
+    //
+    // `sideInjections` (D-50): unlike `rewrites` (a static literal per side, taken
+    // verbatim from this manifest), an entry here is a value COMPUTED at pull time
+    // and written to exactly one side (`onlyOnSide`) — the fork is not a consumer,
+    // so this never reaches it. `value` selects the computation ("sourceHeadSha" =
+    // `git rev-parse HEAD` in the source repo); `match` finds an existing line to
+    // replace; `insertAfter` anchors a deterministic insertion point when the field
+    // does not exist yet (first pull) — it is first-write-only: once the line exists
+    // anywhere in the file it is updated in place, never relocated. On every side other than `onlyOnSide` the
+    // matching line is stripped from the copy rather than left alone, so a value the
+    // SOURCE file already carries (e.g. pushing a project's aldc.yaml to the fork)
+    // does not propagate.
     "dualVariant": [
         {
             "path": "aldc.yaml",
+            "sidePaths": {
+                "fork": "aldc.yaml",
+                "project": ".github/aldc.yaml"
+            },
             "rewrites": [
                 {
                     "match": "^toolkitRoot:\\s*\".*\"\\s*$",
                     "project": "toolkitRoot: \".github\"",
                     "fork": "toolkitRoot: \".\""
+                }
+            ],
+            "sideInjections": [
+                {
+                    "key": "appliedRef",
+                    "value": "sourceHeadSha",
+                    "onlyOnSide": "project",
+                    "match": "^\\s*appliedRef:\\s*\".*\"\\s*(#.*)?$",
+                    "insertAfter": "^\\s*layerVersion:\\s*\".*\"\\s*(#.*)?$",
+                    "template": "  appliedRef: \"{value}\""
                 }
             ]
         },
@@ -76,11 +104,14 @@
         "tools/aproda-sync/aproda-sync.json",
         "tools/aproda-sync/Sync-AprodaLayer.ps1",
         "tools/aproda-sync/Initialize-AprodaProject.ps1",
+        "tools/aproda-sync/Migrate-AprodaProjectLayout.ps1",
         "tools/aproda-sync/Bootstrap-AprodaProject.ps1",
         "tools/aproda-sync/Start-Push.ps1.template",
         "tools/aproda-sync/Start-Pull.ps1.template",
         "tools/aproda-sync/templates/memory.seed.md",
         "tools/aproda-sync/templates/gitignore-block.txt",
+        "tools/aproda-sync/templates/external-readme.seed.md",
+        "tools/aldc-validate/globToRegex.js",
         "documentation/README.md"
     ],
     // 3) IN-PLACE Upstream edits — Upstream-owned files we modified (the D-7
@@ -108,13 +139,19 @@
         "prompts/al-memory.create.prompt.md",
         "skills/skill-testing/SKILL.md",
         "skills/skill-translate/SKILL.md",
-        "tools/aldc-validate/index.js"
+        "tools/aldc-validate/index.js",
+        "prompts/al-spec.create.prompt.md", // E-010 Wave A (2026-10-15)
+        "prompts/al-agent.create.prompt.md", // E-010 Wave A
+        "prompts/al-agent.task.prompt.md", // E-010 Wave A
+        "prompts/al-agent.test.prompt.md", // E-010 Wave A
+        "docs/copilot-reference.md" // T-14 + E-010 Wave A; ships via aldc.yaml required.catalog
     ],
     // 4) ALDC framework files. When true, the syncer additionally treats the
     //    required/optional entries from aldc.yaml as part of the layer (the base
     //    framework ships from the fork too). Set false to sync ONLY Aproda net-new
     //    + in-place edits (leaner; framework then comes via the AL-Go/ALDC route).
     "includeAldcFramework": true,
+    // Resolved two-rung (T-33): <root>/.github/<aldcYaml> first, then <root>/<aldcYaml>.
     "aldcYaml": "aldc.yaml",
     // 5) HARD DENY — belt-and-suspenders. Even if some glob above accidentally
     //    matched one of these, never touch them. The allowlist already protects
@@ -129,10 +166,12 @@
         "*.code-workspace",
         "tools/aproda-vscode-extension/**",
         "tools/aproda-ps-xliffsync/test/**", // layer-internal test suite; projects get the runtime only
+        "tools/aproda-bc-data-access/**", // fork-only AL source of the data-access app; projects get the built .app via the skill (D-55)
         "skills/skill-aproda-aldc-release/**"
     ],
-    // Exceptions to neverTouch: Aproda-owned files that happen to live under a
-    // denied folder (e.g. our BCQuality evidence workflow under workflows/).
+    // Exceptions to neverTouch: files that happen to live under a denied folder but
+    // must still sync (e.g. the BCQuality evidence workflow under workflows/ — it's
+    // Upstream's, not Aproda's, introduced by fa37cf7; see E-006 §2/B-2).
     "neverTouchExceptions": [
         "workflows/bcquality-evidence.yaml",
         "documentation/README.md"

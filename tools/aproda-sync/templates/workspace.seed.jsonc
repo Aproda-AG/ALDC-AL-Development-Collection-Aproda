@@ -9,13 +9,21 @@
     //                       Rename / duplicate this entry for each app in your repo
     //                       (e.g. Base, App, Module, …). Paths are relative to the git root.
     //   3) <Test>         — Test AL extension (compiled separately; adjust name & path).
-    //   4) ../BCQuality-Aproda   — BCQuality knowledge base (NOT compiled; consumed by al-review-subagent
-    //                             and Dredd only). Cloned outside the AL project so its .al files
-    //                             never pollute the error list. Run: tools/bcquality/install.sh
+    //   4) .external       — Virtual root for external knowledge (currently: BCQuality). It is the
+    //                       constant `aldc-external:/` URI, identical in every project and on every
+    //                       workstation, and is served by the Aproda VS Code extension (REQUIRED —
+    //                       without it the root is unavailable). It is editable: changes go to the
+    //                       real files (.external/ on disk, and the clone under bcquality/). The
+    //                       clone itself is NEVER mounted directly — a workspace root cannot exclude
+    //                       itself, so its example .al files would leak into every project-wide
+    //                       search. The mount
+    //                       mode is a workstation setting (`aprodaAldc.external.mount`: virtual |
+    //                       junction | none), never edited here; `junction` additionally creates the
+    //                       disk path `.external/bcquality` — see .external/README.md.
     //
     // Edit the placeholder entries (marked "TODO") to match your project layout, then
     // commit the file. The Init script will patch it on future pulls to keep .github and
-    // BCQuality present — your app roots are never touched.
+    // .external present — your app roots are never touched.
     "folders": [
         {
             "name": ".github",
@@ -32,13 +40,22 @@
             "path": "Test"
         },
         {
-            "name": "BCQuality (Aproda ALDC)",
-            "path": "../BCQuality-Aproda"
+            "name": ".external",
+            "uri": "aldc-external:/"
         }
     ],
     "settings": {
         // Let Copilot walk up to the git root to find .github customizations even when
         // only a single app folder (e.g. App/ or Test/) is opened directly.
-        "chat.useCustomizationsInParentRepositories": true
+        "chat.useCustomizationsInParentRepositories": true,
+        // Hide bcquality/** below the .external root (the clone's ~200+ example .al files) from
+        // search/watcher without hiding the folder itself — files.exclude would also block the
+        // agents' read path.
+        "search.exclude": {
+            "bcquality/**": true
+        },
+        "files.watcherExclude": {
+            "bcquality/**": true
+        }
     }
 }

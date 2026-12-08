@@ -1,5 +1,6 @@
-import * as path from "path";
 import * as vscode from "vscode";
+import { collectAlMcpFindings } from "../alMcp/doctorChecks";
+import { collectExternalFindings } from "../external/doctorChecks";
 import { channel, forkPath, repositoryUrl, sourceMode } from "../config";
 import { Logger } from "../log";
 import { run } from "../process";
@@ -28,7 +29,7 @@ export async function runDoctor(context: vscode.ExtensionContext, logger: Logger
         logger.info(`Local fork path: ${forkPath() || "not configured"}`);
     }
     logger.info(`Extension global storage: ${context.globalStorageUri.fsPath}`);
-    logger.info(`Managed toolkit cache path: ${path.join(context.globalStorageUri.fsPath, "layer-cache", "fork")}`);
+    logger.info(`Managed toolkit cache path: ${source.managedCachePath}`);
     logger.info(`Channel: ${channel()}`);
 
     try {
@@ -36,6 +37,14 @@ export async function runDoctor(context: vscode.ExtensionContext, logger: Logger
         logger.info(`Toolkit source: ${status.message}`);
     } catch (error) {
         logger.error(`Toolkit source: ${asMessage(error)}`);
+    }
+
+    for (const finding of collectAlMcpFindings()) {
+        logger.info(finding.level === "warning" ? `WARNING: ${finding.message}` : finding.message);
+    }
+
+    for (const finding of await collectExternalFindings()) {
+        logger.info(finding.level === "warning" ? `WARNING: ${finding.message}` : finding.message);
     }
 
     logger.show();

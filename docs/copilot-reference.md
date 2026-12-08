@@ -106,13 +106,14 @@ ALDC-Core/ (Aproda-extended)
 │   ├── al-triage.agent.md / dredd.agent.md / al-agent-builder.agent.md          # user-facing
 │   ├── al-planning-subagent.agent.md / al-implement-subagent.agent.md / al-review-subagent.agent.md   # internal (user-invocable: false)
 │   └── al-translate-subagent.aproda.agent.md                                                       🟦  # internal
-├── skills/                                # 21 composable knowledge modules
+├── skills/                                # 23 composable knowledge modules
 │   ├── skill-api / skill-copilot / skill-debug / skill-events / skill-estimation / skill-migrate /
 │   │   skill-pages / skill-performance / skill-permissions / skill-testing / skill-translate / skill-manifest   # 12 core, loaded on demand
 │   ├── skill-agent-instructions / skill-agent-task-patterns / skill-agent-toolkit                                # 3 BC Agents Pack
 │   ├── skill-contribution-assistant                                                                              # 1 meta (skill authoring)
 │   └── skill-aproda-ado / skill-aproda-aldc / skill-aproda-aldc-release /
-│       skill-aproda-deploy-run-verify / skill-aproda-fkh                                                     🟦  # 5 Aproda
+│       skill-aproda-deploy-run-verify / skill-aproda-fkh / skill-aproda-al-mcp /
+│       skill-aproda-bc-data-access                                                                       🟦  # 7 Aproda
 ├── prompts/                               # 12 workflows
 │   ├── al-spec.create / al-build / al-pr-prepare / al-memory.create / al-context.create / al-initialize   # 6 core
 │   ├── al-agent.create / al-agent.task / al-agent.instructions / al-agent.test / al-agent.build-instructions  # 5 BC Agents Pack
@@ -132,15 +133,35 @@ ALDC-Core/ (Aproda-extended)
 
 Reference for developers configuring agents/tools — which tool comes from which extension, and known environment caveats.
 
-### Tier 1 — reach for first (official, `ms-dynamics-smb.al` / `sshadowsdk.al-lsp-for-agents`)
+**Who this is for, and when.** This section is the maintained inventory for both humans and agents. Read it
+before claiming a tool does not exist, before adding a tool name to an agent's `tools:` frontmatter, and
+before choosing between a native chat tool and a terminal command. Agent files link here on purpose and
+deliberately do **not** restate its contents — a tool fact restated per agent is a tool fact that will
+drift (that is exactly how the `al_build` error and the `al_symbolrelations` / `al_get_diagnostics` confusions
+below survived).
+
+> **"Exists on the platform" is not "granted to this agent".** These are different facts and they drift
+> apart when each agent file restates them in prose. This section is the single source for *what exists*;
+> an agent's `tools:` frontmatter is the single source for *what it may call*. When an agent cannot do
+> something, the honest wording is "not granted here", never "there is no such tool".
+>
+> **Terminal execution is a first-class route, not a fallback.** `execute` / `runInTerminal` is the
+> sanctioned way to reach any AL/BC CLI capability (`altool`, `alc.exe`, `az`, PowerShell). A native
+> chat tool is preferred when it is granted *and* unambiguous; where it is ambiguous — see the `scope`
+> note below — the terminal route is the more deterministic choice, not the inferior one.
+> `skill-aproda-deploy-run-verify` → *Build route* is the worked example.
+
+### Tier 1 — reach for first (official, `ms-dynamics-smb.al` / `SShadowSdk.al-lsp-for-agents`)
 
 | Tool | When |
 |------|------|
 | `al_symbolsearch` | Fields, events, methods from `.alpackages` (Base App, libraries) — no source needed |
-| `al_symbolrelations` | Dependencies between objects |
-| `al_getdiagnostics` | Compilation errors/diagnostics — note the exact name (no `_` between `get` and `diagnostics`; a typo variant `al_get_diagnostics` has previously crept into agent frontmatter and silently resolves to nothing) |
+| `al_symbolrelations` | Relations in the **symbol model**, incl. `.alpackages`: SourceTable, TableRelation, Implements, Extends/ExtensionOf and the reverse (ExtendedBy, ImplementedBy, UsedAsSourceTable). Takes a `symbolId` from `al_symbolsearch`; `projectId` in a multi-root workspace. AL Language extension **18.1+** |
+| `bclsp_symbolRelations` | Relations from the **workspace source** via the community LSP extension — complements `al_symbolrelations`, does not replace it |
+| `al_getdiagnostics` | Compilation errors/diagnostics (Problems panel). **Two names:** the model calls `al_getdiagnostics`; `tools:` frontmatter references `ms-dynamics-smb.al/al_get_diagnostics` — see *Call name vs. reference name* below |
+| `al_getnextobjectid` | Next free object ID(s) from `app.json` `idRanges` — call before creating an object; pass `projectPath` in a multi-root workspace. AL Language extension **18.1+** |
 | `al_downloadsymbols` | Refresh symbols after a dependency version bump |
-| `bclsp_goToDefinition` / `bclsp_findReferences` | Semantic navigation across workspace source (requires `sshadowsdk.al-lsp-for-agents`, a separate community extension not bundled with the AL Language extension) |
+| `bclsp_goToDefinition` / `bclsp_findReferences` | Semantic navigation across workspace source (requires `SShadowSdk.al-lsp-for-agents`, a separate community extension not bundled with the AL Language extension) |
 
 ### Tier 2 — situational
 
@@ -148,14 +169,84 @@ Reference for developers configuring agents/tools — which tool comes from whic
 
 **Key distinction**: `al_symbolsearch` reads compiled `.alpackages` (no source needed); `bclsp_*` reads your own open workspace source. They complement, not replace, each other.
 
+### The official tool set — what the AL Language extension actually ships
+
+Per [AI agent tools overview](https://learn.microsoft.com/dynamics365/business-central/dev-itpro/developer/al-agent-tools/al-agent-tools-overview) (AL Language extension 17.0+), cross-checked on 2026-10-15 against the installed AL Language extension **18.1.2842859** (`package.json` → `contributes.languageModelTools` / `mcpServerDefinitionProviders`) and the AL MCP server's `tools/list` (`altool` 18.1.43). Where MS Learn and the shipped package disagree, the package wins for the installed version.
+
+| Surface | Tools | Callable from VS Code Copilot Chat |
+|---|---|---|
+| **VS Code Language Model Tools** | `al_build`, `al_publish`, `al_downloadsymbols`, `al_symbolsearch`, `al_symbolrelations` (18.1), `al_getnextobjectid` (18.1), `al_getdiagnostics`, `al_debug`, `al_setbreakpoint`, `al_snapshotdebugging` | ✅ yes |
+| **AL MCP Server** (`altool launchmcpserver`) | measured `tools/list`: `al_build`, `al_compile` (validate without an `.app`), `al_publish`, `al_run_tests` (one codeunit per call), `al_downloadsymbols`, `al_symbolsearch`, `al_symbolrelations`, `al_getdiagnostics`, `al_getnextobjectid`, `al_getpackagedependencies`, `al_inspectpage`, `al_searchtranslations`, `al_writetranslation`, `al_addproject`, `al_auth_login`/`al_auth_logout`. Target per call (`projectPath`; `serverUrl`, `serverInstance`, `port`, `authentication`, `tenant`) | ✅ when registered as an MCP server in VS Code — in Aproda projects the extension provides `al-mcp` (E-010, D-53); a manual `mcp.json` entry was only the interim route. The qualified name for agent `tools:` frontmatter is **not yet measured** — never add a guessed one |
+| **MCP servers registered by the AL extension** | *Business Central Troubleshooting* (only while debugging), *Profiling*, *Snapshot* (`mcpServerDefinitionProviders`) | ✅ appear automatically; profiling/snapshot are preview (BC 2026 wave 2), not mandated |
+| **AL LSP Server** (`altool launchlspserver`) | hover, definitions, cross-project references, rename, formatting … over stdio JSON-RPC | ❌ no named chat tool — this is *not* what `bclsp_*` is; the community extension is what fills that gap in this surface |
+| **`altool` CLI** | `compile`, `workspace compile/create/map`, `publishapp`, `runtests [--testgroups]` (18.1), `GetPackageManifest`, `graph` | terminal route for scripts and the DRV engine (see the principle above); target operations need credentials, which belong in a child process only, never in a shared terminal session |
+
+**Tool existence is per extension version — check, don't remember.** `al_symbolrelations` did not exist when it was
+removed from agent frontmatter on 2026-09-29 (correct then); AL Language **18.1** ships it, both as a VS Code
+Language Model Tool and as an AL MCP tool, and the same holds for `al_getnextobjectid`. Authoritative sources, in
+this order: the installed extension's `package.json` (`contributes.languageModelTools`), the *Configure Tools*
+picker, an MCP server's `tools/list`. MS Learn lags behind (as of 2026-10-15 it does not document `al_run_tests`,
+`al_symbolrelations` or `al_inspectpage`).
+
+### Call name vs. reference name (`al_getdiagnostics` / `al_get_diagnostics`)
+
+A VS Code Language Model Tool has a `name` (what the model calls) and a `toolReferenceName` (what `#…` references
+and `tools:` frontmatter resolve against). In AL Language 18.1 they differ for exactly one tool:
+`name: al_getdiagnostics`, `toolReferenceName: al_get_diagnostics`. Hence:
+
+- **Frontmatter:** `ms-dynamics-smb.al/al_get_diagnostics` — this is also what the *Configure Tools* picker wrote
+  into all agents and prompts on 2026-09-29.
+- **Prose and tool calls:** `al_getdiagnostics`.
+
+MS Learn shows `#al_getdiagnostics`, which disagrees with the shipped package. Earlier wording in this file called
+`al_get_diagnostics` a typo that "resolves to nothing" — that was wrong for frontmatter. After every AL extension
+update, re-check the two names in `package.json` or with the picker.
+
+### `al_build` scope — why a project path matters
+
+`scope: "current"` builds *the active project*; `scope: "all"` builds the entire workspace in dependency
+order. The VS Code variant has **no project-path parameter** (the MCP variant does), so in a multi-root
+workspace (`.github` + `Base` + `Test`) `current` depends on which editor is focused — and `.github` is
+not an AL project at all, having no `app.json`. What exactly "active project" means is **not defined in
+the documentation**; that it follows the open editor is observation, not a cited fact.
+
+Two measured consequences (2026-09-29, Straub Medical AG Base):
+
+- `scope: "all"` compiles Test against the **fresh** Base — it resolves through workspace project
+  references, not through the package cache.
+- It does **not** refresh `Test/.alpackages`: the Base `.app` there was six days old afterwards, and an
+  `alc.exe /project:"Test"` build — which knows only the cache — failed with
+  `AL0132 … does not contain a definition for 'AldcBuildScopeAllProbe'`.
+
+So a green `al_build scope:"all"` proves the sources compile; it proves nothing about what a later
+publish or cache-based build will see.
+
+The AL MCP variant `al_build {projectPath}` removes the focused-editor ambiguity, but **not** the cache problem:
+neither it nor `alc.exe /project:"Test"` refreshed `Test/.alpackages` (measured 2026-10-15, Gustav Gerig AG
+Base — both built green against a 15-day-old Base). Refreshing the Base package in the Test cache is always a
+separate step; `skill-aproda-deploy-run-verify` → *Build route* owns it.
+
 ### `al-symbols-mcp` — optional community MCP server
 
-A third-party Rust MCP server (B0tis, MIT, small/lightly-maintained project) exposing 8 tools: `al_search_objects`, `al_get_object_definition`, `al_find_references`, `al_search_object_members`, `al_get_object_summary`, `al_get_free_id`, `al_packages`, `al_cli_status`. Its unique value over the Tier 1/2 tools above is `al_get_free_id` (next free object ID from `app.json` `idRanges`) and `al_cli_status`/`al_packages` for runtime packages (e.g. Base Application) that lack an embedded `SymbolReference.json`.
+A third-party Rust MCP server (B0tis, MIT, small/lightly-maintained project) exposing 8 tools: `al_search_objects`, `al_get_object_definition`, `al_find_references`, `al_search_object_members`, `al_get_object_summary`, `al_get_free_id`, `al_packages`, `al_cli_status`. `al_get_free_id` is now covered by the official `al_getnextobjectid` (AL Language 18.1, with `projectPath`); its remaining unique value is `al_cli_status`/`al_packages` for runtime packages (e.g. Base Application) that lack an embedded `SymbolReference.json`.
 
-- **Not bundled** — requires manual install + `mcp.json` config per machine; the binary can be blocked by AppLocker/SRP policies.
+- **Not bundled** — requires manual install + an MCP server entry (e.g. in Copilot Global `mcp-config.json`) per machine; the binary can be blocked by AppLocker/SRP policies.
 - **Not guaranteed available** — several agent files reference `'al-symbols-mcp/*'` in their `tools:` frontmatter, but the server may not be registered in a given session/workspace. When absent, the wildcard silently resolves to zero tools — no error, just missing capability. Verify it actually shows up in the available/deferred tools list before relying on it in a new environment.
 
-### Zero-install MCP servers (URL only in `mcp.json`)
+### Tool publisher casing is case-sensitive (verified 2026-09-29)
+
+An agent's `tools:` frontmatter reference (`<publisher>.<extension>/<toolName>`) is resolved by an
+**exact-case string match** against the installed extension's ID — not case-insensitive, unlike most
+VS Code extension-ID handling. `sshadowsdk.al-lsp-for-agents/bclsp_findReferences` (lowercase publisher)
+silently resolved to zero tools; only `SShadowSdk.al-lsp-for-agents/bclsp_findReferences` (matching the
+Marketplace publisher's exact casing) worked, and only after a VS Code reload re-read the changed
+frontmatter. Same failure class as the wildcard case above: no error, just a missing tool. Canonical
+casing for this repo's publishers: `SShadowSdk.al-lsp-for-agents`, `aprodaag.aproda-aldc`,
+`ms-dynamics-smb.al`. `tools/aldc-validate`'s `agentToolCasing` rule is the automated backstop — it
+flags any case-variant of these publishers found in `agents/*.agent.md`. The segment after the `/` is the
+tool's `toolReferenceName`, which is not always its call name (see *Call name vs. reference name*).
+
+### Zero-install MCP servers (URL only in the MCP configuration — Copilot Global `~/.copilot/mcp-config.json`)
 
 - `microsoft-learn` — `https://learn.microsoft.com/api/mcp` — official MS docs, no auth
 - `context7` — `https://mcp.context7.com/mcp` — library/framework docs, no auth (API key optional for higher rate limits)

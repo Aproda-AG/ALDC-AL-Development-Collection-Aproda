@@ -6,14 +6,20 @@
 **/PowerShell/_runner/
 **/.aproda/translation/.cache/
 
+/.github/aldc.yaml
 /aldc.yaml
+/.github/aldc.local.json
+/aldc.local.json
+/.external/*
+!/.external/README.md
+# Backup of a tracked *.code-workspace, written once by Migrate-AprodaProjectLayout.ps1
+# (T-35) before its first comment-stripping rewrite -- must never itself be tracked.
+*.code-workspace.bak
 .github/README.md
 .github/audits/
 .github/reports/
 .github/copilot-instructions.md
-.github/decisions.aproda.md
-.github/readme.aproda.md
-.github/site-profile.aproda.md
+.github/*.aproda.md
 .github/agents/
 .github/docs/
 .github/instructions/
@@ -25,8 +31,10 @@
 .github/skills/skill-agent-task-patterns/
 .github/skills/skill-agent-toolkit/
 .github/skills/skill-api/
+.github/skills/skill-aproda-al-mcp/
 .github/skills/skill-aproda-aldc/
 .github/skills/skill-aproda-ado/
+.github/skills/skill-aproda-bc-data-access/
 .github/skills/skill-aproda-deploy-run-verify/
 .github/skills/skill-aproda-fkh/
 .github/skills/skill-contribution-assistant/

@@ -148,7 +148,10 @@ Write-Host ""
 function Convert-GlobToRegex([string] $glob) {
     $g = $glob -replace '\\', '/'
     $re = [System.Text.RegularExpressions.Regex]::Escape($g)
-    # Restore glob tokens. Order matters: '**' before '*'.
+    # Restore glob tokens. Order matters: '**/' before '/**' before '**'.
+    # '**/' spans zero or more directories: without this a leading '**/' demands a slash, so a
+    # root-level path such as readme.aproda.md never matches and silently never ships.
+    $re = $re -replace '\\\*\\\*/', '(?:.*/)?'  # '**/' -> optional leading dirs
     $re = $re -replace '/\\\*\\\*', '(/.*)?'   # '/**' -> optional deep
     $re = $re -replace '\\\*\\\*', '.*'        # '**'  -> any
     $re = $re -replace '\\\*', '[^/]*'         # '*'   -> segment
@@ -199,6 +202,17 @@ function Get-LogicalPath([string] $physical, [string] $side) {
 }
 
 # ── Build the allowlist set (toolkit-relative paths) ─────────────────────────
+# aldc.yaml lives at <toolkitRoot>/aldc.yaml (T-33): .github/ in a project, the repo
+# root in the fork. Probe .github first, then the root (pre-T-33 / fork layout).
+function Resolve-AldcYamlPath([string] $repoRoot, [string] $name) {
+    if ([string]::IsNullOrWhiteSpace($name)) { $name = 'aldc.yaml' }
+    foreach ($rel in @((Join-Path '.github' $name), $name)) {
+        $candidate = Join-Path $repoRoot $rel
+        if (Test-Path -LiteralPath $candidate) { return $candidate }
+    }
+    return $null
+}
+
 $includeGlobs = @($manifest.includeGlobs)
 $includeFiles = @($manifest.includeFiles)
 $inPlaceEdits = @($manifest.inPlaceEdits)
@@ -207,19 +221,25 @@ $neverTouchExceptions = @($manifest.neverTouchExceptions)
 
 $frameworkFiles = @()
 if ($manifest.includeAldcFramework) {
-    $aldcYamlPath = Join-Path $ProjectRoot ($manifest.aldcYaml)
-    if (Test-Path $aldcYamlPath) {
+    # Catalog MEMBERSHIP comes from the SOURCE's aldc.yaml; only the file CONTENT is
+    # copied. Reading the destination made every newly registered entry wait one pull,
+    # because aldc.yaml is itself written (dualVariant) at the END of the same run —
+    # and it kept REMOVED entries alive forever (E-006 B-13/T-36).
+    $aldcYamlPath = Resolve-AldcYamlPath $srcRepo ($manifest.aldcYaml)
+    if ($aldcYamlPath) {
         # Lightweight YAML scrape: collect quoted "path/like/this" list entries under
         # required:/optional:. We only need the file paths, not full YAML semantics.
+        # A trailing `# comment` is tolerated — anchoring on the closing quote silently
+        # dropped every annotated entry (E-006: agents/index.md, docs/copilot-reference.md).
         $yamlLines = Get-Content -LiteralPath $aldcYamlPath
         foreach ($line in $yamlLines) {
-            $m = [regex]::Match($line, '^\s*-\s*"([^"]+\.(md|py|sh|js|json))"\s*$')
+            $m = [regex]::Match($line, '^\s*-\s*"([^"]+\.(md|py|sh|js|json))"\s*(#.*)?$')
             if ($m.Success) { $frameworkFiles += $m.Groups[1].Value }
         }
         $frameworkFiles = $frameworkFiles | Sort-Object -Unique
     }
     else {
-        Write-Warning "includeAldcFramework=true but aldc.yaml not found at $aldcYamlPath — skipping framework files."
+        Write-Warning "includeAldcFramework=true but $($manifest.aldcYaml) not found under $srcRepo (.github/ or repo root) — skipping framework files."
     }
 }
 
@@ -247,8 +267,10 @@ ForEach-Object { ($_.FullName.Substring($srcRepo.TrimEnd('\').Length + 1)) -repl
 $selected = New-Object System.Collections.Generic.List[string]
 foreach ($phys in $allSrc) {
 
-    # Skip VCS / noise early.
-    if ($phys -match '^(\.git/|node_modules/)') { continue }
+    # Skip VCS / noise early -- at ANY depth. Anchoring this to the repo root made a
+    # localFork source walk ~24k files instead of ~600 (nested tool node_modules), which
+    # reads as a hang: every one of them still ran the full glob/allowlist evaluation.
+    if ($phys -match '(^|/)(\.git|node_modules)/') { continue }
 
     $logical = Get-LogicalPath $phys $srcSide
     if ([string]::IsNullOrWhiteSpace($logical)) { continue }
@@ -298,20 +320,22 @@ foreach ($logical in $selected) {
 }
 
 # ── Dual-variant files (D-18 follow-up) ──────────────────────────────────────
-# Files at the repo ROOT (not under .github/) that exist on BOTH sides but whose
-# CONTENT must diverge on a few lines (currently only aldc.yaml's toolkitRoot).
-# Copy verbatim, then rewrite the matched line(s) to the DESTINATION side's value.
+# Files that exist on BOTH sides but whose CONTENT must diverge on a few lines
+# (currently only aldc.yaml's toolkitRoot). Copy verbatim, then rewrite the matched
+# line(s) to the DESTINATION side's value. Since T-33 the PHYSICAL path may diverge
+# too, so source and destination are resolved separately via `sidePaths`.
 # Encoding (UTF-8, no BOM) and the destination's native EOL are preserved to avoid
 # spurious diffs.
 $dualCount = 0
 foreach ($dv in @($manifest.dualVariant)) {
     if ([string]::IsNullOrWhiteSpace($dv.path)) { continue }
 
-    $relWin = $dv.path -replace '/', '\'
-    $dvSrc = Join-Path $srcRepo $relWin
-    $dvDst = Join-Path $dstRepo $relWin
+    $srcRelDv = if ($dv.sidePaths -and $dv.sidePaths.$srcSide) { $dv.sidePaths.$srcSide } else { $dv.path }
+    $dstRelDv = if ($dv.sidePaths -and $dv.sidePaths.$dstSide) { $dv.sidePaths.$dstSide } else { $dv.path }
+    $dvSrc = Join-Path $srcRepo ($srcRelDv -replace '/', '\')
+    $dvDst = Join-Path $dstRepo ($dstRelDv -replace '/', '\')
     if (-not (Test-Path $dvSrc)) {
-        Write-Warning "dualVariant source not found, skipping: $($dv.path)"
+        Write-Warning "dualVariant source not found, skipping: $srcRelDv"
         continue
     }
 
@@ -343,12 +367,80 @@ foreach ($dv in @($manifest.dualVariant)) {
         }
     }
 
+    # Side-scoped computed injections (D-50): unlike $rw above (a static literal per
+    # side), a value resolved at pull time (e.g. the source repo's HEAD commit) that
+    # belongs on exactly ONE destination side. On every other side the field is
+    # stripped rather than left alone, because the source file may already carry it
+    # (e.g. pushing a project's aldc.yaml back to the fork).
+    foreach ($inj in @($dv.sideInjections)) {
+        if ([string]::IsNullOrWhiteSpace($inj.onlyOnSide) -or [string]::IsNullOrWhiteSpace($inj.match)) { continue }
+        $injRe = [regex] $inj.match
+
+        if ($dstSide -ne $inj.onlyOnSide) {
+            $lines = @($lines | Where-Object { -not $injRe.IsMatch($_) })
+            continue
+        }
+
+        $value = $null
+        switch ($inj.value) {
+            'sourceHeadSha' {
+                try {
+                    $headOut = (& git -C $srcRepo rev-parse HEAD 2>$null)
+                    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($headOut)) { $value = $headOut.Trim() }
+                }
+                catch {
+                    $value = $null
+                }
+                # The value is spliced into YAML unquoted-by-template: anything that is not a bare hex
+                # commit id could break the file, so an unexpected shape is treated as "not resolved".
+                if ($value -and $value -notmatch '^[0-9a-f]{7,64}$') {
+                    Write-Warning "sideInjection '$($inj.key)': '$value' is not a commit id — ignoring."
+                    $value = $null
+                }
+                if (-not $value) {
+                    Write-Warning "sideInjection '$($inj.key)': could not resolve source HEAD commit ($srcRepo) — leaving field as-is."
+                }
+            }
+            default {
+                Write-Warning "sideInjection '$($inj.key)': unknown value type '$($inj.value)' — skipping."
+            }
+        }
+        if (-not $value) { continue }
+
+        $newLine = $inj.template.Replace('{value}', $value)
+        $hit = $false
+        $out2 = New-Object System.Collections.Generic.List[string]
+        foreach ($line in $lines) {
+            if (-not $hit -and $injRe.IsMatch($line)) { $out2.Add($newLine); $hit = $true }
+            else { $out2.Add($line) }
+        }
+        $lines = $out2.ToArray()
+
+        if (-not $hit) {
+            # Deterministic insertion point: right after the anchor line, so the same
+            # input always produces the same output position (never at end-of-file,
+            # which would depend on whatever else ran first).
+            $anchorRe = [regex] $inj.insertAfter
+            $inserted = $false
+            $out3 = New-Object System.Collections.Generic.List[string]
+            foreach ($line in $lines) {
+                $out3.Add($line)
+                if (-not $inserted -and $anchorRe.IsMatch($line)) { $out3.Add($newLine); $inserted = $true }
+            }
+            if (-not $inserted) {
+                Write-Warning "sideInjection '$($inj.key)': anchor /$($inj.insertAfter)/ not found in $($dv.path) — appending at end."
+                $out3.Add($newLine)
+            }
+            $lines = $out3.ToArray()
+        }
+    }
+
     $expected = ($lines -join $nl)
     if ($WhatIfPreference -and (Test-Path $dvDst) -and ([System.IO.File]::ReadAllText($dvDst) -eq $expected)) {
         continue
     }
 
-    Write-Host "Dual-variant: $($dv.path)  (toolkitRoot -> $dstSide value)" -ForegroundColor Green
+    Write-Host "Dual-variant: $srcRelDv -> $dstRelDv  (toolkitRoot -> $dstSide value)" -ForegroundColor Green
     if ($PSCmdlet.ShouldProcess($dvDst, "Write dual-variant from $dvSrc")) {
         $dstDir = Split-Path $dvDst -Parent
         if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Path $dstDir -Force | Out-Null }

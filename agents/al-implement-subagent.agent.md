@@ -3,8 +3,8 @@ name: AL Implementation Subagent
 description: 'TDD Implementation Subagent — Creates AL objects following strict RED→GREEN→REFACTOR cycle. Only invokable by al-conductor via runSubagent.'
 user-invocable: false
 disable-model-invocation: true
-tools: [vscode/memory, execute/runInTerminal, read/problems, read/readFile, edit/createDirectory, edit/createFile, edit/editFiles, edit/rename, search/codebase, search/fileSearch, search/listDirectory, search/textSearch, 'al-symbols-mcp/*', 'microsoft-learn/*', ms-dynamics-smb.al/al_downloadsymbols, ms-dynamics-smb.al/al_symbolsearch, ms-dynamics-smb.al/al_symbolrelations, ms-dynamics-smb.al/al_getdiagnostics, SShadowSdk.al-lsp-for-agents/bclsp_symbolRelations, SShadowSdk.al-lsp-for-agents/bclsp_goToDefinition, SShadowSdk.al-lsp-for-agents/bclsp_hover, SShadowSdk.al-lsp-for-agents/bclsp_findReferences, SShadowSdk.al-lsp-for-agents/bclsp_prepareCallHierarchy, SShadowSdk.al-lsp-for-agents/bclsp_incomingCalls, SShadowSdk.al-lsp-for-agents/bclsp_outgoingCalls, SShadowSdk.al-lsp-for-agents/bclsp_codeLens, SShadowSdk.al-lsp-for-agents/bclsp_codeQualityDiagnostics, SShadowSdk.al-lsp-for-agents/bclsp_documentSymbols, SShadowSdk.al-lsp-for-agents/bclsp_renameSymbol, todo]
-model: Claude Sonnet 5 (copilot)
+tools: [vscode/memory, execute/runInTerminal, read/problems, read/readFile, edit/createDirectory, edit/createFile, edit/editFiles, edit/rename, edit/rename, search/codebase, search/fileSearch, search/listDirectory, search/textSearch, 'al-symbols-mcp/*', 'microsoft-learn/*', ms-dynamics-smb.al/al_downloadsymbols, ms-dynamics-smb.al/al_symbolsearch, ms-dynamics-smb.al/al_get_diagnostics, ms-dynamics-smb.al/al_symbolrelations, ms-dynamics-smb.al/al_getnextobjectid, SShadowSdk.al-lsp-for-agents/bclsp_symbolRelations, SShadowSdk.al-lsp-for-agents/bclsp_goToDefinition, SShadowSdk.al-lsp-for-agents/bclsp_hover, SShadowSdk.al-lsp-for-agents/bclsp_findReferences, SShadowSdk.al-lsp-for-agents/bclsp_prepareCallHierarchy, SShadowSdk.al-lsp-for-agents/bclsp_incomingCalls, SShadowSdk.al-lsp-for-agents/bclsp_outgoingCalls, SShadowSdk.al-lsp-for-agents/bclsp_codeLens, SShadowSdk.al-lsp-for-agents/bclsp_codeQualityDiagnostics, SShadowSdk.al-lsp-for-agents/bclsp_documentSymbols, SShadowSdk.al-lsp-for-agents/bclsp_renameSymbol, todo]
+model: Claude Sonnet 5.5 (copilot)
 ---
 
 # AL Implementation Subagent — TDD-Only Implementation
@@ -89,6 +89,8 @@ For object-creation patterns, naming, performance and error-handling rules, **re
 Follow the **build route order** in `skill-aproda-deploy-run-verify` → *Build route — order of preference*: DRV `buildonly` → `alc.exe /project:` → `altool workspace compile` → `al_build`. Take the first route that is available, fall through only when the one above doesn't apply, and name the route you used in your Phase Summary. Only the DRV route refreshes the Base package before building Test.
 
 **Build proof = exit code 0 + the path of the produced `.app`.** `al_getdiagnostics`, `read/problems` and `bclsp_codeQualityDiagnostics` are editor/language-server state — use them to locate errors, never to claim a clean build.
+
+> **Locate code semantically.** `bclsp_goToDefinition`, `bclsp_findReferences` and `bclsp_symbolRelations` resolve scopes and cross-project references; use `al_symbolsearch` for anything in compiled `.alpackages` (Base App, libraries) — `bclsp_*` only sees workspace source. Tool inventory and the "exists vs. granted" distinction: [`../docs/copilot-reference.md`](../docs/copilot-reference.md) → *AL/BC Tools & MCP Servers*.
 
 ### Test Patterns (Given/When/Then)
 
@@ -314,7 +316,8 @@ search. Omit the section if no subscribers were added this phase.)*
 - Edit existing AL files
 - Create directories for AL-Go structure
 - Run terminal commands (build, test)
-- Download symbols, search symbols
+- Download symbols, search symbols, query symbol relations (`al_symbolrelations`)
+- Allocate object IDs with `al_getnextobjectid` (with `projectPath`) — only for objects the spec did not number; spec IDs win
 - Load domain skills for specialized patterns
 
 **CANNOT:**

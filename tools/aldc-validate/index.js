@@ -14,6 +14,10 @@
  *
  * Usage:
  *   node tools/aldc-validate/index.js [--config aldc.yaml]
+ *
+ * Without --config the file is resolved two-rung (Aproda T-33): aldc.yaml lives at
+ * <toolkitRoot>/aldc.yaml, i.e. .github/ in a consuming project and the repo root
+ * in the fork/upstream layout.
  */
 
 const fs = require("fs");
@@ -21,9 +25,11 @@ const path = require("path");
 const yaml = require("js-yaml"); // npm i js-yaml
 
 const args = process.argv.slice(2);
-let configPath = "aldc.yaml";
 const idx = args.indexOf("--config");
-if (idx !== -1 && args[idx + 1]) configPath = args[idx + 1];
+let configPath =
+  idx !== -1 && args[idx + 1]
+    ? args[idx + 1]
+    : [".github/aldc.yaml", "aldc.yaml"].find((candidate) => fs.existsSync(candidate)) ?? "aldc.yaml";
 
 const S = { errors: [], warnings: [], info: [] };
 
@@ -322,6 +328,33 @@ function walkAllFiles(dir, acc) {
 }
 const repoFiles = walkAllFiles(".", []).map(f => f.replace(/\\/g, "/").replace(/^\.\//, ""));
 
+// B-36: fork-only artifacts (neverTouch, or matched by no allow rule at all in
+// aproda-sync.json) must not warn as "missing" in a project — they were never
+// meant to ship there. Derived from the manifest so no path list is hardcoded.
+const isProjectLayout = root !== "";
+const aprodaSyncManifest = (() => {
+  const p = root + "tools/aproda-sync/aproda-sync.json";
+  if (!fileExists(p)) return null;
+  try {
+    const raw = readFile(p).replace(/(^|[^:"])\/\/.*$/gm, "$1").replace(/,(\s*[\]}])/g, "$1");
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+})();
+const { globToRegex } = require("./globToRegex");
+function isForkOnly(logicalPath) {
+  if (!aprodaSyncManifest) return false; // manifest unreadable -> don't suppress, stay honest
+  const l = logicalPath.replace(/\/$/, "");
+  const matchesAny = (globs) => (globs || []).some(g => globToRegex(g).test(l));
+  const allowed = matchesAny(aprodaSyncManifest.includeGlobs)
+    || (aprodaSyncManifest.includeFiles || []).includes(l)
+    || (aprodaSyncManifest.inPlaceEdits || []).includes(l);
+  const denied = matchesAny(aprodaSyncManifest.neverTouch)
+    && !(aprodaSyncManifest.neverTouchExceptions || []).includes(l);
+  return !allowed || denied;
+}
+
 // 9a. catalogCoherence — flat catalogs (agents/prompts/instructions) + the
 // nested skills catalog. A file on disk not linked by name in its catalog, or
 // a catalog link that resolves to nothing, is an issue either direction.
@@ -369,7 +402,9 @@ checkFlatCatalog("instruction", "instructions", "instructions.md", "instructions
       if (!linked.has(s)) issue("catalogCoherence", `Skill exists on disk but is not linked from skills/index.md: ${s}`);
     }
     for (const s of linked) {
-      if (!onDisk.has(s)) issue("catalogCoherence", `skills/index.md links a skill that does not exist on disk: ${s}`);
+      if (onDisk.has(s)) continue;
+      if (isProjectLayout && isForkOnly("skills/" + s)) continue;
+      issue("catalogCoherence", `skills/index.md links a skill that does not exist on disk: ${s}`);
     }
   }
 }
@@ -468,7 +503,42 @@ checkFlatCatalog("instruction", "instructions", "instructions.md", "instructions
       const candidates = [ref, root + ref];
       const resolved = candidates.some(c => fileExists(c) || fileExists(c + "/SKILL.md"));
       if (!resolved) {
+        const logical = ref.replace(/^\.github\//, "");
+        if (isProjectLayout && isForkOnly(logical)) continue;
         issue("aprodaInventoryCoherence", `readme.aproda.md's inventory references "${m[1]}" which does not resolve to an existing path (checked ${candidates.join(", ")})`);
+      }
+    }
+  }
+}
+
+// 9d. agentToolCasing — chat-agent tool references in `tools:` frontmatter are
+// resolved by exact-case string match against installed extension IDs
+// (verified 2026-09-29): a publisher segment that differs only in case from
+// the real extension ID silently resolves to zero tools — no error, the
+// tool just never appears in the available/deferred list. catalogCoherence
+// cannot catch this — the filename is fine, only the frontmatter string is
+// wrong — so this needs its own check.
+{
+  const CANONICAL_TOOL_PUBLISHERS = [
+    "SShadowSdk.al-lsp-for-agents",
+    "aprodaag.aproda-aldc",
+    "ms-dynamics-smb.al",
+  ];
+  const agentsDir = root + "agents";
+  if (fileExists(agentsDir)) {
+    const agentFiles = fs.readdirSync(agentsDir).filter(f => f.endsWith(".agent.md"));
+    for (const f of agentFiles) {
+      const fp = path.join(agentsDir, f);
+      const text = readFile(fp);
+      for (const canonical of CANONICAL_TOOL_PUBLISHERS) {
+        const re = new RegExp(canonical.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+        let m;
+        while ((m = re.exec(text))) {
+          if (m[0] !== canonical) {
+            issue("agentToolCasing",
+              `${fp} references "${m[0]}" — publisher casing must match "${canonical}" exactly, or the tool silently fails to resolve`);
+          }
+        }
       }
     }
   }

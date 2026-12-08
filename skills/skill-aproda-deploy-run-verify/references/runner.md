@@ -4,6 +4,8 @@
 
 ## Standard path: the Aproda engine ✅
 
+> **Legacy test route (E-010, D-53).** The web-client runner described in this file is the **second** test route. The engine runs **`altool runtests --testgroups`** first (see [`../SKILL.md`](../SKILL.md) → *Test route*) and uses this runner when `altool` has no `runtests --testgroups`, when the range, suite or company rule requires it, or after an `InvocationFailure` / `Incomplete` result (never after a red result). The runner DLLs, K: DVD source and the `ServiceUrl` below are therefore needed only when this route is reached. `APRODA_DEPLOY_RUN_VERIFY_TEST_ROUTE=webClient` forces it for a comparison run.
+
 The test-loop runs on the **own engine** — `scripts/AprodaDeployRunVerify.psm1`, driven by `scripts/Invoke-AprodaDeployRunVerify.ps1`. It is self-contained: build → deploy → **materialize runner** → run → parse. The `jamespearson/al-test-runner` VS Code extension is a **fallback only** (see "Fallback" below).
 
 Validated end-to-end against `STRAUB_MEDICAL_AG_28_CH_FKO` (BC 28, web client port 80): **27/27 green** via this engine.
@@ -31,7 +33,7 @@ The client-driven runner has `GuiAllowed() = true`. Therefore:
 
 - **Convention**: `<runnerDir>/<major.minor>/` — e.g. `Test/PowerShell/_runner/28.0/`. Multiple BC versions coexist side by side.
 - `Resolve-DeployRunVerifyRunner` resolves the **target** version from (in order): config `bcVersion` override → live server (`Get-NAVServerInstance … .Version`) → whatever DLL is already present.
-- It then **validates**: the runner client DLL `major.minor` MUST equal the target. On mismatch it **throws** (never silently drives the wrong client).
+- It then **validates**: the runner client DLL **major** MUST equal the target major. On mismatch it **throws** (never silently drives the wrong client). The minor is not compared: the client DLL keeps minor `0` for a whole major (e.g. `28.0.53322.0` in a BC 28.3 container), so a `28.3` folder legitimately holds `28.0.*` DLLs. Both full versions are logged (D-15 addendum).
 
 ## Runner DLLs — materialized from the BC product DVD (K:) ✅
 

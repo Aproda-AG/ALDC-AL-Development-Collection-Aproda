@@ -37,17 +37,19 @@ Aproda's stack (VS Code + GitHub Copilot) is fully supported out of the box.
 ## Setup — global, once per workstation (not per repo)
 
 1. Open the Command Palette (`Ctrl+Shift+P`).
-2. Run **`MCP: Open User Configuration`** (alternative: **`MCP: Add Server`** → transport **HTTP** →
-   destination **Global**). This writes to your VS Code **user profile**, not to any repo's
-   `.vscode/mcp.json` — the server becomes available in every workspace afterward.
+2. Open the **Copilot Global** configuration `~/.copilot/mcp-config.json` (alternative: **Chat: Open
+   Customizations** → **MCP Servers** → **Add Server** → **Global** → **Copilot Global**). This is a local
+   file shared by every workspace and Copilot CLI — not any repo's `.vscode/mcp.json`, and not the
+   profile `mcp.json` (`MCP: Open User Configuration`, deprecated Local-harness `servers` format).
 3. Add:
 
    ```json
    {
-     "servers": {
+     "mcpServers": {
        "ado": {
          "type": "http",
-         "url": "https://mcp.dev.azure.com/alphasol"
+         "url": "https://mcp.dev.azure.com/alphasol",
+         "tools": ["*"]
        }
      }
    }

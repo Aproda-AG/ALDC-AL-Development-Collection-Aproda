@@ -4,7 +4,7 @@
 > [`findings-01`](findings-01-layer-visibility.md) / [`findings-02`](findings-02-version-drift.md); the
 > *strategy* in [`E-006-plan.md`](E-006-plan.md). **This file tracks what is done and what is next.**
 >
-> **Last updated:** 2026-09-24 · **Branch:** `feature/e006-catalog-consistency` · **Layer:** `1.2.0_aproda.17`
+> **Last updated:** 2026-12-08 · **Branch:** `feature/e006-bcquality` (pushed; Blocks 1–3 were merged to `aproda` earlier via `feature/e007-ado-mcp-cli-and-e006-part1`) · **Layer:** `1.2.0_aproda.18` (release candidate, PR to `aproda` pending; latest tag `v1.2.0_aproda.17`)
 
 ---
 
@@ -136,33 +136,71 @@
 
 *Full content in **[`bcquality.md`](bcquality.md)**. Listed here only so the plan stays complete.*
 
+> **✅ Implemented 2026-09-25 — committed and pushed on `feature/e006-bcquality`** (`1f1d9c2`, `3872731`,
+> `331f546`, `4b7f114`, `0e14ce5`, then run-2/3 fixes B-23…B-37). All eight items below (**T-33, T-22, T-28, T-29, T-17,
+> T-24, T-25, T-35**) are done, in the order the plan prescribed, each built by an implementation
+> subagent and then checked by a **separate** review subagent; every review finding was fixed and
+> re-reviewed. *(At implementation time the work sat uncommitted by instruction; it has since been committed and pushed.)*
+>
+> Independent block-wide review verdict: **PASS WITH FINDINGS**. Scope held: no deferred Block-5 item
+> was implemented, and nothing unrelated rode along. Six new findings (**B-12–B-17**) and three new
+> open items (**T-36–T-38**) came out of the implementation — see [`bcquality.md`](bcquality.md) §4/§5.
+>
+> The single most consequential discovery: **B-12** — the syncer's framework scrape silently dropped
+> every catalog entry carrying a trailing `# comment`, so **T-11's and T-14's "now it ships" claims were
+> never in effect**. Same failure class those items existed to fix, found only by asking why a dry-run
+> did not list a file. Fixed; measured 73 → 76 resolved entries.
+
 **Until this block starts, BCQuality stays exactly as-is.** The knowledge layer works where a clone is
 mounted; only the **verification** layer is broken. Treat any "BCQuality Evidence" block in a phase
-report as a claim, not as proof.
+report as a claim, not as proof. *(Still true for the verification layer after Block 4 — T-21/T-23/T-26
+remain deferred.)*
+
+> **Governing decision: [D-49](../../.github/decisions.aproda.md)** (2026-09-25) — written before any
+> implementation, as D-16 requires. It carries the four-part design (resolver · `#bcquality` tool + dual
+> path · `aldc.yaml` at `toolkitRoot` · `.external/` wrapper), the measured evidence, and the rejected
+> alternatives. Register rows for the in-place edits follow at implementation time.
 
 | # | Item |
 |---|---|
 | **T-22** | **Per-user clone path** — the actual requirement: the clone location is a property of the workstation, not the repo. Today repo-scoped in `aldc.yaml` + `*.code-workspace`. **Designed 2026-09-24** (resolver + `#bcquality` LM tool); junction sidecar plan B **tested 2026-09-24 → viable**, one confirmed limitation (B-9). Implementation open |
 | **T-28** | **B-10** — in a consuming project `aldc.yaml` is deliberately gitignored **and** sits outside every workspace root. The agents' documented *"fall back to direct root-level access"* clause therefore cannot succeed; `#aldcConfiguration` is load-bearing, not optional. Fix the prose, not the ignore rule |
-| **T-29** | **B-9** — a workspace root cannot exclude itself from search; **fix found in round 4** (mount a wrapper folder, nest the clone one level down; shipped layout `.external/bcquality`). Decide whether to apply it to **the sibling-root mount shipping today**, which is unexcludable as laid out |
+| **T-29** | ✅ **Decided 2026-09-25** — **B-9**: the seed **swaps** the BCQuality root instead of dropping it. `workspace.seed.jsonc` mounts `.external/` (wrapper + tracked `README.md`) with the excludes on `bcquality/**`; the junction inside is created by the extension, or by hand per the README. Aproda-owned file — no upstream edit. The unexcludable sibling root goes away. **Two writers, not one:** `Initialize-AprodaProject.ps1` carries its own fallback workspace writer — updating only the seed would leave projects created through that path on the old layout (F-14 class) |
 | **T-30** | ✅ **Closed 2026-09-24** — an excluded mount stays readable (consumption is read-by-path, never search). Implementation constraint carried forward: `search.exclude` + `files.watcherExclude` only, **never `files.exclude`** |
 | **T-31** | ✅ **Closed 2026-09-24** — `aldc-validate` and `aproda-sync -WhatIf` produce **identical output with and without the junction** (control comparison, not a single run). The feared allowlist blow-up did not occur. Residual: Windows-specific — re-measure for POSIX symlinks |
-| **T-32** | ✅ **Closed 2026-09-24** — a missing mount is cosmetic: yellow Explorer entry, no workspace-file rewrite, and a junction created live is readable immediately without a reload. No reload prompt or activation-timing logic needed; `BCQuality/.gitkeep` **decided against** |
+| **T-32** | ✅ **Closed 2026-09-24** — a missing mount is cosmetic: yellow Explorer entry, no workspace-file rewrite, and a junction created live is readable immediately without a reload. No reload prompt or activation-timing logic needed. `.gitkeep` was decided against, then **superseded 2026-09-25** by the tracked `.external/README.md`, which anchors the folder *and* explains the junction |
 | **T-33** | **Move `aldc.yaml` to `toolkitRoot`** (`.github/` in a consumer) — the structural fix for B-10. `.github` is a workspace root, so the direct read finally works without the extension. Fork unaffected (`toolkitRoot: "."`). Two-rung lookup for a non-breaking migration; prose lands with T-22/T-28 in one pass |
-| **T-17** | `external.bcquality.home` resolves to a non-existent directory in the fork — the validator skips citation checking *although a clone is present* |
-| **T-23** | Validator **passes vacuously**: three paths to false green, all exit `0`. Prerequisite for any gate |
-| **T-24** | Restore honesty in shipped docs: `aldc.yaml` points at absent files, `copilot-instructions.md` promises CI that is not there, the script advertises a pin check it no longer performs |
-| **T-21** | Decide the CI question (ship or declare fork-only). Check first whether `BCQuality-Aproda` is private — an unauthenticated clone would fail on a GitHub runner |
+| **T-17** | ✅ **Decided 2026-09-25 (revised after T-29)** — `external.bcquality.home` becomes the **constant `.external/bcquality`**: once the seed mounts the wrapper for everyone, the junction sits at the same repo-relative path in every project, so B-5 is fixed as a *class*. Framing stays "static default" — authority is the resolver's `resolvedHome` (T-22). Deliverables: set the value, rewrite the comment (static fallback **+ how to check the real value**: user setting / `Show BCQuality Status`), extension sets `BCQUALITY_HOME` (Global) for the script side. Fork value deliberately left alone. **Rejected**: extension writes `home` (redundant — gitignored, never leaves the machine that already knows better; fleet bootstrap would silently reset it) |
+| **T-24** | Restore honesty in shipped docs: `aldc.yaml` points at absent files (B-3), `copilot-instructions.md` promises CI that is not there (B-4), the script advertises a pin check it no longer performs (B-7) — **and the `external.bcquality` comment claims the install scripts read `url`/`ref`/`pinnedCommit` from there, which B-11 disproved for the only install path Aproda uses.** The *fix* is deferred (T-34); the *claim* must not stay false meanwhile |
 | **T-25** | One-line fix: the manifest calls an Upstream workflow "ours" |
-| **T-26** | Agent-executed gate in `al-pr-prepare` — feasibility confirmed, but must evaluate `notes` not exit code, and is a self-check, not independent verification |
-| **T-27** | Exercise audit evidence (`.github/audits/`) end-to-end — never done |
+| **T-35** | **Upgrade path from the old layout — last step of the block.** Existing projects carry the pre-Block-4 state: sibling BCQuality root in `*.code-workspace`, `aldc.yaml` at the repo root with `/aldc.yaml` in the ignore block, `BCQUALITY_HOME` written into the workspace file. **Design it only after T-33/T-22/T-28/T-29 are implemented** — the target shape must exist before a migration to it can be specified. Must be idempotent and a no-op on an already-migrated project |
 
-> **BCQuality is Upstream, not Aproda** (`fa37cf7`, Javier Armesto Gonzalez, PR #51). Most fixes here are
-> upstream-PR candidates rather than fork edits — the per-user path is the likely exception.
+> **BCQuality is Upstream, not Aproda** (`fa37cf7`, Javier Armesto Gonzalez, PR #51) — but after the
+> Block-4/5 split that matters mainly for **Block 5**: the upstream-owned pieces (`validate_evidence.py`,
+> the CI workflow, the install scripts) all moved there. Block 4's remaining items are Aproda-owned —
+> the seed, the extension, the agent prose, `aldc.yaml` — with `aldc.yaml` and the agent files as the
+> known in-place edits (D-7 register rows required).
 
 ---
 
-## Next — Block 5: upstream (independent track)
+## Next — Block 5: BCQuality part 2 (deferred)
+
+*Split off Block 4 on 2026-09-25. Not urgent, and each item carries real effort — deferred deliberately
+rather than left unnoticed.*
+
+| # | Item | Why deferred |
+|---|---|---|
+| **T-34** | **B-11** — the extension's BCQuality install ignores `aldc.yaml`: hardcoded repo URL, and **`pinnedCommit` is never checked out**, so a configured pin is inert on the only install path Aproda uses | Pinning, checkout-on-update and the surrounding update semantics are their own piece of work. **No pin is set today** (`pinnedCommit: ""`), so nothing is currently mis-resolving — the defect is latent, not active. Revisit when reproducible, pinned evidence is actually wanted |
+| **T-23** | Validator **passes vacuously**: three paths to false green, all exit `0` | The validator **is not shipped to consumers** (B-3), so "fail loudly" has nothing to fail in yet. Prerequisite for T-26 — do both together |
+| **T-21** | Decide the CI question (ship or declare fork-only). **Precondition resolved 2026-09-24:** `BCQuality-Aproda` is **public** (unauthenticated `git ls-remote` succeeded) — the decision is about scope, not feasibility | The CI runs nowhere today (B-1). Deciding it changes nothing until something consumes it; T-24 records the *current* truth regardless of the outcome |
+| **T-26** | Agent-executed gate in `al-pr-prepare` — must evaluate `notes` not the exit code, and is a self-check, not independent verification | Depends on T-23. A gate over a validator that passes vacuously would be gate theatre |
+| **T-27** | Exercise audit evidence (`.github/audits/`) end-to-end — never done | Exploratory; nothing depends on it, and it needs a real Dredd run to produce input |
+| **T-39** | **Overlay → sync: carry removals through.** A file dropped from the layer lingers in every project forever — and a stale agent or catalog file is still *loaded by Copilot*, i.e. invisible drift | **Nothing breaks today** (maintainer, 2026-09-25) — but worth looking at. Must **not** be a list-diff: it abandons the deliberate *"copy only, never delete"* invariant; the synced layer is git-ignored, so a wrong deletion has no `git restore` and will not return on the next pull; "absent from the list" ≠ "ours" (projects may add their own skills alongside); and the config list does not know files delivered via `includeGlobs`/skill-folder expansion. The right shape is a **manifest of what was actually delivered** |
+| **T-40** | **minor — an existing project never gets a refreshed `Start-Pull.ps1`** (B-19). `Bootstrap-AprodaProject.ps1` leaves an existing starter untouched by design and the extension never passes `-Force`, so any future fix to the pull entry point is structurally undeliverable to existing projects | **Low impact** (maintainer, 2026-09-25): ~98% of updates run through *Apply Toolkit*, which bypasses `Start-Pull.ps1` entirely and executes the **fork's** engine. Same "stale forever" class as T-39 — look at both together |
+
+---
+
+## Next — Block 6: upstream (independent track)
 
 | # | Todo |
 |---|---|
@@ -175,11 +213,13 @@ report as a claim, not as proof.
 
 | | Why |
 |---|---|
-| Sweeping the ~22 inherited v1.1 files in the fork | Converts conflict-free files into permanent D-2 merge-points for a defect Aproda did not cause → **Block 5** (upstream PR, T-15) |
+| Sweeping the ~22 inherited v1.1 files in the fork | Converts conflict-free files into permanent D-2 merge-points for a defect Aproda did not cause → **Block 6** (upstream PR, T-15) |
 | Deleting `.claude/` or `claude-plugin/` | Upstream-owned and actively maintained; deletion guarantees a pull conflict |
 | Deleting `.github/agents/test.agent.md` | Confirmed 2026-09-24 (T-10/T-13) to originate from upstream commit `179e782` — same reasoning as `.claude/` |
 | Deleting `instructions/copilot-instructions.md` | Q-2 — upstream-maintained, would break the validator and create a delete/modify conflict |
 | Releasing before T-7 exists | Would release exactly the state whose verification is still missing |
+| **T-37** — fixing `scripts/install.js`'s repo-root `aldc.yaml` write (B-14) | Decided 2026-09-25. Upstream-owned file on the `npx aldc install` channel, which Aproda does not use. A fork fix buys nothing and costs a permanent D-2 merge point — the same merge-economics argument that routed the v1.1 drift to an upstream PR. May ride along with **T-15** if that PR is opened |
+| **T-38** — syncing the agent mirrors under `docs/agents/**` and `packages/foundation/agents/**` (B-17) | Decided 2026-09-25. `packages/foundation/**` is already out of E-006's scope per the maintainer; `docs/agents/**` mirrors it. Verified that neither tree reaches a consuming project, so no customer sees the superseded prose. **The mirrors lag by design** |
 
 ---
 
@@ -189,8 +229,11 @@ report as a claim, not as proof.
 Block 1  T-8, T-9, T-19                                -> commit + push      ✅ done 2026-09-24
 Block 2  T-7, T-5, T-6                                 -> commit + push      ✅ done 2026-09-24
 Block 3  T-10, T-11, T-13, T-14, T-4                   -> commit + push      ✅ done 2026-09-24
-Block 4  T-22, T-17, T-23 …                            BCQuality -> bcquality.md (as-is until then)
-Block 5  T-15, T-16                                    upstream, parallel at any time
+Block 4  T-33, T-22, T-28, T-29, T-24, T-25 → T-35    ✅ done — committed + pushed (feature/e006-bcquality)
+Block 4  T-36 (scrape reads the source)                ✅ implemented 2026-09-25 — B-13 fixed
+Block 4b T-37, T-38                                    ❌ formally excluded (decided 2026-09-25)
+Block 5  T-23, T-21, T-26, T-27, T-34, T-39, T-40     BCQuality part 2 — deferred, latent / nothing depends on them
+Block 6  T-15, T-16                                    upstream, parallel at any time
 ```
 
 **Block 3 is closed.** All five items landed clean: `readme.aproda.md`'s inventory, path-prefix
@@ -205,6 +248,14 @@ One planned fix turned out to be unnecessary on verification: T-6's `versionCohe
 left as-is, and the register text corrected instead of the file. Only Block 4 (BCQuality) and Block 5
 (upstream) remain, both independent tracks. **Committed as `5f7d042` and pushed.**
 
-**Block 4 status (2026-09-24).** Not opened. **T-22 is designed, tested and decided** — five measured
-rounds in `straub-medical-ag-base`, recorded in [`bcquality.md`](bcquality.md) §1.3–§1.6 with two new
-findings (B-9, B-10) and six new items (T-28–T-33). Nothing implemented; no shipped artifact touched.
+**Block 4 status (2026-12-08).** **Implemented, reviewed, committed and pushed** on
+`feature/e006-bcquality`. BCQuality delivery continued via E-011 (virtual `aldc-external:/` root, D-54) and
+was released as layer `1.2.0_aproda.18` with extension `0.3.2` — release candidate; the PR to `aproda` is
+pending and the tag `v1.2.0_aproda.18` is not yet created. Block 5 stays deliberately deferred; Block 4b
+stays formally excluded. *Original implementation note (2026-09-25):* eight items delivered in the
+planned order; 31 files modified and 15 added. Every step was built by one subagent and reviewed by a
+separate one, with fixes re-reviewed — that loop caught, among others, a reproduced **data-loss path** in
+the migration script (a byte-length emptiness guard accepted a 1-byte `.github/aldc.yaml` and then
+deleted the only real config) and a **containment boundary** for the new `#bcquality` tool that held
+under an active attack review including a live symlink escape. Three new items (**T-36–T-38**) are
+decisions, not tasks — they belong on the agenda before Block 5.

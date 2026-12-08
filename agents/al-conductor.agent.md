@@ -1,9 +1,9 @@
 ---
 name: AL Development Conductor
 description: 'AL Conductor Agent - Orchestrates Planning → Implementation → Review → Commit cycle for AL Development. Enforces TDD and quality gates for Business Central extensions.'
-tools: [vscode/memory, vscode/resolveMemoryFileUri, vscode/askQuestions, read/problems, read/readFile, read/skill, agent, edit, search/codebase, search/fileSearch, search/listDirectory, search/textSearch, search/searchSubagent, search/usages, todo, terminal, read, agent/runSubagent, vscode/runCommand, execute, ms-dynamics-smb.al/al_getdiagnostics, aprodaag.aproda-aldc, microsoft-learn/*]
+tools: [vscode/memory, vscode/resolveMemoryFileUri, vscode/askQuestions, read/problems, read/readFile, read/skill, agent, edit, search/codebase, search/fileSearch, search/listDirectory, search/textSearch, search/searchSubagent, search/usages, todo, terminal, read, agent/runSubagent, vscode/runCommand, execute, ms-dynamics-smb.al/al_get_diagnostics, aprodaag.aproda-aldc/aldcConfiguration, aprodaag.aproda-aldc/bcquality, microsoft-learn/*, ado/wit_work_item, ado/repo_pull_request, ado/repo_pull_request_write, ado/wit_work_item_comment_write, ado/wit_work_item_write, ado/repo_file, ado/repo_branch]
 agents: ['AL Planning Subagent', 'AL Code Review Subagent', 'AL Implementation Subagent', 'AL Translation Subagent']
-model: Claude Sonnet 5 (copilot)
+model: Claude Sonnet 5.5 (copilot)
 argument-hint: 'Feature description or requirements for TDD orchestration (e.g., "Add customer loyalty points system")'
 handoffs:
   - label: Request Architecture Design
@@ -116,9 +116,7 @@ Progress is by **phase** (N/Total), a real value — never invent per-task perce
 
 2. **Check for Input Documents**: architecture.md, spec.md, requirements doc — use whatever's available to guide planning.
 
-  > **Resolve the BCQuality decision ONCE (here — not in each subagent).** Invoke `#aldcConfiguration` to read `aldc.yaml → external.bcquality.enabled` (**absent field ⇒ `auto`**). Fall back to direct root-level access only when the tool is unavailable:
-   > - `false` → **off**: `bcquality = { decision: "disabled", mounted: false }`. **Do not probe.**
-   > - `auto` / `true` → probe `<home>/<entryPoint>` **once** (e.g. `read_file ../bcquality/skills/entry.md`): a successful read → `{ decision: "active", mounted: true, sha: <pinnedCommit or resolved> }`; absent — **a probe that errors or returns empty counts as absent** → `{ decision: "not-applicable", mounted: false }`; do **not** retry the read (for `true`, note the expected-but-absent in the plan — never block).
+  > **Resolve the BCQuality decision ONCE (here — not in each subagent).** Three rungs, in order: (1) `#bcquality` (`read`, `skills/entry.md`) — `disabled` → `bcquality = { decision: "disabled", mounted: false }`; `unresolved` → `{ decision: "not-applicable", mounted: false }`; `ok` → `{ decision: "active", mounted: true, sha: <pinnedCommit or resolved> }`, content already in hand. (2) Tool unavailable → `#aldcConfiguration` for `external.bcquality.enabled` (absent ⇒ `auto`) + `resolvedHome`/`mountUri`; `false` → off, do not probe; `auto`/`true` → probe `<entryPoint>` **once** through what the session can reach: `aldc-external:/bcquality/<entryPoint>`, `<resolvedHome>/<entryPoint>`, or `.external/bcquality/<entryPoint>` (junction mode). (3) Both unavailable → `read_file <toolkitRoot>/aldc.yaml` for `enabled`, then probe the same paths (`home` is a static default, may be wrong) — never assume, never block; nothing reachable → apply the `fallback` policy and record the reason. A probe that errors or returns empty counts as absent → `not-applicable`; do **not** retry (for `true`, note the expected-but-absent in the plan — never block).
    >
    > This decision is **authoritative for the whole run**: you (a) **record it in the plan / phase-complete doc** and (b) **pass it inline** to every subagent (planning, implement, review) with the task-context. Subagents **consume** it — they do **not** re-probe (they self-probe only if invoked standalone, outside your orchestration). Surface one line: `🟢 BCQuality · active — <sha>` / `⚪ BCQuality · disabled — native A–G` / `⚪ BCQuality · not mounted — native A–G`.
 
@@ -250,6 +248,8 @@ After the review verdict allows proceeding (APPROVED / APPROVED_WITH_RECOMMENDAT
 3. **Service unavailable** → the skill warns (differentiating "no service" vs "no Test Toolkit") and offers **build-only**; record the acknowledgement in the phase-complete file and proceed without runtime verification. Never hard-block.
 4. **Loop discipline**: fix → deploy → run → review until all tests pass **or** a genuine blocker (service down, spec contradiction). Do **not** brute-force the same fix; on a real blocker, stop and consult the user. Failures route back to **2A** (author the fix task for the implement-subagent).
 5. **Surface one line** in the checkpoint evidence row: `🧪 {X/X ✅ | build-only — no service}`.
+
+> **A `MISSING TARGET DEPENDENCY` error is not a generic deploy failure and does not route to 2A.** It means the engine's preflight found something the target needs (e.g. ASFL, another Aproda module, a third-party app) that this project's own apps cannot supply. Follow `skill-aproda-deploy-run-verify` → `references/dependency-resolution.md`: HITL-match and confirm with the user, install via `Install-DeployRunVerifyResolvedDependency`, re-verify, then resume the loop. Never let the implement-subagent try to "fix" this in AL source.
 
 > **You don't build yourself.** You hold `execute`, but every build belongs to the implement-subagent or to this 2B-bis gate — running `alc.exe`/DRV directly bypasses the gate. When you need build evidence, require it from the implementer: exit code 0 plus the path of the produced `.app`. `al_getdiagnostics` and `read/problems` are editor state, not a build proof — never accept them as one. The binding route order lives in `skill-aproda-deploy-run-verify` → *Build route — order of preference*.
 

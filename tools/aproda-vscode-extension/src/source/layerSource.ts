@@ -1,7 +1,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as vscode from "vscode";
-import { channel, forkPath, pinnedVersion, repositoryUrl, sourceMode } from "../config";
+import { channel, forkPath, pinnedVersion, branchName, repositoryUrl, sourceMode } from "../config";
 import { Logger } from "../log";
 import { run } from "../process";
 
@@ -17,6 +17,11 @@ export class LayerSource {
 
     constructor(private readonly context: vscode.ExtensionContext, private readonly logger: Logger) {
         this.cachePath = path.join(context.globalStorageUri.fsPath, "layer-cache", "fork");
+    }
+
+    // Exposed so diagnostics report the path actually in use instead of rebuilding it from the same parts.
+    get managedCachePath(): string {
+        return this.cachePath;
     }
 
     async ensure(): Promise<SourceStatus> {
@@ -139,9 +144,11 @@ export class LayerSource {
         }
 
         if (validate) {
+            // Advisory only -- never await these. An awaited notification stalls the whole command
+            // until it is dismissed, and one parked in the notification bell never resolves at all.
             const status = await this.git(["status", "--porcelain"], localPath, true);
             if (status.stdout.trim()) {
-                await vscode.window.showWarningMessage("The local Aproda fork has uncommitted changes.", "Show Log").then((selection) => {
+                void vscode.window.showWarningMessage("The local Aproda fork has uncommitted changes.", "Show Log").then((selection) => {
                     if (selection === "Show Log") {
                         this.logger.show();
                     }
@@ -149,11 +156,11 @@ export class LayerSource {
             }
             const branch = await this.git(["branch", "--show-current"], localPath, true);
             if (branch.stdout.trim() !== "aproda") {
-                await vscode.window.showWarningMessage(`The local Aproda fork is on "${branch.stdout.trim() || "detached HEAD"}", not "aproda".`);
+                void vscode.window.showWarningMessage(`The local Aproda fork is on "${branch.stdout.trim() || "detached HEAD"}", not "aproda".`);
             }
             const behind = await this.git(["rev-list", "--count", "HEAD..@{upstream}"], localPath, true);
             if (behind.code === 0 && Number(behind.stdout.trim()) > 0) {
-                await vscode.window.showWarningMessage(`The local Aproda fork is ${behind.stdout.trim()} commit(s) behind its upstream.`);
+                void vscode.window.showWarningMessage(`The local Aproda fork is ${behind.stdout.trim()} commit(s) behind its upstream.`);
             }
         }
 
@@ -168,6 +175,13 @@ export class LayerSource {
     private async resolveReference(cwd: string): Promise<string> {
         if (channel() === "edge") {
             return "origin/aproda";
+        }
+        if (channel() === "branch") {
+            const branch = branchName();
+            if (!branch) {
+                throw new Error("Set Aproda ALDC: Branch Name before using the branch channel.");
+            }
+            return `origin/${branch}`;
         }
         if (channel() === "pinned") {
             const version = pinnedVersion();

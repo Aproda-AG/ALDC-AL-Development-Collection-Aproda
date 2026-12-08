@@ -4,7 +4,7 @@
 
 ## Overview
 
-This workspace contains AL (Application Language) code for Microsoft Dynamics 365 Business Central. It uses the **ALDC Core v1.2** skills-based architecture, extended by the Aproda `.aproda.` layer (rows marked 🟦 below): **11 agents (7 user-facing + 4 internal subagents) + 21 skills + 12 workflows + 10 instructions**.
+This workspace contains AL (Application Language) code for Microsoft Dynamics 365 Business Central. It uses the **ALDC Core v1.2** skills-based architecture, extended by the Aproda `.aproda.` layer (rows marked 🟦 below): **11 agents (7 user-facing + 4 internal subagents) + 23 skills + 12 workflows + 10 instructions**.
 
 ## Core Principles
 
@@ -39,6 +39,7 @@ New feature (MEDIUM/HIGH)?      → @AL Architecture & Design Specialist → al-
 New feature (LOW)?              → al-spec.create → @AL Implementation Specialist
 Bug fix / debugging?            → @AL Implementation Specialist
 Bug from a symptom (reactive)?  → @AL Triage → @AL Implementation Specialist
+Support case on customer data?  → @AL Triage (+ skill-aproda-bc-data-access, SaaS, read-only)
 Architecture review?            → @AL Architecture & Design Specialist
 Independent quality audit?      → @Dredd
 Full TDD cycle?                 → @AL Development Conductor
@@ -93,19 +94,23 @@ Build a BC agent (SDK/Designer)? → @AL Agent Builder
 | `skill-aproda-aldc` 🟦 | Explain & extend the Aproda ALDC layer itself; entry to `site-profile.aproda.md` (infra) | any (meta) |
 | `skill-aproda-ado` 🟦 | ADO work-item conventions, `req_name` derivation, controlled `az` CLI ops (PR/work-item create) | al-conductor, al-architect, al-triage |
 | `skill-aproda-fkh` 🟦 | Fkh transport/target resolution for OnPrem BC containers | skill-aproda-deploy-run-verify |
+| `skill-aproda-al-mcp` 🟦 | Level-1 AL MCP access (`altool launchmcpserver`): target selection, starter, tool tiers (E-010 phase 2) | al-developer |
+| `skill-aproda-bc-data-access` 🟦 | Live data of a customer's BC SaaS environment for support/RCA (read-only, session-lived helper app, D-55) | al-triage; any agent via description |
 | `skill-aproda-aldc-release` 🟦 | Prepare/release the Aproda ALDC layer or VS Code extension | fork maintainer only — never syncs to consumer projects |
 
-> 🟦 = Aproda custom layer (`.aproda.` convention, 5 skills total). See [`readme.aproda.md`](readme.aproda.md) + [`decisions.aproda.md`](decisions.aproda.md). Remaining 4 skills (`skill-agent-instructions`, `skill-agent-task-patterns`, `skill-agent-toolkit`, `skill-contribution-assistant`) are BC Agents Pack / meta skills — see `docs/copilot-reference.md` → BC Agents Pack.
+> 🟦 = Aproda custom layer (`.aproda.` convention, 7 skills total). See [`readme.aproda.md`](readme.aproda.md) + [`decisions.aproda.md`](decisions.aproda.md). Remaining 4 skills (`skill-agent-instructions`, `skill-agent-task-patterns`, `skill-agent-toolkit`, `skill-contribution-assistant`) are BC Agents Pack / meta skills — see `docs/copilot-reference.md` → BC Agents Pack.
 
 ## External Knowledge: BCQuality
 
-[BCQuality](https://github.com/microsoft/BCQuality) — a curated, citable knowledge base of Business Central guidance (atomic knowledge files + review skills) — is consumed from **outside the AL project**: a clone added as a second VS Code workspace root (multi-root via `aldc.code-workspace`), so its example `.al` files never enter your extension's compilation. Source/version is configurable in `aldc.yaml → external.bcquality` (defaults to upstream; point it at your own fork). See [`docs/bcquality.md`](../docs/bcquality.md) for install + usage.
+[BCQuality](https://github.com/microsoft/BCQuality) — a curated, citable knowledge base of Business Central guidance (atomic knowledge files + review skills) — is consumed from **outside the AL project**, reached through the tracked `.external/` wrapper root, served by the Aproda extension as the virtual `aldc-external:/` (never mounted directly: a workspace root cannot exclude itself from search). Source/version is configurable in `aldc.yaml → external.bcquality` (defaults to upstream; point it at your own fork). See [`docs/bcquality.md`](../docs/bcquality.md) for install + usage.
 
-> **Authoritative configuration:** When ALDC configuration affects a decision, invoke `#aldcConfiguration` (Aproda ALDC extension) before reading or inferring configuration. It resolves the Git root and returns root-level `aldc.yaml`, including `toolkitRoot`, plans, layer version, and BCQuality values, even when the repository root is not a workspace folder. Use direct root-level file access only when the tool is unavailable; handle any non-configured result explicitly and never guess configuration values.
+> **Authoritative configuration:** When ALDC configuration affects a decision, invoke `#aldcConfiguration` (Aproda ALDC extension) before reading or inferring configuration. It resolves the Git root and returns root-level `aldc.yaml`, including `toolkitRoot`, plans, layer version, and BCQuality values, even when the repository root is not a workspace folder.
+>
+> **Reaching BCQuality — access rule.** Use the `#bcquality` tool (`read`/`list` against the resolver's verified clone) whenever it is available. Otherwise read through what the session can reach: `aldc-external:/bcquality/<path>`, the resolved clone path (`#aldcConfiguration` → `resolvedHome`), or `.external/bcquality/<path>` in junction mode — probe `<entryPoint>` before trusting it, never assume. Never block: with nothing reachable, apply the `fallback` policy and record the reason. Handle any non-configured result explicitly and never guess configuration values.
 
 BCQuality is a **citation/audit layer, not a replacement** for the 7 auto-applied instructions or the 11 skills. The **AL Code Review Subagent** consults it (its "Step 0") before the A-G checklist: it routes via the BCQuality entry point (`<home>/skills/entry.md`, per `aldc.yaml`), runs the dispatched review skills, and folds the resulting findings — each backed by a knowledge-file citation — into the review report. A BCQuality `blocker`/`major` raises the review verdict like a native CRITICAL/MAJOR.
 
-> **Pilot scope**: only `al-performance-review`, `al-security-review`, and `al-style-review` are enabled. Run `bash tools/bcquality/install.sh` to clone BCQuality (to `../bcquality`), then open `aldc.code-workspace`.
+> **Pilot scope**: only `al-performance-review`, `al-security-review`, and `al-style-review` are enabled. Install the clone via the Aproda VS Code extension (*Aproda ALDC: Install / Update BCQuality*), which serves the clone through the virtual `.external` root (`aldc-external:/`; an `.external/bcquality` link only in junction mode); `Aproda ALDC: Show BCQuality Status` shows where it resolved from.
 
 ## Skills Evidencing
 
@@ -124,7 +129,7 @@ This traceability chain ensures every skill application is auditable end-to-end.
 The chain above is **declarative** — an agent could in principle claim a BCQuality consultation it did not perform. Two mechanisms make it **falsifiable**:
 
 1. **Persisted findings-report** — the raw JSON on disk (`*-bcquality-phase-<N>.json`) carries each finding's `references[].path` (the cited knowledge file) and the pinned BCQuality SHA.
-2. **CI validation** — the `bcquality-evidence` workflow runs `tools/bcquality/validate_evidence.py`, which (a) asserts the pin agrees across `aldc.yaml` and both install scripts, and (b) verifies **every** citation resolves to a real file in the BCQuality clone (cloned at the pin via `--bcquality-root`). A hallucinated citation or a drifted pin fails the check.
+2. **CI validation — fork/CI only, not in a consuming project.** In this fork's CI the `bcquality-evidence` workflow runs `tools/bcquality/validate_evidence.py`, which verifies **every** citation resolves to a real file in the BCQuality clone (cloned via `--bcquality-root`); a hallucinated citation fails the check. Neither the validator nor the workflow ships to a consuming project (`tools/bcquality/**` and `.github/workflows/bcquality-evidence.yaml` are both absent there) — there, mechanism 2 does not exist, and the evidence chain is exactly as declarative as the opening sentence of this section describes. Tracked as E-006 T-21/T-23 (deferred to Block 5).
 
 ## Auto-Applied Instructions
 
@@ -215,4 +220,4 @@ fork (`docs/` at repo root), `./docs/copilot-reference.md` in a consuming projec
 **Version**: 1.1.0
 **Last Updated**: 2026-09-22
 **Workspace**: AL Development for Business Central
-**Primitives**: 11 agents (7 user-facing + 4 internal subagents) + 21 skills (5 🟦 Aproda) + 12 workflows (1 🟦 Aproda) + 10 instructions (2 🟦 Aproda)
+**Primitives**: 11 agents (7 user-facing + 4 internal subagents) + 23 skills (7 🟦 Aproda) + 12 workflows (1 🟦 Aproda) + 10 instructions (2 🟦 Aproda)

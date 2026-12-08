@@ -1,11 +1,16 @@
 # E-006 — Layer Visibility & Version Consistency
 
-> **Status (2026-09-24):** findings complete · **Block 1 done and pushed** (T-8, T-9, T-19 — the three
+> **Status (2026-12-08):** findings complete · **Block 1 done and pushed** (T-8, T-9, T-19 — the three
 > defects that reached consumer projects) · **Block 2 done** (T-7 register-verification gate, T-5 D-46 +
 > Step 2.5, T-6 D-47 + three validator rules) · **Block 3 done** (T-10 `readme.aproda.md` inventory/path
 > cleanup, T-11 `agents/index.md` rewrite + catalog registration, T-13 `.claude/`/`claude-plugin/`/
-> `test.agent.md` documented as upstream-owned, T-14 small items, T-4 release-timing decision) — none
-> of Blocks 1–3 pushed yet · Rest of Blocks 4–5 open. Live tracker: [`action-plan.md`](action-plan.md).
+> `test.agent.md` documented as upstream-owned, T-14 small items, T-4 release-timing decision) · **Block 4
+> done** (BCQuality part 1: T-33, T-22, T-28, T-29, T-17, T-24, T-25, T-35, T-36). Blocks 1–4 are committed
+> and pushed on `feature/e006-bcquality`; BCQuality delivery continued via E-011 (virtual `aldc-external:/`
+> root, D-54) and shipped as layer `1.2.0_aproda.18` + extension `0.3.2` — **release candidate, PR to
+> `aproda` pending** (tag `v1.2.0_aproda.18` not yet created; latest tag `v1.2.0_aproda.17`). **Block 4b**
+> (T-37, T-38) formally excluded · **Block 5** (T-21, T-23, T-26, T-27, T-34, T-39, T-40) deliberately
+> deferred · Block 6 (upstream) open. Live tracker: [`action-plan.md`](action-plan.md).
 > **Scope:** the Aproda ALDC fork repo itself. **Out of scope** (per maintainer): `packages/foundation/**`
 > (APM package distribution — the upstream ALDC VS Code extension, not used at Aproda; Aproda ships
 > `tools/aproda-vscode-extension/`) and Claude Code / Codex as *runtimes* (Aproda uses GitHub Copilot only).
