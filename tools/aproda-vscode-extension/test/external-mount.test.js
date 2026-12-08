@@ -301,12 +301,14 @@ async function testRevealAndDoctor(scratch) {
         const spawned = [];
         const spawner = (command, args, options) => spawned.push({ command, args, options });
         const target = (i) => spawned[i].args.join(" ");
+        // Linux reveals the containing directory (xdg-open), other platforms the file itself.
+        const expected = (file) => req("commands/revealBcqualityClone").buildRevealCommand(file).args.join(" ");
         await reveal(provider, undefined, spawner);
-        assert.ok(target(0).includes(path.join(clone, "skills", "entry.md"))); // S-11.26
+        assert.ok(target(0).includes(expected(path.join(clone, "skills", "entry.md")))); // S-11.26
         await reveal(provider, u("/bcquality/skills/read.md"), spawner);
-        assert.ok(target(1).includes(path.join(clone, "skills", "read.md")));
+        assert.ok(target(1).includes(expected(path.join(clone, "skills", "read.md"))));
         await reveal(provider, u("/README.md"), spawner);
-        assert.ok(target(2).includes(path.join(repo, ".external", "README.md")));
+        assert.ok(target(2).includes(expected(path.join(repo, ".external", "README.md"))));
         assert.strictEqual(commands.length, 0); // no revealFileInOS
         // D-3: paths with spaces and umlauts, per platform
         const build = req("commands/revealBcqualityClone").buildRevealCommand;
