@@ -151,7 +151,7 @@
             },
             {
                 "command": "aprodaAldc.copyRecommendedMcpServers",
-                "title": "Aproda ALDC: Copy Recommended MCP Server Entries"
+                "title": "Aproda ALDC: Copy Recommended MCP Configuration"
             },
             {
                 "command": "aprodaAldc.resetData",
@@ -360,7 +360,7 @@
                     {
                         "id": "adoMcpSetup",
                         "title": "Set up recommended MCP servers (one-time setup)",
-                        "description": "`skill-aproda-ado` prefers the Microsoft-hosted Azure DevOps MCP Server over the az-CLI fallback below — no local server, no Node.js dependency. One-time per workstation, applies to every project.\n\n1. Run **MCP: Open User Configuration** and choose **Global** (Copilot Global), not the legacy profile entry (`mcp.json` with `\"servers\"`). This opens `~/.copilot/mcp-config.json` (`%USERPROFILE%\\.copilot\\mcp-config.json`; create it as `{ \"mcpServers\": { } }` if missing). It is local, shared by every workspace and by Copilot CLI.\n2. [📋 Copy recommended MCP server entries](command:aprodaAldc.copyRecommendedMcpServers) and paste them inside the `\"mcpServers\": { }` object (safe to merge with anything already there):\n\n```jsonc\n\"microsoft-learn\": { \"type\": \"http\", \"url\": \"https://learn.microsoft.com/api/mcp\", \"tools\": [\"*\"] },\n\"context7\": { \"type\": \"http\", \"url\": \"https://mcp.context7.com/mcp\", \"tools\": [\"*\"] },\n\"ado\": { \"type\": \"http\", \"url\": \"https://mcp.dev.azure.com/alphasol\", \"tools\": [\"*\"] }\n```\n\n3. Open GitHub Copilot Chat in Agent Mode; on first use of the `ado` server, sign in with the same Microsoft Entra account used for `az login`. This step has no linked completion command — mark it done manually once complete.",
+                        "description": "`skill-aproda-ado` prefers the Microsoft-hosted Azure DevOps MCP Server over the az-CLI fallback below — no local server, no Node.js dependency. One-time per workstation, applies to every project.\n\n1. Run **MCP: Open User Configuration** and choose **Global** (Copilot Global), not the legacy profile entry (`mcp.json` with `\"servers\"`). This opens `~/.copilot/mcp-config.json` (`%USERPROFILE%\\.copilot\\mcp-config.json`; create it if missing). It is local, shared by every workspace and by Copilot CLI.\n2. [📋 Copy recommended MCP configuration](command:aprodaAldc.copyRecommendedMcpServers) — the button copies the complete configuration. If `mcp-config.json` is new or empty, paste it as the whole file; if it already contains servers, merge the three entries into the existing `\"mcpServers\"` object:\n\n```json\n{\n    \"mcpServers\": {\n        \"ado\": { \"type\": \"http\", \"url\": \"https://mcp.dev.azure.com/alphasol\", \"tools\": [\"*\"] },\n        \"context7\": { \"type\": \"http\", \"url\": \"https://mcp.context7.com/mcp\", \"tools\": [\"*\"] },\n        \"microsoft-learn\": { \"type\": \"http\", \"url\": \"https://learn.microsoft.com/api/mcp\", \"tools\": [\"*\"] }\n    }\n}\n```\n\n3. Open GitHub Copilot Chat in Agent Mode; on first use of the `ado` server, sign in with the same Microsoft Entra account used for `az login`. This step has no linked completion command — mark it done manually once complete.",
                         "media": {
                             "image": "media/A-ALDC Logo.png",
                             "altText": "Azure DevOps MCP server setup"

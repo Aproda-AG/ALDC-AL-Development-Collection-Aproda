@@ -1,27 +1,35 @@
 import * as vscode from "vscode";
 
-// A fragment, not a whole-file document: many workstations already have other entries in their
-// Copilot Global ~/.copilot/mcp-config.json, so pasting a full top-level document risks overwriting
-// them. This pastes directly inside an existing "mcpServers": { ... } object instead.
-const RECOMMENDED_MCP_SERVERS = `"microsoft-learn": {
-    "type": "http",
-    "url": "https://learn.microsoft.com/api/mcp",
-    "tools": ["*"]
-},
-"context7": {
-    "type": "http",
-    "url": "https://mcp.context7.com/mcp",
-    "tools": ["*"]
-},
-"ado": {
-    "type": "http",
-    "url": "https://mcp.dev.azure.com/alphasol",
-    "tools": ["*"]
-}`;
+// A complete Copilot Global ~/.copilot/mcp-config.json document. If the file already lists other
+// servers, merge these three entries into its existing "mcpServers" object instead of replacing
+// the file. GitHub MCP is built into Copilot and needs no entry.
+const RECOMMENDED_MCP_CONFIG = JSON.stringify(
+    {
+        mcpServers: {
+            ado: {
+                type: "http",
+                url: "https://mcp.dev.azure.com/alphasol",
+                tools: ["*"]
+            },
+            context7: {
+                type: "http",
+                url: "https://mcp.context7.com/mcp",
+                tools: ["*"]
+            },
+            "microsoft-learn": {
+                type: "http",
+                url: "https://learn.microsoft.com/api/mcp",
+                tools: ["*"]
+            }
+        }
+    },
+    null,
+    4
+);
 
 export async function copyRecommendedMcpServers(): Promise<void> {
-    await vscode.env.clipboard.writeText(RECOMMENDED_MCP_SERVERS);
+    await vscode.env.clipboard.writeText(RECOMMENDED_MCP_CONFIG);
     void vscode.window.showInformationMessage(
-        "Recommended MCP server entries copied. Paste them inside \"mcpServers\" in ~/.copilot/mcp-config.json (Copilot Global)."
+        "Recommended MCP configuration copied. Paste it into ~/.copilot/mcp-config.json (Copilot Global); if the file already lists servers, merge the entries into its \"mcpServers\" object."
     );
 }

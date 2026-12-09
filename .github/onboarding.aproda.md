@@ -247,7 +247,7 @@ Alle Befehle über die Command Palette (`Aproda ALDC: …`). Quelle der Wahrheit
 | **Start AL MCP Server** / **Restart AL MCP Server** | Startet bzw. startet den `al-mcp`-Server der Extension neu. |
 | **Validate Installation** | Führt den `aldc-validate`-Compliance-Check gegen das angewendete Toolkit im Projekt aus. |
 | **Environment Diagnostics** | Prüft die Voraussetzungen (`pwsh`, `git`, aktives `altool`, AL-MCP-Startmodus, doppelte `launchmcpserver`-Registrierungen, `.external`-Mount). |
-| **Copy Recommended MCP Server Entries** / **Copy Azure CLI Setup Commands** | Kopiert das MCP-Server-JSON bzw. die `az`-Setup-Befehle in die Zwischenablage. |
+| **Copy Recommended MCP Configuration** / **Copy Azure CLI Setup Commands** | Kopiert die vollständige MCP-Konfiguration bzw. die `az`-Setup-Befehle in die Zwischenablage. |
 | **(Re)build Toolkit Cache** | Baut den verwalteten lokalen Toolkit-Cache aus der konfigurierten Quelle neu auf; nutzen bei defektem oder veraltetem Cache. |
 | **Show Log** | Öffnet den Output-/Log-Kanal der Extension zur Fehlersuche. |
 | **Open Onboarding Guide** | Öffnet [`onboarding.aproda.md`](onboarding.aproda.md) (dieses Dokument). |
