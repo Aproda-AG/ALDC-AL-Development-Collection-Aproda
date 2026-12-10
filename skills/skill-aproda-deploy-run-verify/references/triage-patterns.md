@@ -63,6 +63,11 @@ When a test fails, match the symptom below → apply the fix → re-deploy → r
 - **Not a fallback trigger:** red tests (`TestRunFailed`), compiler errors, sync/schema messages, HTTP 401/415/422. If a run shows a fallback after one of those, that is an engine defect — report it.
 - **Action:** record the line in the phase report; a recurring `altool unavailable` or `could not be started` reason means the AL extension on the workstation needs attention (`Find-AprodaAlTool`).
 
+### T-15 — Level-1 (`al-mcp`) single step failed: switch route or report?
+- **Symptom:** an interactive `al-mcp/al_build`, `al-mcp/al_run_tests` or `al-mcp/al_publish` call did not return the expected green result.
+- **Cause / decision:** only an **invocation failure** (tool missing from the session, server not running, transport error, no structured result) moves the step to the engine (`buildonly` / `runonly` / `skipbuild`) — silently, for the rest of the session, reported as e.g. *"Route: engine/runonly — al-mcp invocation failed"*. A compile error, a red test, a sync/schema message or a duplicate-package `422` is a **result**: report it, triage with T-1…T-14, never re-run it on another route.
+- **Fix:** none on the route side. If `al-mcp` is disabled in VS Code (Chat *Customizations* → *MCP Servers*), its tools are simply absent and every single step runs through the engine.
+
 ### T-9 — `PUBLISH_REJECTED` with a schema message ✅
 - **Symptom:** `PUBLISH_REJECTED` quoting a table-set / schema synchronization error.
 - **Cause:** the changed schema cannot be applied with `Synchronize`.

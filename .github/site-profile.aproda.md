@@ -11,6 +11,13 @@
 - **`D:\` is server-side only** — it does **not** exist on the local workstation. Paths like `D:\<major>\<instance>\Service` / `…\Management` are valid **inside the remote session**, not locally.
 - **`K:\` share is reachable locally** from the workstation (see BC DVD below).
 
+## Workstation prerequisites (AL MCP, E-010)
+
+- **AL Language extension ≥ 18.1** — `altool` routes (`compile`, `publishapp`, `runtests --testgroups`) and the AL MCP tool set; below it the engine falls back per step.
+- **PowerShell 7 (`pwsh`)** — AL MCP starter and DRV library.
+- **Aproda ALDC extension ≥ 0.4.0** — `al-mcp` server provider, `startAlMcp`, `local.alMcp.startMode` in `#aldcConfiguration`. Install it **before** pulling a layer that needs it. Without it agents use the Deploy-Run-Verify engine only.
+- Level 1 (`al-mcp`) is switched off per workstation or workspace in VS Code (Chat *Customizations* → *MCP Servers* → `al-mcp` → *Disable*), not by a layer setting.
+
 ## Remote PowerShell
 
 - Remote PowerShell **to the NST servers works** and is the channel for server-side operations (publish/sync/install, reading the Management DLL, pulling server-side DLLs).

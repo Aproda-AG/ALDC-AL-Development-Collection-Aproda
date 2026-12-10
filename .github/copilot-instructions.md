@@ -94,7 +94,7 @@ Build a BC agent (SDK/Designer)? → @AL Agent Builder
 | `skill-aproda-aldc` 🟦 | Explain & extend the Aproda ALDC layer itself; entry to `site-profile.aproda.md` (infra) | any (meta) |
 | `skill-aproda-ado` 🟦 | ADO work-item conventions, `req_name` derivation, controlled `az` CLI ops (PR/work-item create) | al-conductor, al-architect, al-triage |
 | `skill-aproda-fkh` 🟦 | Fkh transport/target resolution for OnPrem BC containers | skill-aproda-deploy-run-verify |
-| `skill-aproda-al-mcp` 🟦 | Level-1 AL MCP access (`altool launchmcpserver`): target selection, starter, tool tiers (E-010 phase 2) | al-developer |
+| `skill-aproda-al-mcp` 🟦 | Level-1 AL MCP access (`altool launchmcpserver`) for single steps: target selection, start modes `auto`/`manual`, qualified `al-mcp/…` names, tool tiers (E-010) | al-developer, al-implement-subagent |
 | `skill-aproda-bc-data-access` 🟦 | Live data of a customer's BC SaaS environment for support/RCA (read-only, session-lived helper app, D-55) | al-triage; any agent via description |
 | `skill-aproda-aldc-release` 🟦 | Prepare/release the Aproda ALDC layer or VS Code extension | fork maintainer only — never syncs to consumer projects |
 

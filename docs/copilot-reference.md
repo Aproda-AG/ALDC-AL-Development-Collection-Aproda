@@ -176,7 +176,7 @@ Per [AI agent tools overview](https://learn.microsoft.com/dynamics365/business-c
 | Surface | Tools | Callable from VS Code Copilot Chat |
 |---|---|---|
 | **VS Code Language Model Tools** | `al_build`, `al_publish`, `al_downloadsymbols`, `al_symbolsearch`, `al_symbolrelations` (18.1), `al_getnextobjectid` (18.1), `al_getdiagnostics`, `al_debug`, `al_setbreakpoint`, `al_snapshotdebugging` | ✅ yes |
-| **AL MCP Server** (`altool launchmcpserver`) | measured `tools/list`: `al_build`, `al_compile` (validate without an `.app`), `al_publish`, `al_run_tests` (one codeunit per call), `al_downloadsymbols`, `al_symbolsearch`, `al_symbolrelations`, `al_getdiagnostics`, `al_getnextobjectid`, `al_getpackagedependencies`, `al_inspectpage`, `al_searchtranslations`, `al_writetranslation`, `al_addproject`, `al_auth_login`/`al_auth_logout`. Target per call (`projectPath`; `serverUrl`, `serverInstance`, `port`, `authentication`, `tenant`) | ✅ when registered as an MCP server in VS Code — in Aproda projects the extension provides `al-mcp` (E-010, D-53); a manual `mcp.json` entry was only the interim route. The qualified name for agent `tools:` frontmatter is **not yet measured** — never add a guessed one |
+| **AL MCP Server** (`altool launchmcpserver`) | measured `tools/list`: `al_build`, `al_compile` (validate without an `.app`), `al_publish`, `al_run_tests` (one codeunit per call), `al_downloadsymbols`, `al_symbolsearch`, `al_symbolrelations`, `al_getdiagnostics`, `al_getnextobjectid`, `al_getpackagedependencies`, `al_inspectpage`, `al_searchtranslations`, `al_writetranslation`, `al_addproject`, `al_auth_login`/`al_auth_logout`. Target per call (`projectPath`; `serverUrl`, `serverInstance`, `port`, `authentication`, `tenant`) | ✅ when registered as an MCP server in VS Code — in Aproda projects the extension provides `al-mcp` (E-010, D-53); a manual `mcp.json` entry was only the interim route. Frontmatter: `al-mcp/<tool>` (measured 2026-12-10, Q-26 — single entries and `al-mcp/*` both resolve); see *AL MCP level 1* below |
 | **MCP servers registered by the AL extension** | *Business Central Troubleshooting* (only while debugging), *Profiling*, *Snapshot* (`mcpServerDefinitionProviders`) | ✅ appear automatically; profiling/snapshot are preview (BC 2026 wave 2), not mandated |
 | **AL LSP Server** (`altool launchlspserver`) | hover, definitions, cross-project references, rename, formatting … over stdio JSON-RPC | ❌ no named chat tool — this is *not* what `bclsp_*` is; the community extension is what fills that gap in this surface |
 | **`altool` CLI** | `compile`, `workspace compile/create/map`, `publishapp`, `runtests [--testgroups]` (18.1), `GetPackageManifest`, `graph` | terminal route for scripts and the DRV engine (see the principle above); target operations need credentials, which belong in a child process only, never in a shared terminal session |
@@ -225,6 +225,42 @@ The AL MCP variant `al_build {projectPath}` removes the focused-editor ambiguity
 neither it nor `alc.exe /project:"Test"` refreshed `Test/.alpackages` (measured 2026-10-15, Gustav Gerig AG
 Base — both built green against a 15-day-old Base). Refreshing the Base package in the Test cache is always a
 separate step; `skill-aproda-deploy-run-verify` → *Build route* owns it.
+
+### AL MCP level 1 — qualified names, fallback chain, start modes (E-010 Wave B)
+
+Both surfaces ship tools with the same short names (`al_build`, `al_publish`, `al_symbolsearch` …), so an agent
+always names the server or extension:
+
+| Prefix | Surface | Example |
+|---|---|---|
+| `ms-dynamics-smb.al/` | VS Code Language Model Tools of the AL extension (`toolReferenceName`) | `ms-dynamics-smb.al/al_get_diagnostics` |
+| `al-mcp/` | AL MCP server provided by the Aproda extension | `al-mcp/al_build`, `al-mcp/al_run_tests` |
+| `aprodaag.aproda-aldc/` | Aproda extension chat tools | `aprodaag.aproda-aldc/startAlMcp`, `aprodaag.aproda-aldc/aldcConfiguration` |
+
+Measured 2026-12-10 (Q-26, both the VS Code Copilot window and the Copilot CLI harness): single qualified entries
+and `al-mcp/*` both resolve. Aproda agents use single entries so each agent gets only the tools its role needs.
+`aldc-validate` rule `agentToolNames` checks frontmatter entries against `aldc.yaml → validation.alToolReferenceNames`
+and `validation.alMcpToolNames`; an unqualified `al_*` entry is a warning.
+
+- **Build route:** `al-mcp/al_build {projectPath, onlyErrors: true}` → DRV engine `buildonly` → `alc.exe` →
+  `altool workspace compile` → `ms-dynamics-smb.al/al_build` (last resort). `al-mcp/al_compile` has **no**
+  `projectPath` and compiles the whole workspace — it is compile evidence for Dredd and triage and al-developer's whole-workspace check, not a build route.
+  The full chain is `skill-aproda-deploy-run-verify` → *Build route*.
+- **Scope:** `al-mcp` serves interactive single steps only — build check, build proof, one test codeunit per
+  `al_run_tests` call (Q-27), an ad-hoc publish (Tier 2), package dependencies, page inspection. The DRV loop
+  (build → package cache → publish → tests) and every suite or phase gate always run through the engine.
+- **Fallback:** a level-1 step switches to the engine only on an invocation failure (tool missing, server not
+  started, transport error) — never on a compile error, a red test or a `422`. The route used is always reported.
+- **Start modes** (`aprodaAldc.alMcp.start`, Aproda extension ≥ 0.4.0): `auto` starts the server in an AL
+  workspace; an agent whose `al-mcp` tools are missing may call `aprodaag.aproda-aldc/startAlMcp` once per session.
+  `manual` never starts it — agents use its tools only if the developer started the server. Agents never ask.
+  `#aldcConfiguration` reports `local.alMcp.startMode`.
+- **Switching level 1 off:** VS Code's native control — Chat *Customizations* → *MCP Servers* → `al-mcp` →
+  *Disable (Globally)* / *Disable (Workspace)*. Its tools then disappear and agents use the DRV engine.
+- **Tiers:** Tier 1 (build, compile, inspect) ungated; Tier 2 (`al_publish`, `al_run_tests`) after the
+  once-per-spec environment acknowledgement plus VS Code's per-call confirmation (*Allow Once*; VS Code approves
+  per tool and session, not per target — Q-28a); Tier 3 only through the engine with explicit HITL. Details:
+  `skill-aproda-al-mcp`.
 
 ### `al-symbols-mcp` — optional community MCP server
 

@@ -42,7 +42,7 @@ Microsoft ships test libraries that create almost all master and document data. 
 
 Before writing a hand-built `CreateX`, confirm whether a library exists — resolve facts from symbols, not memory:
 
-- `al_symbolsearch` / `al-symbols-mcp` against `.alpackages/` for `"Library - "` → lists installed test libraries and their procedures (authoritative).
+- `ms-dynamics-smb.al/al_symbolsearch` / `al-symbols-mcp` against `.alpackages/` for `"Library - "` → lists installed test libraries and their procedures (authoritative).
 - `bclsp_symbolRelations` / `bclsp_findReferences` to see how a library procedure is used.
 - Fallback: a `.app` is a ZIP — rename + extract to read its `.al`/symbol `.json` for procedure signatures when a symbol query is inconclusive.
 
@@ -404,7 +404,7 @@ Create `.github/plans/{req_name}.test-plan.md` using `.github/docs/templates/tes
 ```
 RED phase:
   1. Write failing test(s) for the current requirement
-  2. Run: al_build → verify compilation
+  2. Run: build (`al-mcp/al_build {projectPath}` or DRV `buildonly`, see skill-aproda-deploy-run-verify) → verify compilation
   3. Run test → confirm it FAILS (no implementation yet)
 
 GREEN phase:
@@ -421,7 +421,9 @@ REFACTOR phase:
 2. Create library codeunit per domain: `"Library - Feature Name"`
 3. Implement tests following GWT pattern (Pattern 1)
 4. Add handlers (Pattern 4) for any dialogs
-5. Run: `al_build` + test execution
+5. Run: build + test execution
+
+> **Test execution route.** One test codeunit ad hoc → `al-mcp/al_run_tests` (one `codeunitId` per call); several codeunits, a suite or a phase gate → DRV engine `runonly` / `full` (`skill-aproda-deploy-run-verify`).
 
 ### Step 4: Test Isolation
 

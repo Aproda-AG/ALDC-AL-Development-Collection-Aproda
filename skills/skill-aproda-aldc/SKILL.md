@@ -94,6 +94,13 @@ Use the `readme.aproda.md` "Stacking vs. changing" table:
   against the installed extension ID (verified 2026-09-29, see `docs/copilot-reference.md` → *Tool
   publisher casing*) — a lowercase typo silently resolves to zero tools, no error. Backstopped by
   `tools/aldc-validate`'s `agentToolCasing` rule; don't rely on the rule alone when hand-editing.
+- Tool-name segments in `tools:` (E-010 Wave B, Q-26): for an **extension LM tool** the segment after
+  the extension ID is its `toolReferenceName` from the extension's `package.json`
+  (`aprodaag.aproda-aldc/aldcConfiguration`, `…/bcquality`, `…/startAlMcp`); for an **MCP server tool**
+  it is `<server label>/<tool>` (`al-mcp/al_build`). Prefer single qualified entries over
+  `al-mcp/*`; never an unqualified `al_*`. Verify against `package.json` or the session's tool list.
+  Backstopped by `aldc-validate`'s `agentToolNames` rule (`validation.alToolReferenceNames`,
+  `validation.alMcpToolNames` in `aldc.yaml`).
 
 ### Step 2.5 — Update the catalogs (D-46, mandatory)
 

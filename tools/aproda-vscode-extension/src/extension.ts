@@ -33,9 +33,9 @@ export function activate(context: vscode.ExtensionContext): void {
   const layerSource = new LayerSource(context, logger);
   let startupCheck: Promise<void> | undefined;
   context.subscriptions.push(logger);
-  registerReadAldcConfigurationTool(context);
   registerBcqualityTool(context);
   const alMcpProvider = registerAlMcp(context, logger);
+  registerReadAldcConfigurationTool(context, () => alMcpProvider.isStartRequested());
   // Unconditional (even with autoReconcile off): serving changes nothing on disk unless the user writes through it.
   const externalProvider = registerExternalFileSystemProvider(context, logger);
 

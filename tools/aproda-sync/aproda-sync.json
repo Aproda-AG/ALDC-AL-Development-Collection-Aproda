@@ -112,6 +112,7 @@
         "tools/aproda-sync/templates/gitignore-block.txt",
         "tools/aproda-sync/templates/external-readme.seed.md",
         "tools/aldc-validate/globToRegex.js",
+        "tools/aldc-validate/agentToolNames.js",
         "documentation/README.md"
     ],
     // 3) IN-PLACE Upstream edits — Upstream-owned files we modified (the D-7

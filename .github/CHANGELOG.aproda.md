@@ -2,6 +2,16 @@
 
 > Curated release notes for the Aproda layer (`aldc.yaml` → `aproda.layerVersion`). The technical, per-commit record stays in the [Version / pin changelog](decisions.aproda.md#version--pin-changelog); this file is the human-readable summary maintained alongside each release, mirroring the style of [`tools/aproda-vscode-extension/CHANGELOG.md`](../tools/aproda-vscode-extension/CHANGELOG.md). See `skill-aproda-aldc-release` for when this file is updated.
 
+## Unreleased — E-010 Wave B (next layer revision)
+
+> **Upgrade order:** install the Aproda ALDC extension **0.4.0 or newer** before applying this layer. Agents read `local.alMcp.startMode` from `#aldcConfiguration`; an older extension does not report it and agents then behave as in `manual` (they never start `al-mcp` themselves).
+
+- **AL MCP level 1 wired into the agents (E-010 Wave B, D-53 addendum 2026-12-10).** `al-developer` (build, whole-workspace compile check, ad-hoc publish and one test codeunit, page inspection, package dependencies), `al-implement-subagent` (`al-mcp/al_build` as build check and proof), `al-triage` (one codeunit ad hoc, compile evidence) and `dredd` (`al-mcp/al_compile` evidence) get qualified `al-mcp/…` tools; `al-conductor` gets none — the DRV loop always runs through the engine, one terminal call.
+- **Build route:** `al-mcp/al_build {projectPath, onlyErrors}` is route 0 for single steps; `ms-dynamics-smb.al/al_build` becomes the last resort. `al-mcp/al_compile` (no `projectPath`) is compile evidence only. A level-1 step falls back to the engine only on an invocation failure; the route is always reported.
+- **Start modes `auto` | `manual`; switch off natively.** Agents never ask about `al-mcp`; in `auto` they may start it once per session, in `manual` never. To switch level 1 off, disable `al-mcp` in VS Code's MCP server list — there is no `off` mode.
+- **Qualified tool names everywhere** (`al-mcp/…`, `ms-dynamics-smb.al/…`, `aprodaag.aproda-aldc/…`); new `aldc-validate` rule `agentToolNames` (warn) checks agent frontmatter against `validation.alToolReferenceNames` / `validation.alMcpToolNames` in `aldc.yaml`.
+- **Tiers unchanged:** ad-hoc `al-mcp/al_publish` / `al_run_tests` keep the VS Code confirmation per call (*Allow Once* — VS Code approves per tool and session, not per target); `forceUpgrade` and foreign targets only through the engine with explicit approval.
+
 ## 1.2.0_aproda.18
 
 > **Upgrade order:** install the Aproda ALDC extension **0.3.0 or newer** (released together: 0.3.2) before applying this layer. The workspace seed now mounts the virtual root `aldc-external:/`, which older extensions cannot serve.

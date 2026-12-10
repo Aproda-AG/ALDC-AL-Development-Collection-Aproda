@@ -154,7 +154,7 @@ Rules:
 ## AL-Specific Analysis Tools
 
 - **Semantic navigation**: `bclsp_goToDefinition`, `bclsp_findReferences`, `bclsp_hover`, `bclsp_documentSymbols`, `bclsp_prepareCallHierarchy`/`bclsp_incomingCalls`/`bclsp_outgoingCalls` — prefer these over text search; a regex matches characters, the language server resolves scopes and cross-project references
-- **Dependency & Symbol Analysis**: `al_symbolsearch` for compiled `.alpackages` (Base App, libraries), `al_symbolrelations` for their relations (SourceTable, TableRelation, Extends, Implements); `al-symbols-mcp/*` when that server is actually registered
+- **Dependency & Symbol Analysis**: `ms-dynamics-smb.al/al_symbolsearch` for compiled `.alpackages` (Base App, libraries), `ms-dynamics-smb.al/al_symbolrelations` for their relations (SourceTable, TableRelation, Extends, Implements); `al-symbols-mcp/*` when that server is actually registered
 - **Codebase Understanding**: `codebase`, `search`, `usages` for AL object relationships
 - **Problem Detection**: `problems` for architectural issues and anti-patterns
 - **Diagrams**: `renderMermaidDiagram` for information-flow and data-model diagrams

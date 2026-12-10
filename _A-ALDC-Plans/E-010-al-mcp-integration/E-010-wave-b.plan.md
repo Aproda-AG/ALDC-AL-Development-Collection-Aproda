@@ -292,7 +292,14 @@ validator finding (X-61) in frontmatter and a review finding in prose.
 
 Columns: **Gate** = measurement that must be recorded first; **D-16** = Aproda-layer guardrail confirmation needed;
 **Upstream** = file is an upstream ALDC file listed in `tools/aproda-sync/aproda-sync.json → inPlaceEdits` (needs a
-D-7 register row, D-2 merge point). Status of every item: *not started*.
+D-7 register row, D-2 merge point).
+
+**Status 2026-12-10 (implemented on `feature/e010-wave-b`, each block reviewed by a code-review subagent):**
+**done** — X-50, X-51, X-52, X-53, X-54, X-56, X-58, X-59, X-61, X-62, X-65, X-66, X-67 (addendum (A)/(C)/(D); (E) not
+written — Q-28(b) negative), X-68, X-69, X-71 (prose qualified in all three agents; D-7 row), X-72;
+**skipped** — X-55 (E-005 not decided), X-60 (E-009 not migrated); **dropped** — X-64, X-70;
+**superseded** — X-57 (→ X-68), X-63 (→ X-67). Added during implementation: a missing `local.alMcp` (extension
+< 0.4.0) is treated as `manual`; `Recreate` is never used by any level-1 route.
 
 ### 6.1 Agents, skills, docs (existing X numbers, updated)
 
@@ -447,7 +454,7 @@ engine); R-7 and R-11 rewritten/added for the revised start modes. *(decided 202
 
 | # | Risk | Mitigation |
 |---|---|---|
-| R-1 | ~~Mixed versions: an extension < `0.4.0` reads `off` as `auto` and starts the server.~~ **Resolved 2026-12-10** (no `off` mode). Remaining: an older extension exposes no `local.alMcp`. | Layer release notes: upgrade order (extension first); doctor of the new extension reports the mode; `#aldcConfiguration` without `local.alMcp` → agents treat the mode as `auto` and say so. No doctor check of the extension version *(decided 2026-12-09, Florian)*. |
+| R-1 | ~~Mixed versions: an extension < `0.4.0` reads `off` as `auto` and starts the server.~~ **Resolved 2026-12-10** (no `off` mode). Remaining: an older extension exposes no `local.alMcp`. | Layer release notes: upgrade order (extension first); doctor of the new extension reports the mode; `#aldcConfiguration` without `local.alMcp` → agents treat the mode as `manual` (never call `startAlMcp`) and say so *(revised 2026-12-10)*. No doctor check of the extension version *(decided 2026-12-09, Florian)*. |
 | R-2 | ~~Session approval of `al_publish` also approves Tier-3 parameters (DEC-4).~~ | **Resolved by DEC-3/DEC-4 revision** — no session approval in the loop; ad-hoc Tier-2 calls keep *Allow once*; Tier 3 only through the engine. |
 | R-3 | ~~Q-26 negative: Copilot harness does not resolve `al-mcp/*` / `aprodaag.aproda-aldc/*`.~~ | **Resolved** — Q-26 positive 2026-12-09/10 (both forms resolve in both harnesses). |
 | R-4 | ~~B-full on a future AL version reports success for an incomplete multi-codeunit run.~~ | **Resolved by DEC-3 revision** — suites never run through `al-mcp/al_run_tests`; the engine's completeness rule (Q-13) applies. |
@@ -478,7 +485,7 @@ engine); R-7 and R-11 rewritten/added for the revised start modes. *(decided 202
   no machine-checked minimum (only prose, as in `.18`); *(decided 2026-12-09, Florian)* a doctor warning for the
   minimum extension version is not planned.
 - **Order:** extension `0.4.0` released → layer released. A project on the new layer with an older extension: agents
-  see no `local.alMcp`, treat it as `auto` (R-1).
+  see no `local.alMcp`, treat it as `manual` (R-1; revised 2026-12-10).
 - **`E-010.rollout.md`** must be updated in X-69: versions in §1/§4 (`0.2.2` → `0.4.0`), rollback §7 ("set
   `manual`" → "disable `al-mcp` in VS Code: *Customizations → MCP Servers → Disable (Globally/Workspace)*"),
   communication §8 (two modes + native disable). *(revised 2026-12-10)*

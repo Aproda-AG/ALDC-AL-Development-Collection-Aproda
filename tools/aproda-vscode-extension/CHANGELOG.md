@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- `#aldcConfiguration` (`aprodaAldc_readConfiguration`) reports the AL MCP start mode in `local.alMcp` (`startMode`: `auto` | `manual`, `startRequested`: `true` once *Start AL MCP Server* or the `startAlMcp` tool requested a start in this window in `manual` mode; always `false` in `auto`). Its guidance tells agents how to use `al-mcp` by mode: interactive single steps only, the Deploy-Run-Verify loop always through the engine, never ask about starting the server, always report the route. No running state is reported; agents check their own tool list.
+- To switch the AL MCP server off, use VS Code's native MCP server control (*Disable (Workspace)* / *Disable (Globally)*); there is no separate `off` start mode.
+- Install this version before the matching Aproda ALDC layer: an older extension omits `local.alMcp`, and agents then treat the mode as `manual` and never start `al-mcp`.
+
 ## 0.3.2
 
 - *Set up recommended MCP servers*: the walkthrough step now points to the Copilot Global configuration `~/.copilot/mcp-config.json` (`mcpServers`; open it via **MCP: Open User Configuration** → **Global**) instead of the deprecated profile `mcp.json` (`servers`, Local harness). The command, now titled *Copy Recommended MCP Configuration*, copies a complete `{ "mcpServers": { … } }` document (`ado`, `context7`, `microsoft-learn`, each with `"tools": ["*"]`) that can be pasted as the whole file or merged into an existing `"mcpServers"` object, and names the target file.

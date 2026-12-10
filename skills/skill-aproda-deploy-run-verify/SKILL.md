@@ -56,24 +56,30 @@ flowchart TD
 
 ## Build route — order of preference
 
-The build step of this loop, and **every** build an agent triggers in this repository, follows this order. Take the first route that is available; fall through only when the one above is genuinely not applicable, and record which route actually ran.
+**The DRV loop (build → package cache → publish → tests) always runs through the engine, one terminal call. `al-mcp` is used only for interactive single steps outside the loop (build check, build proof, one codeunit ad hoc, ad-hoc publish as Tier 2).** Level 1 (`al-mcp`), the start modes and the tiers are owned by [`skill-aproda-al-mcp`](../skill-aproda-al-mcp/SKILL.md).
+
+Every **single-step** build an agent triggers in this repository follows this order. Take the first route that is available; fall through only when the one above is genuinely not applicable, and record which route actually ran. The build step **inside** the loop is always route 1.
 
 | # | Route | Use when | Command / call |
 |---|---|---|---|
+| 0 | **`al-mcp/al_build`** (level 1) | the agent holds the tool and the `al-mcp` server answers; single steps only, never the DRV loop | `{"projectPath": "<App>", "onlyErrors": true}` per app — Base, then `Update-AprodaAlPackageCache`, then Test |
 | 1 | **DRV `buildonly`** | a `deploy-run-verify.config.jsonc` exists | `APRODA_DEPLOY_RUN_VERIFY_MODE='buildonly'` → [`Invoke-AprodaDeployRunVerify.ps1`](scripts/Invoke-AprodaDeployRunVerify.ps1) |
-| 2 | **`al_build {"scope":"all"}`** | a fast source-level check across all projects is enough, or no DRV config exists | `{"scope":"all"}` |
-| 3 | **`alc.exe /project:`** | the build must match what a publish would see, or there is exactly one known app folder | `alc.exe /project:"<App>" /packagecachepath:"<App>\.alpackages" /out:"<App>\<name>.app" /loglevel:Error` |
-| 4 | **`altool workspace compile`** | generic multi-app graph | documented for BC 2026 wave 1+ (`--packagecachepath`, `--analyzers`, `--maxcpucount`); **documented ≠ verified on this estate** — record the result |
-| 5 | **`al_build {"scope":"current"}`** | **only** in a workspace with exactly one AL project | `{"scope":"current"}` |
+| 2 | **`alc.exe /project:`** | the build must match what a publish would see, or there is exactly one known app folder | `alc.exe /project:"<App>" /packagecachepath:"<App>\.alpackages" /out:"<App>\<name>.app" /loglevel:Error` |
+| 3 | **`altool workspace compile`** | generic multi-app graph | documented for BC 2026 wave 1+ (`--packagecachepath`, `--analyzers`, `--maxcpucount`); **documented ≠ verified on this estate** — record the result |
+| 4 | **`ms-dynamics-smb.al/al_build {"scope":"all"}`** | last resort: no DRV config and no `al-mcp`; a source-level check across all projects | `{"scope":"all"}` |
+| 5 | **`ms-dynamics-smb.al/al_build {"scope":"current"}`** | **only** in a workspace with exactly one AL project | `{"scope":"current"}` |
+
+**`al-mcp/al_compile` is not a build route.** It has no `projectPath` and compiles the whole workspace; Dredd and triage use it for compiler evidence, al-developer for a whole-workspace check — never as a build route. Switch from route 0 to the next available route (route 1 if a DRV config exists) only on an **invocation failure** (tool missing, server not running, transport error, no structured result); a compile error is a result and is never re-run on another route.
 
 **Route 5 is unusable in a multi-root workspace.** `current` binds to the *active project*, which follows the focused editor; with a plan or spec file open under `.github` there is no active AL project at all (`.github` has no `app.json`). `scope:"all"` has no such dependency. Details and the measurement behind this: `docs/copilot-reference.md` → *AL/BC Tools & MCP Servers* (same relative path from this file in both the fork and a consuming project: [`../../docs/copilot-reference.md`](../../docs/copilot-reference.md)).
 
 **Engine build route (E-010).** Inside route 1 the engine builds each app with **`altool compile`** (the verb passes its arguments to `alc`) and falls back to **`alc.exe`** only when `altool` is not available, has no `compile` command, cannot be started, or exits non-zero **without** a compiler diagnostic (`error AL\d{4}`). A compiler error is a real failure and never triggers the fallback. The route that ran is reported (see *Route reporting*).
 
-**What each route proves.** Only route 1 refreshes the Base package in `Test/.alpackages` before building Test — it builds against the state that is also deployed. **Route 2 does not touch the package cache** (measured 2026-09-29: the Base `.app` in `Test/.alpackages` stayed six days old while an `alc.exe` build of Test failed with `AL0132`), so a green route-2 result says nothing about what a publish will see. Route 3 is the exact opposite — cache-true, and therefore failing until the fresh Base has been copied in; with `appsInOrder` apps, build Base first and refresh the cache yourself.
+**What each route proves.** Route 1 refreshes the Base package in `Test/.alpackages` before building Test — it builds against the state that is also deployed. Route 0 does the same only when the agent runs `Update-AprodaAlPackageCache` between the Base and the Test build (Q-2: `al-mcp/al_build` alone never refreshes the cache). **Route 4 does not touch the package cache** (measured 2026-09-29: the Base `.app` in `Test/.alpackages` stayed six days old while an `alc.exe` build of Test failed with `AL0132`), so a green route-4 result says nothing about what a publish will see. Route 2 is the exact opposite — cache-true, and therefore failing until the fresh Base has been copied in; with `appsInOrder` apps, build Base first and refresh the cache yourself.
 
-> **Build proof = exit code 0 + the path of the produced `.app`.** `al_getdiagnostics`, `read/problems` and `bclsp_codeQualityDiagnostics` report editor/language-server state, not a build. In a multi-root workspace the language server resolves across projects **from source**, so a clean Problems panel is not evidence that the build used the right Base.
+> **Build proof = exit code 0 + the path of the produced `.app`** (routes 1–3), or an `al-mcp/al_build` result without errors for that `projectPath` after the cache refresh (route 0). `ms-dynamics-smb.al/al_get_diagnostics`, `read/problems` and `bclsp_codeQualityDiagnostics` report editor/language-server state, not a build. In a multi-root workspace the language server resolves across projects **from source**, so a clean Problems panel is not evidence that the build used the right Base.
 
+> **Route report wording.** A single step names its route and, after a fallback, the reason — e.g. *"Route: al-mcp/al_build"*, *"Route: engine/buildonly — al-mcp not available"*, *"Route: engine/runonly — al-mcp invocation failed"*. The fallback is silent (no question to the user); the report is mandatory.
 
 ## Target Adapter Selection
 

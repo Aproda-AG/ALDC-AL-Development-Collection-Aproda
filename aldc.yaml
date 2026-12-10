@@ -234,3 +234,37 @@ validation:
     # 2026-09-29) — a casing typo in an agent's tools: frontmatter silently
     # resolves to zero tools, no error. Start at warn until swept fork-wide.
     agentToolCasing: "warn"
+    # E-010 Wave B (X-61): AL tool entries in agent tools: frontmatter must be
+    # qualified and known (lists below). Start at warn.
+    agentToolNames: "warn"
+  # toolReferenceName values of the VS Code AL extension (package.json, 18.1).
+  # Note: its internal name al_getdiagnostics has the reference name al_get_diagnostics.
+  alToolReferenceNames:
+    - al_build
+    - al_debug
+    - al_downloadsymbols
+    - al_get_diagnostics
+    - al_getnextobjectid
+    - al_publish
+    - al_setbreakpoint
+    - al_snapshotdebugging
+    - al_symbolrelations
+    - al_symbolsearch
+  # Tools of the AL MCP server (altool launchmcpserver, tools/list, E-010 Part 0).
+  alMcpToolNames:
+    - al_addproject
+    - al_auth_login
+    - al_auth_logout
+    - al_build
+    - al_compile
+    - al_downloadsymbols
+    - al_getdiagnostics
+    - al_getnextobjectid
+    - al_getpackagedependencies
+    - al_inspectpage
+    - al_publish
+    - al_run_tests
+    - al_searchtranslations
+    - al_symbolrelations
+    - al_symbolsearch
+    - al_writetranslation

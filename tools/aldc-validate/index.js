@@ -544,6 +544,30 @@ checkFlatCatalog("instruction", "instructions", "instructions.md", "instructions
   }
 }
 
+// 9e. agentToolNames (Aproda E-010 Wave B, X-61) — AL tool entries in `tools:`
+// frontmatter must be qualified and known: `ms-dynamics-smb.al/*` against
+// validation.alToolReferenceNames, `al-mcp/*` against validation.alMcpToolNames.
+// Without a list the name check for that prefix is skipped (one info line).
+{
+  const { parseToolsFrontmatter, checkAgentToolNames } = require("./agentToolNames");
+  const lists = {
+    alToolReferenceNames: cfg.validation?.alToolReferenceNames,
+    alMcpToolNames: cfg.validation?.alMcpToolNames,
+  };
+  for (const key of ["alToolReferenceNames", "alMcpToolNames"]) {
+    if (!Array.isArray(lists[key])) info(`agentToolNames: validation.${key} not set — that name list is not checked`);
+  }
+  const agentsDir = root + "agents";
+  if (fileExists(agentsDir)) {
+    for (const f of fs.readdirSync(agentsDir).filter(n => n.endsWith(".agent.md"))) {
+      const fp = path.join(agentsDir, f);
+      for (const finding of checkAgentToolNames(parseToolsFrontmatter(readFile(fp)), lists)) {
+        issue("agentToolNames", `${fp}: ${finding}`);
+      }
+    }
+  }
+}
+
 // ─── Report ──────────────────────────────────────────────────────
 function report() {
   console.log("\n╔══════════════════════════════════════════╗");

@@ -24,6 +24,8 @@
 
 **Engine route (E-010).** Each app is built with `altool compile /project:<dir> /packagecachepath:<pkg> /out:<app> /loglevel:Error` (the verb passes the arguments to `alc`), falling back to `alc.exe` with the same arguments when `altool` is unavailable, has no `compile` command, cannot be started, or exits non-zero without an `error AL\d{4}` diagnostic. A compiler error fails the build and never triggers the fallback. `alc.exe` is located only when the fallback runs (config `alcPath`, then next to `altool.exe`, then the highest installed AL extension; `bin\alc.exe` and `bin\win32\alc.exe` layouts) — a missing `alc.exe` never blocks the config load. The package-cache refresh in step 2 happens on every route.
 
+**Level-1 single step (outside the loop).** An agent that holds `al-mcp/al_build` builds the same three steps interactively: `al-mcp/al_build {"projectPath": "Base", "onlyErrors": true}` → `Update-AprodaAlPackageCache` (step 2; `al_build` never refreshes the cache itself) → `al-mcp/al_build {"projectPath": "Test", "onlyErrors": true}`. `al-mcp/al_compile` has no `projectPath` and is not a build route. The DRV loop always builds through the engine, never through `al-mcp`. Order of routes: [`../SKILL.md`](../SKILL.md) → *Build route — order of preference*.
+
 ✅ `alc.exe` **exit code 0 = success** (warnings tolerated). Pre-existing warnings (AA0074, AA0210, Text→Code overflow, AL1025 from the `_runner` `TestResults.xml`) do **not** block.
 
 ## Deploy (dependency order: Base before Test)

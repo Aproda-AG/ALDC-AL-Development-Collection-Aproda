@@ -8,11 +8,16 @@ const { createVscodeMock, withVscode, runTests, projectFolder, noCancellation } 
 const fixturesRoot = path.join(__dirname, "..", "..", "..", "tests", "fixtures", "al-target");
 const localFields = ["name", "server", "serverInstance", "port", "portSource", "tenant", "environmentType", "authentication", "dependencyPublishingOption"];
 
-async function readConfiguration(workspaceFolders) {
-    const mock = createVscodeMock({ workspaceFolders });
+async function readConfiguration(workspaceFolders, options = {}) {
+    const mock = createVscodeMock({ workspaceFolders, configuration: options.configuration });
     return withVscode(mock, async (load) => {
         const context = { subscriptions: [] };
-        load("agent/readAldcConfigurationTool").registerReadAldcConfigurationTool(context);
+        const register = load("agent/readAldcConfigurationTool").registerReadAldcConfigurationTool;
+        if (options.isStartRequested) {
+            register(context, options.isStartRequested);
+        } else {
+            register(context);
+        }
         const tool = mock.state.registeredTools.get("aprodaAldc_readConfiguration");
         const result = await tool.invoke({ input: {} }, noCancellation);
         return JSON.parse(result.content[0].value);
@@ -98,6 +103,49 @@ const tests = {
         assert.ok(output.guidance.includes("`local` is a selection only, not an environment acknowledgement."));
         assert.ok(output.guidance.includes("Pass `targetBundle` unchanged to every `al_publish`/`al_run_tests` call."));
         assert.ok(output.guidance.includes("bcquality"), "existing guidance kept");
+    },
+
+    async "S-4c.10 local.alMcp carries the start mode in every local state and the guidance names auto/manual"(scratch) {
+        const cases = fs.readdirSync(fixturesRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name.startsWith("case-")).map((entry) => entry.name);
+        // Unknown values and an unset setting map to auto (config.ts); there is no `off` mode (DEC-1 revised 2026-12-10).
+        const modes = [["auto", "auto"], ["manual", "manual"], ["off", "auto"], [undefined, "auto"]];
+        const seenStates = new Set();
+        for (const name of cases) {
+            const expected = JSON.parse(fs.readFileSync(path.join(fixturesRoot, name, "expected.json"), "utf8"));
+            for (const [setting, startMode] of modes) {
+                const repo = copyFixture(scratch, name, `${name}-mode-${setting ?? "unset"}`);
+                const configuration = setting === undefined ? {} : { "aprodaAldc.alMcp.start": setting };
+                const output = await readConfiguration([projectFolder(repo)], { configuration });
+                if (expected.state === "noToolkit") {
+                    assert.strictEqual(output.local, undefined, `${name}: no local block without a configured repository`);
+                    continue;
+                }
+                seenStates.add(output.local.state);
+                assert.deepStrictEqual(output.local.alMcp, { startMode, startRequested: false }, `${name} / ${setting}`);
+            }
+        }
+        assert.ok(seenStates.has("configured") && seenStates.has("absent"), `alMcp checked in configured and absent, saw ${[...seenStates]}`);
+
+        const repo = copyFixture(scratch, "case-configured-windows", "start-requested");
+        const requested = await readConfiguration([projectFolder(repo)], { configuration: { "aprodaAldc.alMcp.start": "manual" }, isStartRequested: () => true });
+        assert.deepStrictEqual(requested.local.alMcp, { startMode: "manual", startRequested: true }, "manual start request is reported");
+
+        const guidance = requested.guidance;
+        for (const phrase of [
+            "`local.alMcp.startMode`: `auto` ->",
+            "call `aprodaag.aproda-aldc/startAlMcp` once per session",
+            "`manual` -> never start it and never ask",
+            "use `al-mcp` tools only if they are visible",
+            "if `al-mcp` tools are absent (for example disabled in VS Code), use the DRV engine",
+            "The DRV loop (build -> package cache -> publish -> tests) always runs through the engine.",
+            "Never ask the user about `al-mcp`; always report the route.",
+            "Missing `alMcp` (older extension) -> treat as `manual`."
+        ]) {
+            assert.ok(guidance.includes(phrase), `guidance contains: ${phrase}`);
+        }
+        assert.ok(!guidance.includes("`off`"), "no `off` mode in the guidance");
+        assert.ok(!/ask (the user )?(whether|if|before) .*al-mcp/i.test(guidance), "no instruction to ask about al-mcp");
+        assert.ok(!/"(isRunning|running)"\s*:/.test(JSON.stringify(requested.local.alMcp)), "no running-state claim");
     }
 };
 
