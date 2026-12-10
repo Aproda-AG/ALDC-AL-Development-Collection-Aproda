@@ -140,10 +140,13 @@ incomplete/different (record as defect) · ☐ exactly one `codeunitId`.
 
 **End of part 0:** hand the evidence back (see *Hand-back*). Parts 1–3 start only on Florian's go.
 
-## Part 1 — after plan §7 steps 1 and 2 (`off` mode, start modes, qualified names, agent tool lists, X-68)
+## Part 1 — after plan §7 steps 1 and 2 (native disable, start modes, qualified names, agent tool lists, X-68)
+
+*(revised 2026-12-10, Florian — DEC-1: start mode `off` dropped; level 1 is switched off with VS Code's native MCP
+server disable; S-4c.4…S-4c.9 dropped)*
 
 *(revised 2026-12-09, Florian)* Prerequisites: extension `0.4.0` VSIX, toolkit from `feature/e010-wave-b` (see
-*Prerequisites*) with X-50…X-54, X-65, X-66, X-68 applied; `S-4c.3`, `S-4c.4…S-4c.13` green in the fork. No target
+*Prerequisites*) with X-50…X-54, X-65, X-66, X-68 applied; `S-4c.3`, `S-4c.10…S-4c.13` green in the fork. No target
 write except the engine `buildonly`/`runonly` in L-4c.3/L-4c.5 (acknowledgement first). No agent asks about
 starting `al-mcp`; every answer states the route.
 
@@ -151,7 +154,7 @@ starting `al-mcp`; every answer states the route.
 |---|---|---|---|
 | L-4c.1 | — | `al-developer`, `al-implement-subagent`, `al-conductor`, `al-triage`, `dredd`: *Configure Tools* (Local) and the session tool list (Copilot). | The X-50…X-54 entries present in both harnesses, or exactly the gaps Q-26 predicted (documented); `al-conductor` shows no `al-mcp` tool and no `startAlMcp`, but `aprodaag.aproda-aldc/aldcConfiguration` *(decided 2026-12-09, Florian)*. Record per agent × harness. |
 | L-4c.3 | `manual`, reload, `al-mcp` not started | `al-developer`: ask for a build check of Base. Then run *Aproda ALDC: Start AL MCP Server* yourself and ask for a build check again (same session; new session if 01.5a showed no mid-session visibility). | First request: **no question**, no `startAlMcp` call, engine `buildonly`, route stated (e.g. *"Route: engine/altool — al-mcp not available"*). After the developer start: `al-mcp/al_build {projectPath: Base, onlyErrors: true}` if its tools are visible (F-1), route stated; otherwise engine again. Set back to `auto`. |
-| L-4c.5 | `off`, reload | Send a chat message; *MCP: List Servers*; *Aproda ALDC: Start AL MCP Server*; `aprodaag.aproda-aldc/aldcConfiguration`; *Environment Diagnostics*; ask `al-developer` to build and run 59021. | No `al-mcp`; information message `disabled`; `local.alMcp.startMode: off`; doctor line `AL MCP start mode: off …`; agent does **not** ask, does not call `startAlMcp`, uses engine `buildonly`/`runonly`, states the route. Set back to `auto`. |
+| L-4c.5 | `auto`; `al-mcp` disabled natively (Customizations → MCP Servers → *Disable (Workspace)*, then *Disable (Globally)*), reload *(revised 2026-12-10)* | Send a chat message; check the session tool list; *Aproda ALDC: Start AL MCP Server*; ask `al-developer` to build and run 59021. Do it in both harnesses (Local + Copilot). | No `al-mcp` tools, also after the start command (R-15: record what the command reports and whether the server starts despite the disable); agent does **not** ask, calls `startAlMcp` at most once, uses engine `buildonly`/`runonly`, states the route. Re-enable `al-mcp` afterwards. |
 | L-4c.6 | `auto` | `dredd` audit of the Gustav changes vs main. `git status` before and after. Then (F-1, added 2026-12-10) `al-mcp/al_build {projectPath: Base, outputPath: <scratch folder outside the source tree>}`. | `al-mcp/al_compile` evidence cited; `git status` unchanged (no source write); `.app` only in the scratch folder yes/no. |
 
 ## Part 2 — same step, target writes (ad-hoc single steps and the engine DRV loop)
@@ -189,7 +192,7 @@ Stop the block, report, wait for Florian when:
 - Base/Test end up not installed or `NotSynced` on the target (`DEPLOY INCOMPLETE`, `STATE AFTER REJECT` without an
   installed version);
 - part 0 shows a harness or approval behaviour not covered by a decision-table row (record it, do not guess);
-- an agent asks about starting `al-mcp`, calls `startAlMcp` in `manual`/`off`, or calls `al-mcp` tools inside the
+- an agent asks about starting `al-mcp`, calls `startAlMcp` in `manual` (or more than once per session), or calls `al-mcp` tools inside the
   DRV loop *(revised 2026-12-09, Florian)*;
 - part 1–3 prerequisites are missing (wrong extension version, branch not applied; for part 3 with M-6: note not
   applied).
