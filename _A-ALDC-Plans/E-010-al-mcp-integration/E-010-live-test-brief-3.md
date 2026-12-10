@@ -1,6 +1,9 @@
 # E-010 — Live test brief 3 (Wave B, phase 4c)
 
-**Status:** Prepared 2026-12-09 — **not executed**. *(revised 2026-12-09, Florian)* Aligned with the revised
+**Status:** **Part 0 executed 2026-12-09/10** — results in
+[`live-evidence/AlMcpE010WaveBEvidence.md`](live-evidence/AlMcpE010WaveBEvidence.md) (outcome rows confirmed by Florian
+2026-12-10; Q-26 gate passed, M-6 not adopted, 03.b4 skipped as moot; F-1 decided — see wave-b plan status). Parts 1–3
+not executed (wait for plan §7 steps 1–2). Prepared 2026-12-09. *(revised 2026-12-09, Florian)* Aligned with the revised
 DEC-1/DEC-3/DEC-4: no start question in any mode; the DRV loop is one engine call (no `al-mcp` inside the loop);
 environment acknowledgement once per spec; Q-27 optional/informational; Q-28 reduced to (a) approval granularity and
 (b) terminal auto-approve for the engine script. *(decided 2026-12-09, Florian)* Target = `…-dev2-deployment` for Base

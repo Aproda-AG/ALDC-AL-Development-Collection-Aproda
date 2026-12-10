@@ -6,10 +6,15 @@ the whole DRV loop stays one engine call (D-53 §4 and §8 unchanged), `al-mcp` 
 steps outside the loop, and no start mode ever asks the user. *(decided 2026-12-09, Florian)* All open review points
 are answered (§2.1): R-9 container = `…-dev2-deployment`; M-6 relaxation accepted conditional on Q-28(b); no
 `manualOnly` state (OS-8 closed); `al-conductor` gets `aldcConfiguration`; `notAlWorkspace` wins over `disabled`; D-53
-addendum (A, C, D + conditional E) confirmed (D-16); no doctor warning for a minimum extension version. **Remaining
-open — measurements only:** Q-26 (gate for the agent tool lists and the X-61 allow-list); Q-27 (informational);
-Q-28(a) (informational); Q-28(b) (decides only whether the M-6 note and addendum part (E) ship). Plus the E-009
-dependency of X-60.
+addendum (A, C, D + conditional E) confirmed (D-16); no doctor warning for a minimum extension version.
+**Part 0 executed 2026-12-09/10** on Gustav Gerig AG / `…-dev2-deployment`
+([`live-evidence/AlMcpE010WaveBEvidence.md`](live-evidence/AlMcpE010WaveBEvidence.md), outcome rows confirmed by
+Florian 2026-12-10): **Q-26 gate passed** (both forms resolve in both harnesses → single qualified entries); Q-27 =
+exactly one `codeunitId`; Q-28(a) = approval per tool and session, not per target; Q-28(b) negative → **M-6 not
+adopted, addendum part (E) not written**. *(decided 2026-12-10, Florian)* F-1: `al-mcp/al_compile` has no
+`projectPath` → build check = `al-mcp/al_compile {options.onlyErrors: true}` (whole workspace), build proof per
+project = `al-mcp/al_build {projectPath}`. **Next:** §7 steps 1–2 (unblocked). Still open: F-2 (R-13), unidentified
+`al-mcp` instance behind the Copilot window (R-14), E-009 dependency of X-60.
 **References:** [`E-010-plan.md`](E-010-plan.md) (*Routing*, *Tool surface — Wave B*, *Phases*),
 [`E-010.spec.md`](E-010.spec.md) §4.3a, §4.6–§4.8, §7, §8, [`E-010.test-plan.md`](E-010.test-plan.md) (`S-4c.*`,
 `L-4c.*`), [`E-010.rollout.md`](E-010.rollout.md), [`live-evidence/AlMcpE010Evidence.md`](live-evidence/AlMcpE010Evidence.md)
@@ -21,7 +26,7 @@ dependency of X-60.
 
 *(revised 2026-12-09, Florian)* Make the extension-provided `al-mcp` server (`altool launchmcpserver`) the **first**
 route for the **interactive single steps** an agent triggers outside the DRV loop — build checks
-(`al-mcp/al_compile`), build proof (`al-mcp/al_build {projectPath}`), single-codeunit reproduction
+(`al-mcp/al_compile {options.onlyErrors: true}`, whole workspace — F-1), build proof (`al-mcp/al_build {projectPath}`), single-codeunit reproduction
 (`al-mcp/al_run_tests`), `al-mcp/al_getpackagedependencies`, `al-mcp/al_inspectpage`, Dredd's `al-mcp/al_compile` and,
 as an ad-hoc Tier-2 step only, `al-mcp/al_publish`. The **DRV loop** (build → package cache → publish → tests, single
 codeunit or suite) stays **one terminal call of the DRV engine** (`altool` CLI → legacy fallback), as today (D-53 §4
@@ -125,6 +130,15 @@ mid-session start yes/no (per 5a/5b); step 6: tool-name list.
 | No `al-mcp` form resolves in Copilot | Level 1 is Local-only. Copilot sessions use the engine for every step (the DRV loop does so anyway). Plan, spec and SKILL.md state this explicitly; no further agent change for Copilot. |
 | Tools started mid-session (step 5) do not appear in the running session | `auto` start retry and `manual` developer start take effect only in a new session; state it in X-68 §6 and X-59; the agent reports the engine route meanwhile. |
 
+**Result 2026-12-09/10 (confirmed by Florian 2026-12-10):** ☒ *Both forms resolve in both harnesses* — single
+`al-mcp/<tool>` entries and `al-mcp/*`; `aprodaag.aproda-aldc/aldcConfiguration` and `startAlMcp` resolve (D-9 does
+not persist in Copilot). X-50…X-54 use single qualified entries. Mid-session start: tools appear in the running session
+(5a, 5b). F-3: the tool list is not refreshed on *Stop* — listed does not mean running (state in X-68 §6). Display
+names differ per harness (Copilot `al-mcp-<tool>`; Local `mcp_al_mcp_server_*`). F-1: `al_compile` has no
+`projectPath` (compiles the whole workspace) → build check with `options.onlyErrors: true`, per-project proof with
+`al_build {projectPath}` *(decided 2026-12-10, Florian)*. Evidence:
+[`live-evidence/AlMcpE010WaveBEvidence.md`](live-evidence/AlMcpE010WaveBEvidence.md).
+
 ### 3.2 Q-27 — Does the current AL `al_run_tests` accept more than one codeunit or a range? *(informational)*
 
 *(revised 2026-12-09, Florian)* No longer a gate: suites and phase gates always run through the engine
@@ -152,6 +166,10 @@ statement in X-68 §4 and X-72 and is the baseline for future AL releases.
 | Array or range accepted and totals equal the engine's | Record only. X-68 §4 may mention it as an option for **ad-hoc** reproduction of a few codeunits; DRV loop, suites and phase gates stay on the engine. |
 | Accepted, but incomplete result or totals differ | Record as defect; re-measure on the next AL release. No routing change. |
 | Exactly one `codeunitId` (as on 18.1) | Record; X-68 §4 and X-72 state "one codeunit per call". No routing change. |
+
+**Result 2026-12-09/10:** ☒ *Exactly one `codeunitId` per call* (AL Language 18.1.2842859). Reference: engine
+`runonly` for `59021..59022` = 26/26 passed. X-68 §4 / X-72 state "one codeunit per call"; never loop N
+`al_run_tests` calls for a suite.
 
 ### 3.3 Q-28 — (a) approval granularity of ad-hoc `al-mcp` Tier-2 calls, (b) terminal auto-approve for the engine script
 
@@ -201,6 +219,15 @@ checks still prompt yes/no, harness differences.
 | (b) exact rule possible, but the Tier-3 exclusion is not expressible | M-6 limited *(decided 2026-12-09, Florian)*: documented only with a pattern that cannot match invocations carrying Tier-3 switches (e.g. anchored exact strings for the plain mode prefixes); if no such pattern exists, treat as the next row. |
 | (b) rule over-matches (chained command not prompted) or no such setting | No M-6, no addendum part (E). The DRV loop shows one terminal prompt per engine run (not per step) — acceptable. Record. |
 
+**Result 2026-12-09/10 (confirmed by Florian 2026-12-10):**
+- ☒ **(a)** informational — approval is per tool and per session, not per target (changed `tenant` stays approved; an
+  `al_publish` approval does not cover `al_run_tests`); `al_compile` / `al_build` show no dialog; Local: the session
+  approval is gone after *Reload Window*, Copilot window: it survived; no per-server "trust all tools" option. A failed
+  publish returns only a generic `PublishFailed` (real reason only in the server output). X-68 §8 keeps *Allow once*.
+- ☒ **(b)** `chat.tools.terminal.autoApprove` accepts the rule syntax but it has no effect — VS Code's default deny for
+  `Invoke-Expression` / `iex` wins over a `matchCommandLine` allow rule → **row 3: no M-6, no addendum part (E)**; one
+  terminal prompt per engine run. Step 03.b4 skipped (moot).
+
 ---
 
 ## 4. Routing matrix (target design after Wave B)
@@ -213,7 +240,7 @@ before the first target write (and explicit HITL for Tier 3). Every answer state
 
 | Request | `auto`, running | `auto`, start failed ¹ | `manual`, started by the developer | `manual`, not started | `off` | tools not visible (Q-26) |
 |---|---|---|---|---|---|---|
-| Build check (one project, during implementation) | `al-mcp/al_compile {projectPath}` | engine `buildonly` | `al-mcp/al_compile {projectPath}` | engine `buildonly` | engine `buildonly` | engine `buildonly` |
+| Build check (during implementation) *(revised 2026-12-10, F-1)* | `al-mcp/al_compile {options.onlyErrors: true}` (whole workspace; per project: `al-mcp/al_build {projectPath}`) | engine `buildonly` | `al-mcp/al_compile {options.onlyErrors: true}` (as `auto`) | engine `buildonly` | engine `buildonly` | engine `buildonly` |
 | Build proof (Base → cache → Test) | `al-mcp/al_build {projectPath}` per app after `Update-AprodaAlPackageCache` | engine `buildonly` | as `auto`, running | engine `buildonly` | engine `buildonly` | engine `buildonly` |
 | 1 test codeunit, ad hoc (triage / developer) | `al-mcp/al_run_tests` (Tier 2) | engine `runonly` | `al-mcp/al_run_tests` (Tier 2) | engine `runonly` | engine `runonly` | engine `runonly` |
 | DRV loop (build → cache → publish → tests, any number of codeunits, suite, phase gate) | engine `full` / `skipbuild` / `runonly` — **never** `al-mcp` | engine | engine | engine | engine | engine |
@@ -240,7 +267,7 @@ further single steps (mixed routes, each reported — R-11).
 ```text
 Level 1  al-mcp (VS Code-hosted, extension provider)   interactive single steps only — never the DRV loop
          auto: use (startAlMcp once if tools missing) · manual: use only if the developer started it · off: skip
-         al-mcp/al_compile, al_build {projectPath} · al_run_tests (1 codeunit, ad hoc) · al_getpackagedependencies ·
+         al-mcp/al_compile {options.onlyErrors}, al_build {projectPath} · al_run_tests (1 codeunit, ad hoc) · al_getpackagedependencies ·
          al_inspectpage · al_publish (ad hoc, Tier 2)
    ↓ invocation failure / not available / off   (silent; route reported)
 Level 2  DRV engine (Invoke-AprodaDeployRunVerify)     modes full · buildonly · skipbuild · runonly (unchanged)
@@ -267,12 +294,12 @@ D-7 register row, D-2 merge point). Status of every item: *not started*.
 | # | Path | Change (Wave B, 2026-12-09) | Gate | D-16 | Upstream |
 |---|---|---|---|---|---|
 | X-50 | `agents/al-developer.agent.md` | Add `al-mcp/al_compile`, `al-mcp/al_build`, `al-mcp/al_getpackagedependencies`, `al-mcp/al_inspectpage` (Tier 1), `al-mcp/al_publish`, `al-mcp/al_run_tests` (Tier 2), `aprodaag.aproda-aldc/startAlMcp`, `aprodaag.aproda-aldc/aldcConfiguration` (fixes D-9). *tool_boundaries*: remove "not granted here"; fallback chain §5; start-mode rule (`auto`/`manual`/`off`) from `local.alMcp.startMode` — never ask, `startAlMcp` at most once per session and only in `auto`, always report the route; C-2 bundle; *(revised 2026-12-09, Florian)* DRV loop = engine (one call), `al-mcp/al_publish` only as an ad-hoc single step, Tier 2 as today (acknowledgement + VS Code confirmation per call); Tier 3 only through the engine with explicit HITL. | Q-26 (form) | n | **y** |
-| X-51 | `agents/al-implement-subagent.agent.md` | Add `al-mcp/al_compile`, `al-mcp/al_build` (build proof with `projectPath` after the cache refresh); no publish/test; on `off`/unavailable: engine `buildonly`. | Q-26 | n | **y** |
+| X-51 | `agents/al-implement-subagent.agent.md` | Add `al-mcp/al_compile` (`options.onlyErrors: true`, whole workspace — F-1), `al-mcp/al_build` (build proof with `projectPath` after the cache refresh); no publish/test; on `off`/unavailable: engine `buildonly`. | Q-26 | n | **y** |
 | X-52 | `agents/al-conductor.agent.md` | *(revised 2026-12-09, Florian)* **No `al-mcp` tools and no `startAlMcp`.** Phase gates run the DRV loop through the engine (one terminal call; unchanged). *(decided 2026-12-09, Florian)* Add `aprodaag.aproda-aldc/aldcConfiguration` — the conductor reads `local.alMcp.startMode` and `local.targetBundle` for the acknowledgement text and the route report. Prose: qualified names; "DRV loop = engine; `al-mcp` only for the subagents' interactive single steps"; Tier 3 never inside the loop (unchanged). No question about starting `al-mcp`. | Q-26 (form of the `aprodaag.aproda-aldc/*` entry) | n | **y** |
 | X-53 | `agents/al-triage.agent.md` | Add `al-mcp/al_run_tests` (Tier 2), `al-mcp/al_compile`, `aprodaag.aproda-aldc/startAlMcp` (`auto` only, once per session); reproduce with one codeunit ad hoc; fallback engine `runonly`; route reported. | Q-26 | n | **y** |
 | X-54 | `agents/dredd.agent.md` | **Decided (DEC-5): yes** — add `al-mcp/al_compile` (with analyzers). Static evidence without an `.app` written into the source tree; no build/publish/test tools. On `off`/unavailable: no compile evidence (state it), no engine call. | Q-26 | n | **y** |
 | X-55 | `agents/al-translate-subagent.aproda.agent.md` | Unchanged — only if E-005 decides for `al-mcp/al_searchtranslations` / `al_writetranslation`. | E-005 | y | n |
-| X-56 | `skills/skill-aproda-deploy-run-verify/SKILL.md` — *Build route* | Qualify every route: route 2/5 → `ms-dynamics-smb.al/al_build`; add level-1 route `al-mcp/al_build` / `al-mcp/al_compile {projectPath}` after `Update-AprodaAlPackageCache` as route 0 (DEC-2); `ms-dynamics-smb.al/al_build` moves to last resort. | Q-26 (form) | y | n |
+| X-56 | `skills/skill-aproda-deploy-run-verify/SKILL.md` — *Build route* | Qualify every route: route 2/5 → `ms-dynamics-smb.al/al_build`; add level-1 route `al-mcp/al_build {projectPath}` (per project) / `al-mcp/al_compile {options.onlyErrors: true}` (whole workspace, F-1) after `Update-AprodaAlPackageCache` as route 0 (DEC-2); `ms-dynamics-smb.al/al_build` moves to last resort. | Q-26 (form) | y | n |
 | X-57 | `skills/skill-aproda-al-mcp/SKILL.md` | Superseded by X-68 (kept as ID for traceability). | — | y | n |
 | X-58 | `skills/skill-aproda-aldc/SKILL.md` | Step 2 conventions: frontmatter segment = `toolReferenceName` (extension LM tools) or MCP server label (`al-mcp/<tool>`); verify against `package.json` / session tool list (Q-26). | Q-26 | y | n |
 | X-59 | `docs/copilot-reference.md` | Qualified `al-mcp` names; fallback chain §5; start modes incl. `off`; Copilot-harness result of Q-26; tier table pointer. | Q-26 | n | **y** |
@@ -321,8 +348,9 @@ Step 2  after Q-26:  X-50, X-51, X-52, X-53, X-54 (tools lists, DEC-1/2/3/5 word
 
 Step 3  after Q-28(b) (D-53 addendum already confirmed, decided 2026-12-09, Florian):
         optional M-6 note in X-66, X-68 §8, X-59 → L-4c.8 (incl. the M-6 check if adopted)
+        → MOOT 2026-12-10: Q-28(b) negative, M-6 not adopted; L-4c.8 runs without the M-6 check
 
-Step 4  X-62 catalogs, X-67 addendum (A, C, D; E only if M-6 adopted) + register rows + version row, X-69 release
+Step 4  X-62 catalogs, X-67 addendum (A, C, D; E not written — M-6 not adopted) + register rows + version row, X-69 release
         notes, X-60 (if E-009 done)
         → S-4c.2 (validator baseline), aldc-validate compliant; phase 4c review
 
@@ -349,7 +377,7 @@ nothing to re-confirm per step. M-1, M-2, M-4, M-5 are not needed.
 | M-3 | **Engine publish** — the whole DRV loop as one engine terminal call | **Chosen.** Tier 3 stays in the engine; no MCP session approval; publish chain unchanged and tested; at most one terminal prompt per engine run (none with M-6). |
 | M-4 | Guarded extension wrapper tool (`publishAcknowledged`) | **Rejected** — second publish path ("wrapping proxy" pattern rejected in D-53). |
 | M-5 | Settings-based auto-approve for selected MCP tools | **Rejected** — workspace-wide, not tied to the acknowledgement, not parameter-aware. |
-| M-6 *(new)* | **Terminal auto-approve rule for exactly the engine invocation** (`chat.tools.terminal.autoApprove` or its current name), opt-in per developer | **Relaxation accepted, adoption conditional on Q-28(b)** *(decided 2026-12-09, Florian; D-16 confirmation given in advance)*. Adopted only if a rule can match exactly `Invoke-AprodaDeployRunVerify.ps1` invocations and chained/other commands still prompt. Tier-3 switches (`APRODA_DEPLOY_RUN_VERIFY_FORCE_UPGRADE` etc.) are never auto-approved: the rule must not match invocations carrying them; if not expressible, M-6 is limited to a pattern that cannot match them, else dropped (§3.3). Then documented as an opt-in in X-66, X-68 §8, X-59 and as addendum part (E); never a default, never shipped as a workspace setting by the layer. |
+| M-6 *(new)* | **Terminal auto-approve rule for exactly the engine invocation** (`chat.tools.terminal.autoApprove` or its current name), opt-in per developer | **Not adopted** — Q-28(b) negative 2026-12-09/10 (rule syntax accepted, no effect: VS Code's default deny for `Invoke-Expression` / `iex` wins); no M-6 note in X-66, X-68 §8, X-59; no addendum part (E). *Original condition:* **Relaxation accepted, adoption conditional on Q-28(b)** *(decided 2026-12-09, Florian; D-16 confirmation given in advance)*. Adopted only if a rule can match exactly `Invoke-AprodaDeployRunVerify.ps1` invocations and chained/other commands still prompt. Tier-3 switches (`APRODA_DEPLOY_RUN_VERIFY_FORCE_UPGRADE` etc.) are never auto-approved: the rule must not match invocations carrying them; if not expressible, M-6 is limited to a pattern that cannot match them, else dropped (§3.3). Then documented as an opt-in in X-66, X-68 §8, X-59 and as addendum part (E); never a default, never shipped as a workspace setting by the layer. |
 
 **Verification:** `L-4c.7` (one engine call, no per-iteration prompt beyond the acknowledgement), `L-4c.8` (second
 iteration, Tier 3, foreign target; M-6 if adopted).
@@ -359,7 +387,8 @@ iteration, Tier 3, foreign target; M-6 if adopted).
 ## 9. D-53 addendum (**reduced 2026-12-09; confirmed by Florian 2026-12-09 (D-16)**) — to be written into `decisions.aproda.md` in X-67
 
 *(decided 2026-12-09, Florian)* Text below confirmed as is (A, C, D, plus conditional E). It is **not** written into
-`decisions.aproda.md` yet; X-67 does that (E only if Q-28(b) is positive).
+`decisions.aproda.md` yet; X-67 does that (E only if Q-28(b) is positive). **Q-28(b) was negative (2026-12-09/10)
+→ (E) is not written**; the addendum consists of (A), (C), (D) and then relaxes no D-53 point.
 
 > **Addendum 2026-12-xx (E-010 Wave B; confirmed by Florian 2026-12-09, D-16).** *(A)–(D) do not relax D-53 point 4
 > or point 8; they extend point 9. (E), if written, relaxes point 8.* *(revised 2026-12-09, Florian)*
@@ -410,7 +439,7 @@ engine); R-7 and R-11 rewritten/added for the revised start modes. *(decided 202
 |---|---|---|
 | R-1 | Mixed versions: an extension < `0.4.0` reads `off` as `auto` and starts the server. | Layer release notes: upgrade order (extension first); doctor of the new extension reports the mode; `#aldcConfiguration` without `local.alMcp` → agents treat the mode as `auto` and say so. No doctor check of the extension version *(decided 2026-12-09, Florian)*. |
 | R-2 | ~~Session approval of `al_publish` also approves Tier-3 parameters (DEC-4).~~ | **Resolved by DEC-3/DEC-4 revision** — no session approval in the loop; ad-hoc Tier-2 calls keep *Allow once*; Tier 3 only through the engine. |
-| R-3 | Q-26 negative: Copilot harness does not resolve `al-mcp/*` / `aprodaag.aproda-aldc/*`. | Level 1 Local-only; Copilot sessions use the engine; documented; no silent absence (agent states the route). |
+| R-3 | ~~Q-26 negative: Copilot harness does not resolve `al-mcp/*` / `aprodaag.aproda-aldc/*`.~~ | **Resolved** — Q-26 positive 2026-12-09/10 (both forms resolve in both harnesses). |
 | R-4 | ~~B-full on a future AL version reports success for an incomplete multi-codeunit run.~~ | **Resolved by DEC-3 revision** — suites never run through `al-mcp/al_run_tests`; the engine's completeness rule (Q-13) applies. |
 | R-5 | ~~Agent-led loop drifts from the engine (two loop implementations).~~ | **Resolved by DEC-3 revision** — one loop implementation (engine). |
 | R-6 | Stale package cache on level 1 (Q-2). | `Update-AprodaAlPackageCache` mandatory before every `al-mcp` Test build; `L-4c.4`. |
@@ -419,7 +448,9 @@ engine); R-7 and R-11 rewritten/added for the revised start modes. *(decided 202
 | R-9 | ~~Base and Test `launch.json` in Gustav point to different Fkh containers (`…-dev2-deployment` vs `…-dev-deployment`).~~ | **Resolved** *(decided 2026-12-09, Florian)* — target is `…-dev2-deployment` for Base and Test; the tester sets the selection to the dev2 configuration and checks it resolves to dev2 before step 0; Test is never published to `…-dev-deployment`; recorded in the evidence. |
 | R-10 | X-60 depends on E-009. | Skip and record if E-009 is not done. |
 | R-11 | *(new)* `manual` users who start `al-mcp` mid-session get mixed routes (engine for earlier steps, `al-mcp` for later single steps). | Acceptable: each answer reports its route; the DRV loop is engine-only in every mode, so loop results never mix routes. |
-| R-12 | *(new)* M-6 terminal auto-approve rule over-matches (approves a chained command or a Tier-3 invocation). | Adopted only if the negative checks of Q-28(b) pass, incl. the Tier-3 check *(decided 2026-12-09, Florian)*; opt-in per developer, never a layer default. |
+| R-12 | ~~*(new)* M-6 terminal auto-approve rule over-matches (approves a chained command or a Tier-3 invocation).~~ | **Resolved** — M-6 not adopted (Q-28(b) negative 2026-12-09/10). |
+| R-13 | *(new 2026-12-10, F-2)* Test's first launch configuration is `…-dev-deployment` (starter warns `FIRST_CONFIG_DIFFERS Test`); a Test `al_publish` / `al_run_tests` without the full bundle would hit the wrong container. | X-50/X-53/X-68: every Test call passes the full dev2 bundle (C-2); never rely on the first launch configuration. |
+| R-14 | *(new 2026-12-10)* The Copilot window's `al-mcp` calls do not appear in the VS Code `al-mcp` output log → an unidentified separate `al-mcp` instance serves that harness (approval persisted across reload there). | Open — identify the instance before or during live part 1; until then route reporting and diagnostics for Copilot sessions name "Copilot harness instance" and do not point to the VS Code output panel. |
 
 ---
 
