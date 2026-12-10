@@ -46,7 +46,7 @@ documentation (fetched 2026-10-15) rather than in the prototype:
 
 | Gap today | Source | AL MCP answer |
 |---|---|---|
-| Building one specific project in multi-root works only via the terminal route (DRV `buildonly`, `alc.exe /project:`) — deterministic, but not native: own path/cache handling, unstructured output. Native `al_build {"scope":"current"}` binds to the focused editor. | DRV skill → *Build route* | MCP `al_build` takes an explicit `projectPath` and returns structured results *(corrected 2026-12-10, Wave B F-1: `al_compile` has no `projectPath` and compiles the whole workspace — use `options.onlyErrors: true`)* |
+| Building one specific project in multi-root works only via the terminal route (DRV `buildonly`, `alc.exe /project:`) — deterministic, but not native: own path/cache handling, unstructured output. Native `al_build {"scope":"current"}` binds to the focused editor. | DRV skill → *Build route* | MCP `al_build` takes an explicit `projectPath` and returns structured results *(corrected 2026-12-10, Wave B F-1: `al_compile` has no `projectPath` and compiles the whole workspace — per-project checks use `al_build {projectPath, onlyErrors: true}`)* |
 | No compile-only validation without producing an `.app` | — | `al_compile` (MCP only) |
 | Agents cannot publish / run a single test — "human step" | `al-developer.agent.md`, `copilot-reference.md` | `al_publish` (`appPath` + `skipBuild` = publish exactly the DRV-built artifact), `al_run_tests` |
 | Next free object ID | E-004 | `al_getnextobjectid` — overlaps E-004; E-004 should be re-scoped against it |
