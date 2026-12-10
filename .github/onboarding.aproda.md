@@ -96,7 +96,7 @@ ADO Work Item/Spez      → Anforderung, Akzeptanzkriterien
 1. Die interne `aproda-aldc-<version>.vsix` aus dem GitHub Release installieren: VS Code Command Palette → **Extensions: Install from VSIX...**.
 2. VS Code bei Aufforderung neu laden und das Ziel-Git-Repository öffnen.
 3. Beim ersten Hinweis **Open Get Started** wählen, oder Command Palette (`Strg+Shift+P`) → **Aproda ALDC: Open Get Started** ausführen. Dadurch öffnet sich der native VS Code Walkthrough.
-4. Im Walkthrough **Configure Settings** ausführen. Der Wizard konfiguriert Developer Root, Toolkit-Quelle, Channel (`release` / `edge` / `pinned`), BCQuality-Standort und Toolkit-Update-Checks.
+4. Im Walkthrough **Configure Settings** ausführen. Der Wizard konfiguriert Developer Root, Toolkit-Quelle, Channel (`release` / `edge` / `pinned` / `branch`; bei `branch` fragt der Wizard den Branch-Namen ab), BCQuality-Standort und Toolkit-Update-Checks.
 5. **Apply Toolkit to Project (per Repo)** auswählen. **Preview Update Changes** zeigt vorher, was sich ändert. Bei einem Projekt mit älterem Layout zeigt Apply zuerst einen Migrations-Preflight und fragt nach.
 6. **Install / Update BCQuality** ausführen (einmalig pro Workstation, siehe Abschnitt 1e).
 7. Den Walkthrough-Schritt **Set up recommended MCP servers** ausführen (einmalig pro Workstation, siehe Abschnitt 1b) und danach manuell als erledigt markieren.
@@ -234,7 +234,7 @@ Alle Befehle über die Command Palette (`Aproda ALDC: …`). Quelle der Wahrheit
 | Befehl | Funktion |
 |--------|----------|
 | **Open Get Started** | Öffnet den nativen VS Code Walkthrough (Configure → Toolkit anwenden → BCQuality installieren → MCP-Server einrichten → Azure CLI Setup → Validate Installation → Onboarding lesen). |
-| **Configure Settings** | Konfiguriert Developer Root, Toolkit-Quelle (verwalteter Cache oder lokaler Fork), Channel (`release` / `edge` / `pinned`), BCQuality-Standort sowie Toolkit-Update-Checks. |
+| **Configure Settings** | Konfiguriert Developer Root, Toolkit-Quelle (verwalteter Cache oder lokaler Fork), Channel (`release` / `edge` / `pinned` / `branch`; bei `branch` zusätzlich den Branch-Namen), BCQuality-Standort sowie Toolkit-Update-Checks. |
 | **Apply Toolkit to Project (per Repo)** | Initialisiert oder aktualisiert das aktuelle Repository aus dem verwalteten Toolkit-Cache (Overlay-only, löscht nie Projektdateien); migriert ein älteres Projekt-Layout nach Rückfrage. |
 | **Preview Update Changes** | Berechnet anstehende Toolkit-Änderungen für das Projekt, ohne etwas zu verändern. |
 | **Check for Updates** | Prüft das Toolkit des Projekts gegen den Channel: `release` vergleicht `aproda.layerVersion` mit dem neuesten getaggten Release; `edge` / `branch` vergleichen den angewendeten Commit mit dem Stand von `aproda` bzw. `aprodaAldc.branchName`; `pinned` meldet keine Updates. |
