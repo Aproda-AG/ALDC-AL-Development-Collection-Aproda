@@ -244,7 +244,7 @@ and `validation.alMcpToolNames`; an unqualified `al_*` entry is a warning.
 
 - **Build route:** `al-mcp/al_build {projectPath, onlyErrors: true}` → DRV engine `buildonly` → `alc.exe` →
   `altool workspace compile` → `ms-dynamics-smb.al/al_build` (last resort). `al-mcp/al_compile` has **no**
-  `projectPath` and compiles the whole workspace — it is compile evidence for Dredd and triage and al-developer's whole-workspace check, not a build route.
+  `projectPath` and compiles the whole workspace — it is compile evidence for triage and al-developer's whole-workspace check, not a build route.
   The full chain is `skill-aproda-deploy-run-verify` → *Build route*.
 - **Scope:** `al-mcp` serves interactive single steps only — build check, build proof, one test codeunit per
   `al_run_tests` call (Q-27), an ad-hoc publish (Tier 2), package dependencies, page inspection. The DRV loop

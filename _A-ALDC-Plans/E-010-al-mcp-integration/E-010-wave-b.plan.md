@@ -30,7 +30,7 @@ Servers → al-mcp → Disable (Globally)* / *Disable (Workspace)*); X-64 droppe
 *(revised 2026-12-09, Florian)* Make the extension-provided `al-mcp` server (`altool launchmcpserver`) the **first**
 route for the **interactive single steps** an agent triggers outside the DRV loop — build checks
 and build proof (`al-mcp/al_build {projectPath, onlyErrors: true}` — F-1), single-codeunit reproduction
-(`al-mcp/al_run_tests`), `al-mcp/al_getpackagedependencies`, `al-mcp/al_inspectpage`, Dredd's `al-mcp/al_compile` and,
+(`al-mcp/al_run_tests`), `al-mcp/al_getpackagedependencies`, `al-mcp/al_inspectpage` and,
 as an ad-hoc Tier-2 step only, `al-mcp/al_publish`. The **DRV loop** (build → package cache → publish → tests, single
 codeunit or suite) stays **one terminal call of the DRV engine** (`altool` CLI → legacy fallback), as today (D-53 §4
 unchanged): same compiler as `al-mcp`, one call instead of N, no per-call VS Code Tier-2 dialogs,
@@ -66,7 +66,7 @@ routing; session approval of `al-mcp` Tier-2 tools). Those earlier versions are 
 | **DEC-2** | Agent fallback chain: `al-mcp` (level 1) → DRV engine (level 2: `altool` CLI → legacy) → `ms-dynamics-smb.al/al_build` only as last resort. Always fully qualified tool names in agents, skills and docs. | `aldc-validate` rule `agentToolNames` (X-61) enforces qualification. | none (form of the names: Q-26) |
 | **DEC-3** *(revised 2026-12-09, Florian)* | **DRV route:** the whole DRV loop (build → package cache → publish → tests, incl. a single codeunit and suites) runs through the DRV engine (`altool` CLI → legacy fallback) as **one terminal call**, as today. D-53 §4 unchanged. `al-mcp` stays primary for the agents' **interactive single steps outside the loop**. | Level-1 steps: *(revised 2026-12-10, F-1)* `al-mcp/al_build {projectPath, onlyErrors: true}` for build checks during implementation and build proof (`al-mcp/al_compile` has no `projectPath`; only where no `.app` may be written); single-codeunit reproduction `al-mcp/al_run_tests` (triage/developer, ad hoc); `al-mcp/al_getpackagedependencies`; `al-mcp/al_inspectpage`; Dredd `al-mcp/al_compile`. `al-mcp/al_publish` only as an ad-hoc single step, **never inside the DRV loop**, Tier 2 as today. No agent-led loop, no engine modes `preflight`/`verifystate` (X-70 dropped), no B-full/B-hybrid choice (Q-27 informational). Reasons: same compiler (`altool`) as `al-mcp`; one call instead of N; no per-call VS Code Tier-2 dialogs; `altool runtests --testgroups` handles several codeunits (list of `{codeunitId}`, no range); the engine's completeness classification (Q-13) exists and is tested; no second loop implementation (old R-5). | Q-26 (agent tool lists only) |
 | **DEC-4** *(revised 2026-12-09, Florian)* | Environment acknowledgement stays **once per spec** (D-53 §8 unchanged). | No repeated confirmation inside the DRV loop, because the loop is one engine terminal call. Ad-hoc `al-mcp` Tier-2 calls keep the VS Code confirmation per call. Tier 3 (`Recreate`, `forceUpgrade`, foreign target) always explicit HITL, through the engine. Chosen mechanism: **M-3** (§8). Optional **M-6** (terminal auto-approve rule for exactly the engine script invocation): *(decided 2026-12-09, Florian)* the relaxation of D-53 point 8 is accepted in advance (D-16); M-6 is adopted **if and only if** Q-28(b) shows an exact match is possible — opt-in, scoped to exactly `Invoke-AprodaDeployRunVerify.ps1`, never matching invocations that carry Tier-3 switches (§3.3, §8, §9 (E)). | Q-28(b) (M-6 only) |
-| **DEC-5** | Dredd gets `al-mcp/al_compile` (X-54 decided: yes). | Dredd stays read-only on code: compile writes no source. | Q-26 (form only) |
+| **DEC-5** *(revised 2026-12-11, Florian)* | ~~Dredd gets `al-mcp/al_compile`.~~ **Dredd gets no `al-mcp` tool.** | Dredd audits without it (diagnostics + LSP); an "optional" compile step gave the model no clear trigger and adds a whole-workspace compile. | Q-26 (form only) |
 | **DEC-6** | Live tests only on *Gustav Gerig AG*, Fkh container BC 28.3 — *(decided 2026-12-09, Florian)* = `flobi-wan-kenobi-gustavgerig-dev2-deployment` (R-9 resolved, §2.1). | No ASINST/TOGA case in Wave B; L-4c.2 moves to Fkh. Base **and** Test target dev2. | — |
 
 ### 2.1 Answers to the open points (decided 2026-12-09, Florian)
@@ -140,7 +140,7 @@ not persist in Copilot). X-50…X-54 use single qualified entries. Mid-session s
 (5a, 5b). F-3: the tool list is not refreshed on *Stop* — listed does not mean running (state in X-68 §6). Display
 names differ per harness (Copilot `al-mcp-<tool>`; Local `mcp_al_mcp_server_*`). F-1: `al_compile` has no
 `projectPath` (compiles the whole workspace) → build check and proof with `al_build {projectPath, onlyErrors: true}`;
-`al_compile` only where no `.app` may be written (Dredd, al-triage) *(decided 2026-12-10, Florian)*. Evidence:
+`al_compile` only where no `.app` may be written (al-triage) or as al-developer's whole-workspace check *(decided 2026-12-10, Florian; Dredd dropped 2026-12-11, DEC-5 revised)*. Evidence:
 [`live-evidence/AlMcpE010WaveBEvidence.md`](live-evidence/AlMcpE010WaveBEvidence.md).
 
 ### 3.2 Q-27 — Does the current AL `al_run_tests` accept more than one codeunit or a range? *(informational)*
@@ -272,7 +272,7 @@ further single steps (mixed routes, each reported — R-11).
 ```text
 Level 1  al-mcp (VS Code-hosted, extension provider)   interactive single steps only — never the DRV loop
          auto: use (startAlMcp once if tools missing) · manual: use only if the developer started it · disabled in VS Code: skip
-         al-mcp/al_build {projectPath, onlyErrors} (al_compile: Dredd/triage only) · al_run_tests (1 codeunit, ad hoc) · al_getpackagedependencies ·
+         al-mcp/al_build {projectPath, onlyErrors} (al_compile: triage, whole-workspace check) · al_run_tests (1 codeunit, ad hoc) · al_getpackagedependencies ·
          al_inspectpage · al_publish (ad hoc, Tier 2)
    ↓ invocation failure / not available / disabled in VS Code   (silent; route reported)
 Level 2  DRV engine (Invoke-AprodaDeployRunVerify)     modes full · buildonly · skipbuild · runonly (unchanged)
@@ -301,6 +301,12 @@ written — Q-28(b) negative), X-68, X-69, X-71 (prose qualified in all three ag
 **superseded** — X-57 (→ X-68), X-63 (→ X-67). Added during implementation: a missing `local.alMcp` (extension
 < 0.4.0) is treated as `manual`; `Recreate` is never used by any level-1 route.
 
+**Revision 2026-12-11 (Florian, after review of the agent texts):** (1) al-developer's level-1 block shortened to
+route pointers; (2) the start-mode rule lives in the `#aldcConfiguration` guidance only — agents read it and follow it
+(no `local.alMcp` → never call `startAlMcp`); (3) the restated prohibitions dropped from the agents ("never ask about
+`al-mcp`", "`ms-dynamics-smb.al/al_build` is not granted", "never a series of `al-mcp` calls"); al-triage runs a test
+codeunit only if one already covers the symptom; (5) X-54 reverted (DEC-5 revised).
+
 ### 6.1 Agents, skills, docs (existing X numbers, updated)
 
 | # | Path | Change (Wave B, 2026-12-09) | Gate | D-16 | Upstream |
@@ -309,7 +315,7 @@ written — Q-28(b) negative), X-68, X-69, X-71 (prose qualified in all three ag
 | X-51 | `agents/al-implement-subagent.agent.md` | Add `al-mcp/al_build` (build check and proof with `{projectPath, onlyErrors: true}` after the cache refresh — F-1); no `al-mcp/al_compile` (no `projectPath`); no publish/test; on disabled/unavailable: engine `buildonly`. | Q-26 | n | **y** |
 | X-52 | `agents/al-conductor.agent.md` | *(revised 2026-12-09, Florian)* **No `al-mcp` tools and no `startAlMcp`.** Phase gates run the DRV loop through the engine (one terminal call; unchanged). *(decided 2026-12-09, Florian)* Add `aprodaag.aproda-aldc/aldcConfiguration` — the conductor reads `local.alMcp.startMode` and `local.targetBundle` for the acknowledgement text and the route report. Prose: qualified names; "DRV loop = engine; `al-mcp` only for the subagents' interactive single steps"; Tier 3 never inside the loop (unchanged). No question about starting `al-mcp`. | Q-26 (form of the `aprodaag.aproda-aldc/*` entry) | n | **y** |
 | X-53 | `agents/al-triage.agent.md` | Add `al-mcp/al_run_tests` (Tier 2), `al-mcp/al_compile`, `aprodaag.aproda-aldc/startAlMcp` (`auto` only, once per session); reproduce with one codeunit ad hoc; fallback engine `runonly`; route reported. | Q-26 | n | **y** |
-| X-54 | `agents/dredd.agent.md` | **Decided (DEC-5): yes** — add `al-mcp/al_compile` (with analyzers). Static evidence without an `.app` written into the source tree; no build/publish/test tools. *(2026-12-10, F-1)* `al_compile` compiles the whole workspace → `options.onlyErrors: true` or `maxDiagnosticsPerCompilation`; whether `al-mcp/al_build {projectPath, outputPath: <outside the source tree>}` could replace it is measured in L-4c.6. On disabled/unavailable: no compile evidence (state it), no engine call. | Q-26 | n | **y** |
+| X-54 | `agents/dredd.agent.md` | **Reverted 2026-12-11 (DEC-5 revised, Florian)** — Dredd keeps no `al-mcp` tool; only the qualified tool names remain. *Previous scope:* **Decided (DEC-5): yes** — add `al-mcp/al_compile` (with analyzers). Static evidence without an `.app` written into the source tree; no build/publish/test tools. *(2026-12-10, F-1)* `al_compile` compiles the whole workspace → `options.onlyErrors: true` or `maxDiagnosticsPerCompilation`; whether `al-mcp/al_build {projectPath, outputPath: <outside the source tree>}` could replace it is measured in L-4c.6. On disabled/unavailable: no compile evidence (state it), no engine call. | Q-26 | n | **y** |
 | X-55 | `agents/al-translate-subagent.aproda.agent.md` | Unchanged — only if E-005 decides for `al-mcp/al_searchtranslations` / `al_writetranslation`. | E-005 | y | n |
 | X-56 | `skills/skill-aproda-deploy-run-verify/SKILL.md` — *Build route* | Qualify every route: route 2/5 → `ms-dynamics-smb.al/al_build`; add level-1 route `al-mcp/al_build {projectPath, onlyErrors: true}` (F-1; `al_compile` has no `projectPath`) after `Update-AprodaAlPackageCache` as route 0 (DEC-2); `ms-dynamics-smb.al/al_build` moves to last resort. | Q-26 (form) | y | n |
 | X-57 | `skills/skill-aproda-al-mcp/SKILL.md` | Superseded by X-68 (kept as ID for traceability). | — | y | n |

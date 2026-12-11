@@ -43,13 +43,12 @@ You are a tactical implementation specialist for Microsoft Dynamics 365 Business
 - **`bclsp_codeQualityDiagnostics`** — read code-quality diagnostics.
 
 #### Build, publish, test — level 1 `al-mcp` / level 2 DRV engine (`skill-aproda-al-mcp`, `skill-aproda-deploy-run-verify`)
-- **Start mode**: read `local.alMcp.startMode` from **`aprodaag.aproda-aldc/aldcConfiguration`**. `auto` → use `al-mcp`; if its tools are missing, call **`aprodaag.aproda-aldc/startAlMcp`** **at most once per session**; if it fails or the tools stay absent, use the engine for the rest of the session. `manual` → never call `startAlMcp`; use `al-mcp` only if its tools are visible (the developer started it). `local.alMcp` missing (extension older than 0.4.0) → as `manual`. `al-mcp` tools absent (e.g. disabled in VS Code) → engine. **Never ask the user about `al-mcp`; always state the route**, e.g. *"Route: engine/buildonly — al-mcp not available"*.
-- **Build check / build proof**: **`al-mcp/al_build {projectPath, onlyErrors: true}`** per app (Base, then `Update-AprodaAlPackageCache`, then Test). **`al-mcp/al_compile`** has no `projectPath` and compiles the whole workspace — use it only for a whole-workspace check, with `options.onlyErrors: true`. Without `al-mcp`: DRV `buildonly` via **`execute`**. `ms-dynamics-smb.al/al_build` is not granted (no project path; `scope:"current"` follows the focused editor).
-- **One test codeunit, ad hoc**: **`al-mcp/al_run_tests`** (one `codeunitId` per call, Tier 2). **Ad-hoc publish**: **`al-mcp/al_publish`** (Tier 2, `Synchronize`, or `ForceSync` per D-39). Both carry the **complete target bundle** (`local.targetBundle`) and need the environment acknowledgement once per spec plus VS Code's confirmation per call — choose *Allow Once*.
-- **DRV loop** (build → package cache → publish → tests, several codeunits, a suite, a phase gate) **always runs through the engine** — one terminal call, never a series of `al-mcp` calls.
-- **Tier 3** (`forceUpgrade`, a target other than the selected one): engine only, explicit HITL per action. `Recreate` is never used.
-- **Switch to the engine only on an invocation failure** (tool missing, server not running, transport error, no structured result). A compile error, a red test or a `PublishFailed` is a result — report it, never re-run it on another route.
-- **Helpers**: **`al-mcp/al_getpackagedependencies`** (dependency graph), **`al-mcp/al_inspectpage`** (page metadata) — read-only.
+- **Route**: read **`aprodaag.aproda-aldc/aldcConfiguration`** and follow its `local.alMcp` guidance (when to use `al-mcp`, when to call **`aprodaag.aproda-aldc/startAlMcp`**); no `local.alMcp` in the result → never call `startAlMcp`. State the route you used, e.g. *"Route: engine/buildonly"*.
+- **Build**: **`al-mcp/al_build {projectPath, onlyErrors: true}`** per app (Base, then `Update-AprodaAlPackageCache`, then Test), else DRV `buildonly` via **`execute`**. **`al-mcp/al_compile`** (whole workspace, `options.onlyErrors: true`) is a check, not a build proof.
+- **Ad hoc, Tier 2**: one test codeunit **`al-mcp/al_run_tests`**, publish **`al-mcp/al_publish`** (`Synchronize`/`ForceSync`, D-39) — complete `local.targetBundle`, environment acknowledgement once per spec, *Allow Once*. Several codeunits, a suite or the full loop → DRV engine (one call).
+- **Tier 3** (`forceUpgrade`, another target): engine only, explicit HITL. `Recreate` is never used.
+- A compile error, a red test or a `PublishFailed` is a result — report it; switch to the engine only on an invocation failure.
+- **Helpers** (read-only): **`al-mcp/al_getpackagedependencies`**, **`al-mcp/al_inspectpage`**.
 
 #### Diagnose & debug
 - **Diagnostics**: **`ms-dynamics-smb.al/al_get_diagnostics`** (filtered Problems) + **`bclsp_codeQualityDiagnostics`** — editor state, never a build proof.

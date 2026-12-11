@@ -89,7 +89,7 @@ For object-creation patterns, naming, performance and error-handling rules, **re
 Follow the **build route order** in `skill-aproda-deploy-run-verify` → *Build route — order of preference*. Take the first route that is available, fall through only when the one above doesn't apply, and name the route you used in your Phase Summary (e.g. *"Route: al-mcp/al_build"* or *"Route: engine/buildonly — al-mcp not available"*):
 
 - **Build check and build proof during the phase:** **`al-mcp/al_build {projectPath, onlyErrors: true}`** per app — Base first, then `Update-AprodaAlPackageCache` (see `skill-aproda-al-mcp` §5), then Test. You have no `al-mcp/al_compile` (no `projectPath`, compiles the whole workspace).
-- **`al-mcp/al_build` not in your tool list, or its invocation fails** (tool missing, server not running, transport error): DRV **`buildonly`** via the terminal, for the rest of the phase. You never start `al-mcp` and never ask about it. A compile error is a result, not an invocation failure — fix the code, do not switch routes.
+- **`al-mcp/al_build` not in your tool list, or its invocation fails** (tool missing, server not running, transport error): DRV **`buildonly`** via the terminal, for the rest of the phase. A compile error is a result, not an invocation failure — fix the code, do not switch routes.
 - You do **not** publish or run tests through `al-mcp`; the DRV loop (publish, test runs, phase gates) belongs to the Conductor and always runs through the engine.
 
 Only `Update-AprodaAlPackageCache` (level 1) or the DRV route (level 2) refreshes the Base package before building Test.
