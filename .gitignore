@@ -23,6 +23,9 @@ push.*
 # Aproda fleet / compare output (generated JSON reports)
 tools/aproda-sync/_compare-output/*.json
 tools/aproda-sync/fleet/_status-output/*.json
+# Personal sync launchers (user-specific paths); copy from Start-*.ps1.template
+tools/aproda-sync/Start-Pull.ps1
+tools/aproda-sync/Start-Push.ps1
 # Temporary files
 *.tmp
 *.bak
