@@ -1,7 +1,10 @@
 # E-010 Wave C — DRV without a config file: single source of truth, derived values, migration through *Apply Toolkit* (phase 4d)
 
 **Status:** Prepared 2026-12-11, reviewed 2026-12-11 (independent plan review, 17 findings; adopted as §12) —
-**not started**. Decisions DEC-C1…DEC-C14 by Florian (2026-12-11, chat). **D-56 text (§8) confirmed by Florian
+**implemented 2026-12-11** (W-1…W-15 in `feature/e010-wave-b`; code review of the combined diff: 4 findings fixed —
+layout/DRV preview failures no longer hide each other, staged configs count as not recoverable, `drv.syncMode`
+stored in canonical case, unconfirmed (`Start-Pull`) runs keep unrecoverable configs as manual). **Awaiting Gate A
+(L-4c) and Gate B (phase 5) per [`E-010-live-test-brief-4.md`](E-010-live-test-brief-4.md).** Decisions DEC-C1…DEC-C14 by Florian (2026-12-11, chat). **D-56 text (§8) confirmed by Florian
 2026-12-11 (D-16)** — W-1 may be written. **Q-29 and Q-30 measured 2026-12-11** (§3, [`live-evidence/E010WaveCMeasurements.md`](live-evidence/E010WaveCMeasurements.md)) — no gate open.
 **Delivery (DEC-C11):** Wave C is implemented **in the Wave B branch `feature/e010-wave-b`** and ships **together
 with Wave B in one release** (extension 0.4.0 + one layer tag). Release gates: L-4c (Wave B live) **and** phase 5
@@ -255,8 +258,10 @@ prints a summary (migrated / already current / manual), each line prefixed `Init
      preference was **not applied** and why.
    - Never create `aldc.local.json` here; never copy `launchConfig`, `server*`, `tenant`, `companyName` or any path.
 3. **Untrack + delete** each found file, in this order: `git rm --cached` if tracked → **check the exit code**; only
-   on success delete the file locally. On failure: leave the file, report "manual". Untracked / modified files are
-   deleted too (DEC-C13); the W-15 preview names them as "not recoverable from git" before the user confirms.
+   on success delete the file locally. On failure: leave the file, report "manual". Untracked / staged / modified
+   files are deleted too (DEC-C13) — but only when the caller confirmed them: the W-15 preview names them as "not
+   recoverable from git", and the extension sets `APRODA_DRV_DELETE_UNRECOVERABLE=1` for preview and confirmed run.
+   Without it (`Start-Pull.ps1`, manual run) they are kept and reported "manual" (code-review finding, 2026-12-11).
 4. **Untrack the fixed list** if tracked (safety net): `.github/tools/aproda-sync/Start-Pull.ps1`,
    `.github/tools/aproda-sync/Start-Push.ps1`. Files stay on disk. Same exit-code check.
 5. **Report only** (never edit): any `**/.vscode/tasks.json` whose text contains `Invoke-AprodaDeployRunVerify` or

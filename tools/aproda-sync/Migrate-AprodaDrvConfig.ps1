@@ -16,8 +16,10 @@
          written and the report says why. `aldc.local.json` is never created; target, company and paths
          are never copied.
       3. Untracks (`git rm --cached`, exit code checked) and then deletes each found file. A failed
-         untrack keeps the file and reports it as manual. Untracked and locally modified files are
-         deleted as well (DEC-C13) and flagged "not recoverable from git" in the report / preview.
+         untrack keeps the file and reports it as manual. Untracked, staged and locally modified files
+         are flagged "not recoverable from git" and deleted (DEC-C13) only when the caller confirmed
+         them: the VS Code extension sets $env:APRODA_DRV_DELETE_UNRECOVERABLE = '1' after its Apply
+         preview. Without it (Start-Pull, manual runs) they are kept and reported as manual.
       4. Untracks `.github/tools/aproda-sync/Start-Pull.ps1` and `Start-Push.ps1` if they are tracked
          (they are machine-local copies; the files stay on disk).
       5. Reports (never edits) any `.vscode/tasks.json` that still references the Deploy-Run-Verify
@@ -80,6 +82,7 @@ else {
 $projectRoot = [IO.Path]::GetFullPath($projectRoot).TrimEnd('\', '/')
 
 $configNames = @('deploy-run-verify.config.jsonc', 'testloop.config.jsonc')
+$deleteUnrecoverable = ($env:APRODA_DRV_DELETE_UNRECOVERABLE -eq '1')
 $untrackOnlyList = @('.github/tools/aproda-sync/Start-Pull.ps1', '.github/tools/aproda-sync/Start-Push.ps1')
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -153,11 +156,10 @@ function Get-GitClass {
     if (-not $status.Ok) { return $null }
     $line = @($status.Output | Where-Object { $_ })[0]
     if (-not $line -or $line.Length -lt 2) { return [pscustomobject]@{ Class = 'tracked-clean'; Recoverable = $true } }
-    $index = $line[0]
     $worktree = $line[1]
     if ($worktree -ne ' ') { return [pscustomobject]@{ Class = 'tracked-modified'; Recoverable = $false } }
-    # A staged ADD never reached HEAD: the content exists only in the index that git rm --cached drops.
-    return [pscustomobject]@{ Class = 'staged'; Recoverable = ($index -ne 'A') }
+    # Staged content (add, modify, rename) is not in HEAD: git rm --cached drops the only copy git has.
+    return [pscustomobject]@{ Class = 'staged'; Recoverable = $false }
 }
 
 function ConvertFrom-Jsonc {
@@ -321,6 +323,11 @@ foreach ($item in $items) {
     $flag = if ($item.Recoverable) { '' } else { '; not recoverable from git' }
     if ($carryFailed) {
         Add-Line 'manual' "$($item.Relative) -- kept because its sync mode could not be carried over; re-run Apply Toolkit after fixing aldc.local.json." 'Yellow'
+        $manualCount++
+        continue
+    }
+    if (-not $item.Recoverable -and -not $deleteUnrecoverable) {
+        Add-Line 'manual' "$($item.Relative) ($($item.Class); not recoverable from git) -- kept: copy what you still need, then delete it, or run Apply Toolkit in VS Code, which previews and asks first." 'Yellow'
         $manualCount++
         continue
     }

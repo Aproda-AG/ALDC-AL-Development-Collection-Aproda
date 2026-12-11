@@ -70,7 +70,7 @@ Part S  L-5.3 second project
 
 | Case | Steps | Expected |
 |---|---|---|
-| L-4d.1 | *Aproda ALDC: Apply Toolkit to Project (per Repo)*; read the confirmation dialog **before** confirming. | Dialog lists every Init 6 deletion/untrack (each found config, `Start-Pull.ps1`/`Start-Push.ps1` if tracked) and flags untracked or locally modified configs as *not recoverable from git*; lists `tasks.json` hits as manual follow-ups. Screenshot (no secrets). |
+| L-4d.1 | *Aproda ALDC: Apply Toolkit to Project (per Repo)*; read the confirmation dialog **before** confirming. | Dialog lists every Init 6 deletion/untrack (each found config, `Start-Pull.ps1`/`Start-Push.ps1` if tracked) and flags untracked, staged or locally modified configs as *not recoverable from git*; lists `tasks.json` hits as manual follow-ups. Screenshot (no secrets). |
 | L-4d.2 | Confirm. Then `git status`, `.github/aldc.local.json`, `.gitignore` Aproda block, the `Init 6:` summary. Run *Apply Toolkit* a second time. | Configs gone from disk, tracked ones as staged deletions; `Start-Pull/Push` untracked if they were tracked (files stay); `drv.syncMode` written **only** if every config said `ForceSync` and no `drv.syncMode` existed, otherwise the summary names the unapplied preference; no `companyName`/target/path copied; `.gitignore` contains `**/deploy-run-verify.config.jsonc` and `**/testloop.config.jsonc`; template gone from `.github/skills/skill-aproda-deploy-run-verify/scripts/`. Second run: `Init 6: … already current`, no change. |
 | L-5.1 | Inspect the migrated copy. | Prototype files removed, extension provider active, **no DRV config file in the repo**, `aldc.local.json` holds `target` (+ `drv` if set), `aldc.yaml` holds `aproda.site`. |
 

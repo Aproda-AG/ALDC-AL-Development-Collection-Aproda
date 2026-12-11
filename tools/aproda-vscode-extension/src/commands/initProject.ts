@@ -100,24 +100,31 @@ export function buildMigrationConfirmation(preflight: MigrationPreflight): InitC
     if (preflight.status === "current") {
         return undefined;
     }
-    if (preflight.status === "unknown") {
-        return {
-            message: "Aproda ALDC could not determine whether this project needs a one-way migration. Continue anyway?",
-            actions: ["Continue", "Show Log", "Cancel"]
-        };
-    }
     const drv = preflight.drv;
     const drvWork = drv !== undefined && (drv.deletes.length > 0 || drv.untracks.length > 0);
+    // Either preview may fail on its own; the other one's work must never hide that (review finding, Wave C).
+    const layoutUnknown = (preflight.layoutStatus ?? preflight.status) === "unknown";
+    const drvUnknown = drv !== undefined && !drv.recognised;
+    const drvUnknownNote = " The Deploy-Run-Verify config preview could not run: retired config files may be removed without a preview.";
     if (!drvWork) {
+        if (layoutUnknown || preflight.actions.length === 0) {
+            return {
+                message: "Aproda ALDC could not determine whether this project needs a one-way migration. Continue anyway?",
+                actions: ["Continue", "Show Log", "Cancel"]
+            };
+        }
         return {
-            message: `Aproda ALDC will migrate this project's layout — this is one-way: ${preflight.actions.join(" ")}`,
+            message: `Aproda ALDC will migrate this project's layout — this is one-way: ${preflight.actions.join(" ")}${drvUnknown ? drvUnknownNote : ""}`,
             actions: ["Continue", "Show Log", "Cancel"]
         };
     }
     // Init 6 deletes files; the ones git cannot restore are called out before the user confirms (DEC-C13).
     const lost = drv.deletes.filter((item) => !item.recoverable);
     const detail: string[] = [];
-    if (preflight.actions.length > 0) {
+    if (layoutUnknown) {
+        detail.push("Layout migration: could not determine whether a one-way layout migration is due (see log).", "");
+    }
+    else if (preflight.actions.length > 0) {
         detail.push("Layout migration (one-way):", ...preflight.actions.map((action) => `  - ${action}`), "");
     }
     detail.push("Retired Deploy-Run-Verify config:");
@@ -133,8 +140,10 @@ export function buildMigrationConfirmation(preflight: MigrationPreflight): InitC
     if (drv.manual.length > 0) {
         detail.push("", "Manual follow-ups:", ...drv.manual.map((note) => `  - ${note}`));
     }
-    const unrecoverable = lost.length > 0 ? ` ${lost.length} of them cannot be restored from git (untracked or locally modified): copy them first if you still need them.` : "";
-    const layoutPart = preflight.actions.length > 0 ? "migrate this project's layout (one-way) and " : "";
+    const unrecoverable = lost.length > 0 ? ` ${lost.length} of them cannot be restored from git (untracked, staged or locally modified): copy them first if you still need them.` : "";
+    const layoutPart = layoutUnknown
+        ? "possibly migrate this project's layout (one-way; the layout preview could not run) and "
+        : preflight.actions.length > 0 ? "migrate this project's layout (one-way) and " : "";
     return {
         message: `Aproda ALDC will ${layoutPart}remove ${drv.deletes.length} retired Deploy-Run-Verify config file(s).${unrecoverable}`,
         actions: ["Continue", "Show Log"],

@@ -31,6 +31,8 @@ export interface MigrationPreflight {
     readonly actions: readonly string[];
     readonly manual: readonly string[];
     readonly drv?: DrvMigrationPreview;
+    // Status of the Init 5 layout preview alone; `status` is the combined verdict once Init 6 is folded in.
+    readonly layoutStatus?: MigrationStatus;
 }
 
 export async function runBootstrap(projectRoot: string, forkPath: string, preview: boolean, logger: Logger): Promise<BootstrapResult> {
@@ -43,7 +45,8 @@ export async function runBootstrap(projectRoot: string, forkPath: string, previe
     ].join("; ");
 
     logger.info(`Running ${preview ? "preview" : "initialization"} for ${projectRoot}.`);
-    const result = await run(pwshPath(), ["-NoProfile", "-NonInteractive", "-Command", command], { env: { PYTHONIOENCODING: "utf-8" } });
+    // Init 6 deletes files git cannot restore only on this path: the user confirmed the preview first (DEC-C13).
+    const result = await run(pwshPath(), ["-NoProfile", "-NonInteractive", "-Command", command], { env: { PYTHONIOENCODING: "utf-8", APRODA_DRV_DELETE_UNRECOVERABLE: "1" } });
     if (result.stdout.trim()) {
         logger.info(result.stdout.trim());
     }
@@ -75,7 +78,8 @@ async function runPreviewScript(projectRoot: string, syncDir: string, scriptName
         `$env:APRODA_SYNC_SCRIPTDIR=${psQuote(syncDir)}`,
         `& ([ScriptBlock]::Create((Get-Content -LiteralPath ${psQuote(scriptPath)} -Raw))) -ProjectRoot ${psQuote(projectRoot)} -WhatIf`
     ].join("; ");
-    return run(pwshPath(), ["-NoProfile", "-NonInteractive", "-Command", command], { env: { PYTHONIOENCODING: "utf-8" } });
+    // Same flag as the confirmed run, so the preview lists exactly what Apply will delete.
+    return run(pwshPath(), ["-NoProfile", "-NonInteractive", "-Command", command], { env: { PYTHONIOENCODING: "utf-8", APRODA_DRV_DELETE_UNRECOVERABLE: "1" } });
 }
 
 async function runLayoutPreflight(projectRoot: string, syncDir: string, logger: Logger): Promise<MigrationPreflight> {
@@ -126,14 +130,15 @@ export function combineMigrationPreflight(layout: MigrationPreflight, drv: DrvMi
     if (!drv) {
         return layout;
     }
+    const layoutStatus = layout.status;
     if (!drv.recognised) {
         // A destructive step whose preview could not be read: never report "nothing to do".
-        return { ...layout, status: layout.status === "pending" ? "pending" : "unknown", drv };
+        return { ...layout, status: layoutStatus === "pending" ? "pending" : "unknown", drv, layoutStatus };
     }
     if (drv.deletes.length > 0 || drv.untracks.length > 0) {
-        return { ...layout, status: "pending", drv };
+        return { ...layout, status: "pending", drv, layoutStatus };
     }
-    return { ...layout, drv };
+    return { ...layout, drv, layoutStatus };
 }
 // Only `[migrated]` may interrupt: those are the one-way writes. Every `[manual]` case the migration
 // can emit is either "run a pull first" -- which is exactly what this run is about to do -- or "left

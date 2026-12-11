@@ -146,6 +146,12 @@ function testDrvPreflightEdgeCases() {
     const layoutPending = { status: "pending", actions: ["Removed stale root aldc.yaml."], manual: [] };
     const both = buildMigrationConfirmation(combineMigrationPreflight(layoutPending, parseDrvMigrationPreview(drvDryRun)));
     assert.ok(both.detail.includes("Removed stale root aldc.yaml."), "the layout actions stay visible next to Init 6");
+    const layoutUnknown = { status: "unknown", actions: [], manual: [] };
+    const hidden = buildMigrationConfirmation(combineMigrationPreflight(layoutUnknown, parseDrvMigrationPreview(drvDryRun)));
+    assert.ok(/layout preview could not run/.test(hidden.message), "a failed layout preview must stay visible when Init 6 has work");
+    assert.ok(/could not determine/.test(hidden.detail));
+    const drvFailed = buildMigrationConfirmation(combineMigrationPreflight(layoutPending, failed));
+    assert.ok(/Deploy-Run-Verify config preview could not run/.test(drvFailed.message), "a failed Init 6 preview must stay visible when the layout has work");
 }
 testParserMatchesTheRealCurrentLine();
 testPendingCollectsMigratedOnly();

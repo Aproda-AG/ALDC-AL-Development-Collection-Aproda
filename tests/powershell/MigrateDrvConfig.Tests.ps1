@@ -85,10 +85,15 @@ function New-Repo {
 }
 
 function Invoke-Migration {
-    param([string]$Repo, [switch]$DryRun)
+    # Default = the Apply Toolkit path (extension confirmed the preview); -Unconfirmed = Start-Pull / manual run.
+    param([string]$Repo, [switch]$DryRun, [switch]$Unconfirmed)
     $env:APRODA_SYNC_SCRIPTDIR = $syncRoot
-    if ($DryRun) { return (& ([ScriptBlock]::Create($migrationSource)) -ProjectRoot $Repo -WhatIf *>&1 | Out-String) }
-    return (& ([ScriptBlock]::Create($migrationSource)) -ProjectRoot $Repo *>&1 | Out-String)
+    $env:APRODA_DRV_DELETE_UNRECOVERABLE = if ($Unconfirmed) { $null } else { '1' }
+    try {
+        if ($DryRun) { return (& ([ScriptBlock]::Create($migrationSource)) -ProjectRoot $Repo -WhatIf *>&1 | Out-String) }
+        return (& ([ScriptBlock]::Create($migrationSource)) -ProjectRoot $Repo *>&1 | Out-String)
+    }
+    finally { $env:APRODA_DRV_DELETE_UNRECOVERABLE = $null }
 }
 
 function Get-StatusText {
@@ -133,14 +138,23 @@ try {
         Assert-Match (Get-StatusText $repo) 'D  testloop\.config\.jsonc' 'deletion not staged.'
     }
 
-    Invoke-TestCase 'staged config (index differs from HEAD): untracked + deleted' {
+    Invoke-TestCase 'staged config (index differs from HEAD): untracked + deleted, flagged not recoverable' {
         $repo = New-Repo -Committed @{ 'testloop.config.jsonc' = $addConfig }
         Write-TestFile (Join-Path $repo 'testloop.config.jsonc') '{ "fkhSyncMode": "Add", "staged": true }'
         Invoke-Git $repo @('add', 'testloop.config.jsonc') | Out-Null
         $out = Invoke-Migration $repo
-        Assert-Match $out 'Init 6: \[delete\] testloop\.config\.jsonc \(staged\)\r?\n' 'delete line.'
+        Assert-Match $out 'Init 6: \[delete\] testloop\.config\.jsonc \(staged; not recoverable from git\)' 'delete line.'
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $repo 'testloop.config.jsonc'))) 'file still on disk.'
         Assert-Match (Get-StatusText $repo) 'D  testloop\.config\.jsonc' 'deletion not staged.'
+    }
+
+    Invoke-TestCase 'unconfirmed run (Start-Pull): unrecoverable files kept as manual, tracked-clean deleted' {
+        $repo = New-Repo -Committed @{ 'testloop.config.jsonc' = $addConfig }
+        Write-TestFile (Join-Path $repo 'Base\deploy-run-verify.config.jsonc') $addConfig
+        $out = Invoke-Migration $repo -Unconfirmed
+        Assert-Match $out 'Init 6: \[manual\] Base/deploy-run-verify\.config\.jsonc \(untracked; not recoverable from git\) -- kept' 'manual line.'
+        Assert-True (Test-Path -LiteralPath (Join-Path $repo 'Base\deploy-run-verify.config.jsonc')) 'unconfirmed unrecoverable file deleted.'
+        Assert-Match $out 'Init 6: \[delete\] testloop\.config\.jsonc \(tracked-clean\)' 'tracked-clean not deleted.'
     }
 
     Invoke-TestCase 'untracked config: deleted anyway, flagged not recoverable' {

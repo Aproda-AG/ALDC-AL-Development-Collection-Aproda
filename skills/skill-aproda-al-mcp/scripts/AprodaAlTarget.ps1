@@ -461,6 +461,10 @@ function Set-AprodaAlLocalDrv {
         throw 'DRV_INPUT_INVALID: -CompanyName must not be empty.'
     }
     $selection = Get-AprodaAlLocalSelection -RepositoryRoot $RepositoryRoot
+    if ($SyncMode) {
+        # ValidateSet is case-insensitive, Get-AprodaAlLocalDrv is not: store the canonical spelling.
+        $SyncMode = @('Add', 'ForceSync') | Where-Object { $_ -ieq $SyncMode }
+    }
     if ($selection.State -notin @('configured', 'stale')) {
         $reason = if ($selection.Reason) { [string]$selection.Reason } else { 'no AL target selection stored' }
         throw "TARGET_SELECTION_$(([string]$selection.State).ToUpperInvariant()): $reason. Run Select AL Target first; the company and sync mode are stored next to the target."
