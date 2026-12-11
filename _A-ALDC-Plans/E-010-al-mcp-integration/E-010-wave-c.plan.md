@@ -126,7 +126,9 @@ The runner needs the **platform** `major.minor` (e.g. `28.0`), not the applicati
 
 **Result 2026-12-11** ([evidence](live-evidence/E010WaveCMeasurements.md)): `fkh getappinfo` needs a running
 container (dev2 was stopped → exit 1). `fkh listcontainers --all --asJson` — already called by the engine for target
-verification — returns `image` (`businesscentral:sandbox-28.3.52162.53362-ch`) also for stopped containers. That is
+verification — returns `image` (`businesscentral:sandbox-28.3.52162.53362-ch`) also for stopped containers. Rerun
+on the started container: getappinfo has no platform field; all Microsoft apps report `28.3.52162.53362` = image tag.
+That is
 the application version, not the platform build, but B-1 gates on the major only. → W-6 parses the version from the
 already resolved container's `image`; no match → `DRV_BCVERSION_UNKNOWN` (image string in the diagnosis).
 

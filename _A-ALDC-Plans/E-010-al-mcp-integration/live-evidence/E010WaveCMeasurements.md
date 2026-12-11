@@ -57,6 +57,7 @@ No new permission; the service query runs in the remote session the engine alrea
 |---|---|
 | 30.1 | `fkh getappinfo --name flobi-wan-kenobi-gustavgerig-dev2 --appName '*' --asJson` → exit 1, `No running container found` (container stopped). getappinfo needs a running container. |
 | 30.2 | `fkh listcontainers --all --asJson` (the engine already calls it for target verification, D-26) returns per container `image`, e.g. `businesscentral:sandbox-28.3.52162.53362-ch` for `flobi-wan-kenobi-gustavgerig-dev2` — **also when the container is stopped**. Other containers: `sandbox-29.1.57326.59444-ch`, `sandbox-29.1.57326.59742-us`. |
+| 30.1 (rerun, container started by Florian) | `fkh getappinfo … --asJson` → exit 0. Top level `apps`, `container`, `tenant`; per app `AppId, Dependencies, ExtensionType, IsInstalled, IsPublished, Name, NeedsUpgrade, Publisher, Scope, SyncState, Version`. **No platform field.** `System Application`, `Business Foundation`, `Base Application`, `Application` all `28.3.52162.53362` = the image tag. getappinfo adds no information beyond `listcontainers` and needs a running container. |
 
 The image tag is the **artifact (application) version** (`28.3…`), not the platform build (`28.0.53322.0` per
 phase-0 evidence). Since B-1 the runner DLL gate compares the **major only**, so the major from the image tag is
