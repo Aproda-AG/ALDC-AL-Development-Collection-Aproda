@@ -1,6 +1,10 @@
 # E-010 Wave B — `al-mcp` as level 1 for interactive agent steps; DRV loop stays on the engine (phase 4c)
 
-**Status:** Prepared 2026-12-09 — **not started**. Branch `feature/e010-wave-b`. Decisions DEC-1…DEC-6 by Florian
+**Status:** *(updated 2026-12-11)* **Implemented on `feature/e010-wave-b`** (§7 steps 1–2: `d8bfaa5`, `bc26ad5`; not
+released). **Wave C (phase 4d, [`E-010-wave-c.plan.md`](E-010-wave-c.plan.md)) is built in the same branch and ships
+in the same release** (Florian, 2026-12-11): extension 0.4.0 + one layer tag, gated by L-4c **and** phase 5 on one
+release candidate (Wave C §9 step 5). Wave C changes this plan's §4/§5 route-1 predicate (no DRV config exists any
+more) and makes L-4c.6 obsolete. Originally prepared 2026-12-09. Decisions DEC-1…DEC-6 by Florian
 (2026-12-09); DEC-1 (start-mode semantics), DEC-3 and DEC-4 **revised the same day** *(revised 2026-12-09, Florian)*:
 the whole DRV loop stays one engine call (D-53 §4 and §8 unchanged), `al-mcp` is level 1 only for interactive single
 steps outside the loop, and no start mode ever asks the user. *(decided 2026-12-09, Florian)* All open review points
@@ -248,9 +252,13 @@ before the first target write (and explicit HITL for Tier 3). Every answer state
 | Build proof (Base → cache → Test) | `al-mcp/al_build {projectPath}` per app after `Update-AprodaAlPackageCache` | engine `buildonly` | as `auto`, running | engine `buildonly` | engine `buildonly` | engine `buildonly` |
 | 1 test codeunit, ad hoc (triage / developer) | `al-mcp/al_run_tests` (Tier 2) | engine `runonly` | `al-mcp/al_run_tests` (Tier 2) | engine `runonly` | engine `runonly` | engine `runonly` |
 | DRV loop (build → cache → publish → tests, any number of codeunits, suite, phase gate) | engine `full` / `skipbuild` / `runonly` — **never** `al-mcp` | engine | engine | engine | engine | engine |
-| Ad-hoc publish (single step, outside the loop) | `al-mcp/al_publish` (Tier 2: C-2 bundle, `Synchronize`/`ForceSync` per D-39, VS Code confirmation per call) | engine `skipbuild` | `al-mcp/al_publish` (Tier 2) | engine `skipbuild` | engine `skipbuild` | engine `skipbuild` |
+| Ad-hoc publish (single step, outside the loop) | `al-mcp/al_publish` (Tier 2: C-2 bundle, `Synchronize`/`ForceSync` per D-39, VS Code confirmation per call) | engine `skipbuild` ² | `al-mcp/al_publish` (Tier 2) | engine `skipbuild` ² | engine `skipbuild` ² | engine `skipbuild` ² |
 | Tier 3 (`Recreate`, `forceUpgrade`, foreign target) | engine only, explicit HITL per action: `forceUpgrade` on explicit request (`APRODA_DEPLOY_RUN_VERIFY_FORCE_UPGRADE=1`); `Recreate` never; foreign target only after a new selection + new acknowledgement | same | same | same | same | same |
-| No engine config (no `deploy-run-verify.config.jsonc`) | build steps via `al-mcp` as above; DRV loop not possible → say so | `ms-dynamics-smb.al/al_build {"scope":"all"}` (last resort, build only; record) | as `auto`, running | `ms-dynamics-smb.al/al_build` (last resort) | `ms-dynamics-smb.al/al_build` (last resort) | `ms-dynamics-smb.al/al_build` (last resort) |
+| DRV engine not usable *(revised 2026-12-11, Wave C: was "no `deploy-run-verify.config.jsonc`")* — engine script absent, no repository root, or no resolvable target selection | build steps via `al-mcp` as above; DRV loop not possible → say so | `ms-dynamics-smb.al/al_build {"scope":"all"}` (last resort, build only; record) | as `auto`, running | `ms-dynamics-smb.al/al_build` (last resort) | `ms-dynamics-smb.al/al_build` (last resort) | `ms-dynamics-smb.al/al_build` (last resort) |
+
+² *(added 2026-12-11, review finding 6)* The engine has no publish-only mode: `skipbuild` publishes **and runs the
+tests** (psm1 ~2107–2118). The agent says so before the call ("level 2 has no publish-only step; publish + tests")
+and reports the test results as such, not as a requested test run.
 
 ¹ `auto`, start failed: the agent's `al-mcp` tools were missing or not running, the agent called
 `aprodaag.aproda-aldc/startAlMcp` **once** in this session, and the server still is not usable (tool result `failed`,
@@ -278,7 +286,7 @@ Level 1  al-mcp (VS Code-hosted, extension provider)   interactive single steps 
 Level 2  DRV engine (Invoke-AprodaDeployRunVerify)     modes full · buildonly · skipbuild · runonly (unchanged)
          per step: a. altool CLI → b. legacy (alc.exe · direct Dev Endpoint POST · web-client runner)
          always the route for the DRV loop (one terminal call)
-   ↓ no DRV config and no al-mcp
+   ↓ DRV engine not usable (script absent / no repository root / no target selection) and no al-mcp   (revised 2026-12-11, Wave C)
 Level 3  ms-dynamics-smb.al/al_build {"scope":"all"}  build only; proves source state, not the package cache
 ```
 
@@ -486,7 +494,9 @@ engine); R-7 and R-11 rewritten/added for the revised start modes. *(decided 202
   start-mode line.
 - **Layer:** next free revision at release time (expect `1.2.0_aproda.19` or later). E-010 phases 2–4b
   (`skill-aproda-al-mcp`, DRV `altool` routes, extension provider ≥ `0.3.0`) ship with `1.2.0_aproda.18`
-  (go-live 2026-12-09); Wave B is a follow-up layer release, not part of `.18`. `.github/CHANGELOG.aproda.md`
+  (go-live 2026-12-09). *(revised 2026-12-11)* Wave B and Wave C ship **together** in this one layer release
+  (Wave C §9 step 5, §11); extension 0.4.0 also carries the Wave C *Apply Toolkit* preview (Wave C W-15).
+  `.github/CHANGELOG.aproda.md`
   states the upgrade order: *install the Aproda ALDC extension 0.4.0 or newer before applying this layer*. There is
   no machine-checked minimum (only prose, as in `.18`); *(decided 2026-12-09, Florian)* a doctor warning for the
   minimum extension version is not planned.
