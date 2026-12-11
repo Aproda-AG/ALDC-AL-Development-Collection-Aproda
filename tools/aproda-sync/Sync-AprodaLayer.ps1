@@ -470,6 +470,8 @@ else {
             'skills\skill-aproda-test-loop'                = 'renamed to skill-aproda-deploy-run-verify'
             # v1.2.0_aproda.5
             'skills\skill-ado'                             = 'renamed to skill-aproda-ado'
+            # E-010 Wave C (D-56)
+            'skills\skill-aproda-deploy-run-verify\scripts\deploy-run-verify.config.template.jsonc' = 'removed: the DRV engine has no config file (D-56)'
         }
         $cleanupBase = Join-Path $dstRepo $projectBase
         foreach ($kv in $staleCleanup.GetEnumerator()) {

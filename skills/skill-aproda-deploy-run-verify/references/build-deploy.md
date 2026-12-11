@@ -22,7 +22,7 @@
 2. Remove the **old Base symbol** from `Test\.alpackages`, copy the **new** Base `.app` in.
 3. Build **Test** against the refreshed Base symbol.
 
-**Engine route (E-010).** Each app is built with `altool compile /project:<dir> /packagecachepath:<pkg> /out:<app> /loglevel:Error` (the verb passes the arguments to `alc`), falling back to `alc.exe` with the same arguments when `altool` is unavailable, has no `compile` command, cannot be started, or exits non-zero without an `error AL\d{4}` diagnostic. A compiler error fails the build and never triggers the fallback. `alc.exe` is located only when the fallback runs (config `alcPath`, then next to `altool.exe`, then the highest installed AL extension; `bin\alc.exe` and `bin\win32\alc.exe` layouts) — a missing `alc.exe` never blocks the config load. The package-cache refresh in step 2 happens on every route.
+**Engine route (E-010).** Each app is built with `altool compile /project:<dir> /packagecachepath:<pkg> /out:<app> /loglevel:Error` (the verb passes the arguments to `alc`), falling back to `alc.exe` with the same arguments when `altool` is unavailable, has no `compile` command, cannot be started, or exits non-zero without an `error AL\d{4}` diagnostic. A compiler error fails the build and never triggers the fallback. `alc.exe` is located only when the fallback runs (derived: the engine's own search, then next to `altool.exe`, then the highest installed AL extension; `bin\alc.exe` and `bin\win32\alc.exe` layouts) — a missing `alc.exe` never blocks buildonly via altool and is `DRV_ALC_NOT_FOUND` only when the fallback needs it. The package-cache refresh in step 2 happens on every route.
 
 **Level-1 single step (outside the loop).** An agent that holds `al-mcp/al_build` builds the same three steps interactively: `al-mcp/al_build {"projectPath": "Base", "onlyErrors": true}` → `Update-AprodaAlPackageCache` (step 2; `al_build` never refreshes the cache itself) → `al-mcp/al_build {"projectPath": "Test", "onlyErrors": true}`. `al-mcp/al_compile` has no `projectPath` and is not a build route. The DRV loop always builds through the engine, never through `al-mcp`. Order of routes: [`../SKILL.md`](../SKILL.md) → *Build route — order of preference*.
 
@@ -55,10 +55,10 @@ A Test app that depends on `Tests-TestLibraries` / `Application Test Library` wi
 Cmdlet notes that still apply (the Management DLL is used to **read** state on ASINST):
 - `Get-NAVAppInfo -Tenant default -TenantSpecificProperties` for **installed-state** queries (omit `-Tenant` for published-version queries; `-Tenant` **requires** `-TenantSpecificProperties` or it prompts). `PublishedAs` is absent on BC 28; a DEV package also reports `Scope=Tenant`, so provenance cannot be read from the NST.
 
-> **Historical (replaced by E-010, D-53).** The former ASINST route copied the `.app` to a server temp dir and ran uninstall → unpublish → `Publish-NAVApp -Scope Tenant` → `Sync-NAVApp` → `Install-NAVApp` with an automatic ForceSync/data-upgrade escalation. It is gone from the engine: a schema failure is now a `Rejected` outcome and the agent decides on `fkhSyncMode = ForceSync` per D-39. Versions that route left on an NST are removed once, with HITL, through the cleanup procedure in [`../SKILL.md`](../SKILL.md) → *One-time ASINST cleanup*.
+> **Historical (replaced by E-010, D-53).** The former ASINST route copied the `.app` to a server temp dir and ran uninstall → unpublish → `Publish-NAVApp -Scope Tenant` → `Sync-NAVApp` → `Install-NAVApp` with an automatic ForceSync/data-upgrade escalation. It is gone from the engine: a schema failure is now a `Rejected` outcome and the agent decides on `drv.syncMode = ForceSync` per D-39. Versions that route left on an NST are removed once, with HITL, through the cleanup procedure in [`../SKILL.md`](../SKILL.md) → *One-time ASINST cleanup*.
 
 ### Same-version redeploy ✅
-A rebuilt package with the same app version but a new package ID publishes through the Dev Endpoint without removing dependent apps (validated on both adapters). The exact same package file is refused with HTTP 422 (`duplicate package ID`) — never repeat it. A changed table set under `Synchronize` is a `Rejected` outcome; re-run with `fkhSyncMode = ForceSync` (it can drop data of changed tables — acceptable in a development environment, not in production: bump the version there).
+A rebuilt package with the same app version but a new package ID publishes through the Dev Endpoint without removing dependent apps (validated on both adapters). The exact same package file is refused with HTTP 422 (`duplicate package ID`) — never repeat it. A changed table set under `Synchronize` is a `Rejected` outcome; re-run with `drv.syncMode = ForceSync` (it can drop data of changed tables — acceptable in a development environment, not in production: bump the version there).
 
 - **Fail-loud**: after every publish the engine verifies `IsInstalled` and `SyncState = Synced` for the exact version and throws `DEPLOY INCOMPLETE` otherwise — never run tests against a half-deployed server.
 
@@ -71,6 +71,6 @@ For the recovery order, including duplicate packages, `NotSynced` leftovers and 
 
 ## TODO
 
-- Parameterize server/instance/tenant/DLL path from `launch.json` (server/instance/tenant: done via the engine config; Mgmt DLL path still per-project in `deploy-run-verify.config.jsonc`).
+- Parameterize server/instance/tenant/DLL path from `launch.json` (done: target from `aldc.local.json` + `launch.json`; the management module is derived inside the remote session, D-56; no config file).
 
 > Hygiene (resolved): the whole `_runner/` folder is git-ignored (DLLs materialized from the K: BC DVD, glue central) and scratch work lives in `Test/PowerShell/_temp/`; the `_runner` `TestResults.xml` AL1025 warning is harmless. See [`runner.md`](runner.md) → *Hygiene* + *versioned subfolders*.

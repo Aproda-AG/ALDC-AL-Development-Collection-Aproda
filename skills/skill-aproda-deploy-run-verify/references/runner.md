@@ -19,7 +19,7 @@ http://apd-svw-nst05.aproda.ch/STRAUB_MEDICAL_AG_28_CH_FKO/cs?tenant=default&com
 ```
 
 ✅ Port **80** (web client), **NOT** NetTcp port 8929/8930. Using the NetTcp port fails to connect.
-- The engine builds this from `serviceUrl` + `companyName` in the config (`/cs?tenant=<t>&company=<c>`; empty company → `/cs/`).
+- The engine builds this from `serviceUrl` + the company stored in `aldc.local.json → drv.companyName` (`/cs?tenant=<t>&company=<c>`). A missing company stops with `DRV_COMPANY_MISSING` (the agent asks once).
 
 ## GuiAllowed()=TRUE in the runner — the second gotcha ✅
 
@@ -31,15 +31,15 @@ The client-driven runner has `GuiAllowed() = true`. Therefore:
 
 `Microsoft.Dynamics.Framework.UI.Client.dll` (and its 3 sibling DLLs) are **pinned to the BC platform version** of the target server. A runner built for BC 27 will not reliably drive a BC 28 service. Therefore:
 
-- **Convention**: `<runnerDir>/<major.minor>/` — e.g. `Test/PowerShell/_runner/28.0/`. Multiple BC versions coexist side by side.
-- `Resolve-DeployRunVerifyRunner` resolves the **target** version from (in order): config `bcVersion` override → live server (`Get-NAVServerInstance … .Version`) → whatever DLL is already present.
+- **Convention**: `<test app>/PowerShell/_runner/<major.minor>/` (constant) — e.g. `Test/PowerShell/_runner/28.0/`. Multiple BC versions coexist side by side.
+- The **target** version is derived (D-56): ASINST live from the server via the management module(s) (`Get-NAVServerInstance … .Version`), Fkh from the image tag of `fkh listcontainers`; failure → `DRV_BCVERSION_UNKNOWN`.
 - It then **validates**: the runner client DLL **major** MUST equal the target major. On mismatch it **throws** (never silently drives the wrong client). The minor is not compared: the client DLL keeps minor `0` for a whole major (e.g. `28.0.53322.0` in a BC 28.3 container), so a `28.3` folder legitimately holds `28.0.*` DLLs. Both full versions are logged (D-15 addendum).
 
 ## Runner DLLs — materialized from the BC product DVD (K:) ✅
 
 The 4 version-pinned client DLLs are **materialized on demand** by `Initialize-DeployRunVerifyRunner`; they are **not committed**. The whole `_runner/` folder is git-ignored.
 
-### Preferred source — the K: DVD share (deterministic)
+### Source — the K: DVD share (the only source)
 
 `Resolve-DeployRunVerifyClientSource` derives the source from the unpacked BC product DVD:
 
@@ -47,16 +47,11 @@ The 4 version-pinned client DLLs are **materialized on demand** by `Initialize-D
 <bcDvdRoot>\<major>\<bcCountry>.<major>.<minor>\Applications\TestFramework\TestRunner\Internal\
 ```
 
-- Config: `bcDvdRoot` (e.g. `K:\59 Environments\_ms`) + `bcCountry` (e.g. `CH`).
+- Site facts: `aldc.yaml → aproda.site.bcDvdRoot` (e.g. `K:\59 Environments\_ms`) + `bcCountry` (e.g. `CH`); absent → `DRV_SITE_MISSING`.
 - It globs `<bcCountry>.<major>.*`, picks the **highest minor** that actually carries the client DLL, and resolves the canonical MS `…\TestRunner\Internal` folder.
 - Validated: `K:\59 Environments\_ms\28\CH.28.2\…\Internal` → BC client `28.0.50938.0`.
 
-### Alternatives (override the derivation)
-
-| Config | Effect |
-|--------|--------|
-| `runnerClientSource` (explicit path) | Wins over DVD derivation. Searched recursively for the 4 DLLs. |
-| `runnerClientFromServer=true` (+ explicit `runnerClientSource`) | Opt-in: pull the DLLs from a remote BC Service folder via remote PowerShell (`Copy-DeployRunVerifyRunnerFromServer`). Fallback for when K: is unreachable. |
+There are no overrides: the former `runnerClientSource` and `runnerClientFromServer` options were removed (D-56). If K: is unreachable the run stops; fix the share, not a key.
 
 ### The 4 version-pinned DLLs
 

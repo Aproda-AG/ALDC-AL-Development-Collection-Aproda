@@ -32,7 +32,7 @@ Run-AlTests -ServiceUrl $cfg.serviceUrl -ExtensionId $cfg.testExtensionId `
 ```
 
 - `glueDir` = this folder (resolved from the engine module path).
-- `runnerDir` = the project's version-pinned DLL folder (`_runner/<major.minor>/`).
+- The `runnerDir` is the test app's version-pinned DLL folder (`<test app>/PowerShell/_runner/<major.minor>/`, a constant).
 - `PsTestFunctions.ps1` finds `Microsoft.Internal.AntiSSRF.dll` next to the client DLL
   (i.e. in `runnerDir`), so that DLL must be materialized there too.
 

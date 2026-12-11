@@ -331,9 +331,16 @@ function Save-AprodaAlLocalSelectionFile {
         if ($null -ne $existing) { $existing.Dispose() }
     }
 
+    Write-AprodaAlLocalFileAtomic -Path $Path -Json $json
+}
+
+function Write-AprodaAlLocalFileAtomic {
+    # The one writer of aldc.local.json: temp file + rename, UTF-8 without BOM.
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Json)
+    Set-StrictMode -Version Latest
     $temporaryPath = "$Path.tmp"
     try {
-        [System.IO.File]::WriteAllBytes($temporaryPath, [System.Text.UTF8Encoding]::new($false).GetBytes($json))
+        [System.IO.File]::WriteAllBytes($temporaryPath, [System.Text.UTF8Encoding]::new($false).GetBytes($Json))
         [System.IO.File]::Move($temporaryPath, $Path, $true)
     }
     catch {
@@ -358,6 +365,108 @@ function Set-AprodaAlLocalSelection {
     }
     Save-AprodaAlLocalSelectionFile -Path $path -LaunchProject $LaunchProject -LaunchConfig $LaunchConfig
     return (Get-AprodaAlLocalSelection -RepositoryRoot $RepositoryRoot)
+}
+
+function Get-AprodaAlLocalDrv {
+    # Developer choices of the DRV engine from aldc.local.json -> drv (E-010 Wave C, D-56). Defaults: no company, syncMode Add.
+    # A missing or unreadable file yields the defaults (the target check belongs to Get-AprodaAlLocalSelection); an invalid syncMode is an error.
+    param([Parameter(Mandatory)][string]$RepositoryRoot)
+    Set-StrictMode -Version Latest
+
+    $result = [pscustomobject]@{ CompanyName = $null; SyncMode = 'Add' }
+    $path = Get-AprodaAlLocalSelectionPath -RepositoryRoot $RepositoryRoot
+    if ($null -eq $path -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { return $result }
+    try { $document = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop }
+    catch { return $result }
+    $drv = Get-AprodaAlJsonProperty $document 'drv'
+    if ($drv -isnot [System.Management.Automation.PSCustomObject]) { return $result }
+
+    $company = Get-AprodaAlJsonProperty $drv 'companyName'
+    if (($company -is [string]) -and -not [string]::IsNullOrWhiteSpace($company)) { $result.CompanyName = $company }
+    $syncMode = Get-AprodaAlJsonProperty $drv 'syncMode'
+    if ($null -ne $syncMode) {
+        if (($syncMode -isnot [string]) -or $syncMode -cnotin @('Add', 'ForceSync')) {
+            throw "DRV_INPUT_INVALID: drv.syncMode in '$path' must be 'Add' or 'ForceSync' (got '$syncMode')."
+        }
+        $result.SyncMode = $syncMode
+    }
+    return $result
+}
+
+function Save-AprodaAlLocalDrvFile {
+    # Atomic write through Write-AprodaAlLocalFileAtomic; every other top-level key and every other drv key is preserved.
+    param([Parameter(Mandatory)][string]$Path, [string]$CompanyName, [string]$SyncMode)
+    Set-StrictMode -Version Latest
+
+    $existing = [System.Text.Json.JsonDocument]::Parse([System.IO.File]::ReadAllText($Path))
+    try {
+        $options = [System.Text.Json.JsonWriterOptions]::new()
+        $options.Indented = $true
+        $options.Encoder = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+        $stream = [System.IO.MemoryStream]::new()
+        $writer = [System.Text.Json.Utf8JsonWriter]::new($stream, $options)
+        $writeDrv = {
+            param($Previous)
+            $values = [ordered]@{ companyName = $CompanyName; syncMode = $SyncMode }
+            $others = [System.Collections.Generic.List[object]]::new()
+            if ($null -ne $Previous) {
+                foreach ($drvProperty in $Previous.EnumerateObject()) {
+                    if ($drvProperty.Name -ceq 'companyName' -or $drvProperty.Name -ceq 'syncMode') {
+                        if ([string]::IsNullOrEmpty($values[$drvProperty.Name]) -and $drvProperty.Value.ValueKind -eq [System.Text.Json.JsonValueKind]::String) {
+                            $values[$drvProperty.Name] = $drvProperty.Value.GetString()
+                        }
+                    }
+                    else { $others.Add($drvProperty) }
+                }
+            }
+            $writer.WriteStartObject('drv')
+            foreach ($key in $values.Keys) { if (-not [string]::IsNullOrEmpty($values[$key])) { $writer.WriteString($key, [string]$values[$key]) } }
+            foreach ($drvProperty in $others) { $drvProperty.WriteTo($writer) }
+            $writer.WriteEndObject()
+        }
+        $writer.WriteStartObject()
+        $drvWritten = $false
+        foreach ($property in $existing.RootElement.EnumerateObject()) {
+            if ($property.Name -ceq 'drv') {
+                $previous = $null
+                if ($property.Value.ValueKind -eq [System.Text.Json.JsonValueKind]::Object) { $previous = $property.Value }
+                & $writeDrv $previous
+                $drvWritten = $true
+            }
+            else { $property.WriteTo($writer) }
+        }
+        if (-not $drvWritten) { & $writeDrv $null }
+        $writer.WriteEndObject()
+        $writer.Flush()
+        $json = [System.Text.Encoding]::UTF8.GetString($stream.ToArray()).Replace("`r`n", "`n") + "`n"
+    }
+    finally { $existing.Dispose() }
+    Write-AprodaAlLocalFileAtomic -Path $Path -Json $json
+}
+
+function Set-AprodaAlLocalDrv {
+    # Stores the company and/or the schema sync mode next to the target. Never creates the file: without a stored
+    # target there is nothing to attach the choices to (TARGET_SELECTION_ABSENT / _NOTOOLKIT / _INVALID).
+    param(
+        [Parameter(Mandatory)][string]$RepositoryRoot,
+        [string]$CompanyName,
+        [ValidateSet('Add', 'ForceSync')][string]$SyncMode
+    )
+    Set-StrictMode -Version Latest
+
+    if (-not $PSBoundParameters.ContainsKey('CompanyName') -and -not $PSBoundParameters.ContainsKey('SyncMode')) {
+        throw 'DRV_INPUT_INVALID: give -CompanyName and/or -SyncMode.'
+    }
+    if ($PSBoundParameters.ContainsKey('CompanyName') -and [string]::IsNullOrWhiteSpace($CompanyName)) {
+        throw 'DRV_INPUT_INVALID: -CompanyName must not be empty.'
+    }
+    $selection = Get-AprodaAlLocalSelection -RepositoryRoot $RepositoryRoot
+    if ($selection.State -notin @('configured', 'stale')) {
+        $reason = if ($selection.Reason) { [string]$selection.Reason } else { 'no AL target selection stored' }
+        throw "TARGET_SELECTION_$(([string]$selection.State).ToUpperInvariant()): $reason. Run Select AL Target first; the company and sync mode are stored next to the target."
+    }
+    Save-AprodaAlLocalDrvFile -Path $selection.Path -CompanyName $CompanyName -SyncMode $SyncMode
+    return (Get-AprodaAlLocalDrv -RepositoryRoot $RepositoryRoot)
 }
 
 function Get-AprodaAlProjects {

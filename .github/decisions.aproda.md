@@ -79,6 +79,9 @@ Upgrade pipeline:
 `copilot-instructions.md` is always loaded and fixed at `.github/copilot-instructions.md`. To surface Aproda skills/agents in its routing/skills tables we make **one additive, in-place edit** (a Skills-table row). This is a conscious D-2 merge-point (chosen over the alternative of only `@`-calling Aproda agents and leaving the file untouched). Kept additive and minimal to stay merge-light.
 
 ### D-8 — Reusable scripts: immutable engine in the skill + project-local config
+
+> **Superseded in part by D-56 (2026-12-11):** the project-local config and its template no longer exist; the engine derives every value or reads it from its single owner. Text below is kept as history.
+
 The Deploy-Run-Verify Cycle scripts are packaged as a **parameter-driven engine** under `skills/skill-aproda-deploy-run-verify/scripts/` (`AprodaDeployRunVerify.psm1` + thin entry + `deploy-run-verify.config.template.jsonc`). The **engine is immutable** — the agent never edits it per project; it copies the config template and fills the few non-derivable values (apps in dependency order, runner dir, server-side Mgmt DLL). Everything else auto-derives from `launch.json` + each `app.json`. This is the reusable-across-projects goal: new project = a ~3-line config, not a rebuilt script.
 **Origin:** generalized from the proven project-local `Test/PowerShell/_Cycle.ps1` + `_RunTests.ps1` (Audit Trail 26/26), which stay in place as the validated reference (single-source-of-truth; the engine is their parameterized form, not a duplicate). Environment-specific scripts are **not** put under `.github/` — only the generic engine is; concrete instances stay project-local.
 
@@ -716,6 +719,8 @@ The global .NET tool installation was chosen over a repository-local tool manife
 
 ### D-39 — FKH defaults to Business Central Dev Endpoint deployment
 
+> **See D-56 (2026-12-11):** the sync-mode key `fkhSyncMode` below is now `aldc.local.json → drv.syncMode` (`Add` | `ForceSync`, absent = `Add`); `ForceSync` stays allowed for dev targets.
+
 FKH targets are Aproda development or test containers. FKH deployments therefore use the Business Central Dev Endpoint (`fkh publishapp --devScope`) by default, without scope confirmation. Global-scope publishing is allowed only when the user explicitly requests it.
 
 The default Dev Endpoint schema mode is `synchronize` (`--syncMode Add`). `--syncMode ForceSync` is permitted when a destructive schema change requires it; the agent informs the user briefly but does not request separate confirmation. Existing Global-scoped apps are never migrated automatically: their one-time migration to Dev scope remains an explicitly approved operation.
@@ -909,6 +914,8 @@ Placement follows the existing split: the fileshare locations are a site/environ
 
 ### D-52 — Missing-target-dependency detection is an adapter-agnostic engine preflight; resolution stays HITL with a confirmed-file-only install helper
 
+> **See D-56 (2026-12-11):** the `autoInstallMsTestLibraries` switch is superseded — the MS test-library install is always on; `bcDvdRoot` + `bcCountry` come from `aldc.yaml → aproda.site`.
+
 **Context.** D-51 documented the HITL policy in skill prose only. Live use on a second project (`flobi-wan-kenobi-gustavgerig-dev-deployment`) showed prose alone does not reach the path that actually matters: `Invoke-DeployRunVerifyDeployFkh`/`…Asinst` published straight from `appsInOrder` (the project's own Base/Test apps) with no dependency check at all, so a missing ASFL/ASPS surfaced only as an opaque `fkh`/NAV publish error deep inside the adapter — not as a recognizable, actionable signal. The gap was in the engine, not in the documentation, and it applies identically to both adapters: ASINST publishes straight to an NST server just as blindly as FKH publishes to a container.
 
 **Decision.** Split detection from resolution, and keep both blocking-first.
@@ -926,6 +933,8 @@ Placement follows the existing split: the fileshare locations are a site/environ
 > **Addendum 2026-10-27 (D-52 point 2 relaxed for one class).** Point 2 ("resolution never engine-automated") no longer holds for **Microsoft test libraries**. A container created with *include Test Toolkit* still lacks `System Application Test Library`, so the first publish of a test app fails (HTTP 422, AL1024). `Test-DeployRunVerifyTargetDependencies` now installs **only the missing links** of a fixed allowlist (Test Runner, Any, Library Assert, Library Variable Storage, System Application Test Library, Business Foundation Test Libraries, Application Test Library, Tests-TestLibraries; Publisher Microsoft) from the K: BC DVD (`bcDvdRoot` + `bcCountry`, highest minor of the dependency's major), transitively through the DVD package manifests, in chain order, via `Install-DeployRunVerifyResolvedDependency`, logs `AUTO-INSTALL (MS test library): …` per file and re-verifies once. All-or-nothing: an incomplete plan (DVD not configured/reachable, library or manifest not readable, unknown transitive dependency) installs nothing and stops with the reason. Config key `autoInstallMsTestLibraries` (default `true`; `false` restores the HITL stop). Aproda, third-party and every other dependency stay HITL. **Rationale:** the files are Microsoft artifacts from a deterministic, versioned site source and are needed once per new container; a human confirmation adds no information. **Touches.** `AprodaDeployRunVerify.psm1` (`Get-DeployRunVerifyAppManifest`, `Find-DeployRunVerifyMsTestLibraryFile`, `Get-DeployRunVerifyMsTestLibraryPlan`, `$Script:DeployRunVerifyMsTestLibraries`), config template, `dependency-resolution.md`, `SKILL.md`, `triage-patterns.md`.
 
 ### D-53 — AL MCP integration (E-010): one local target selection, `al-mcp` first, `altool` inside the engine, every publish through the Dev Endpoint
+
+> **See D-56 (2026-12-11):** point 1 is completed — the DRV config file disappears entirely (not only its target keys); `fkhSyncMode` in point 6 is `aldc.local.json → drv.syncMode`.
 
 **Status.** Adopted 2026-10-15 (Florian, D-16 confirmed). Implementation: E-010 phases 2, 3, 4a, 4b, 4c, 5 — see `_A-ALDC-Plans/E-010-al-mcp-integration/` (`E-010-plan.md` = architecture and review, `E-010.spec.md`, `E-010.test-plan.md`, `E-010.rollout.md`).
 
@@ -999,6 +1008,18 @@ Placement follows the existing split: the fileshare locations are a site/environ
 **Rejected.** The colleague's layout — objects inside each customer's Base app (dev capability in production apps, duplicated per customer) and the project-local `skill-aproda-data-access` with a local D-entry (overwritten by sync, collides with D-33); RSA request signing (key distribution without protection beyond Entra + permissions); device code as default (phishing vector, often blocked by Conditional Access); the BC MCP Server now (Data Query Tools need BC 29); the Dev endpoint for sandboxes (second path, package-id trap); AL templates generated per project (per-project review and numbering).
 
 **Touches (planned).** New: `skills/skill-aproda-bc-data-access/**`, `tools/aproda-bc-data-access/**` (fork-only), `tests/powershell/BcDataAccess.Tests.ps1`. Changed: `agents/al-triage.agent.md` (D-7 register row); catalogs per D-46 (`skills/index.md`, `.github/copilot-instructions.md`, `.github/readme.aproda.md`, `aldc.yaml → aproda.primitives`, `docs/copilot-reference.md`); `tools/aproda-sync/aproda-sync.json` (`neverTouch`), `tools/aproda-sync/templates/gitignore-block.txt`; `CHANGELOG.aproda.md`. Exact deliverables: `E-012.spec.md`.
+
+### D-56 — DRV has no config file: every value is derived or stored once by its owner (E-010 Wave C; extends D-53 point 1)
+
+**Decision.** The DRV engine reads no per-project config file. Project facts come from `app.json` / `launch.json`, Aproda site facts from `aldc.yaml → aproda.site`, developer choices from `aldc.local.json` (`target`, `drv`), per-run choices from the `APRODA_DEPLOY_RUN_VERIFY_*` environment variables; everything else is derived at run time (lazily per mode, at most once per run, never cached to disk) or is an engine constant. There are no override keys. A failed derivation stops with a stable code and a recommendation for the human and the agent; the derivation is fixed, no key is added. Existing configs are removed by *Apply Toolkit* (Init 6); only the sync mode is carried over, target and company never (they may belong to another developer). A leftover config still stops with `CONFIG_MIGRATION_REQUIRED`. D-39's `fkhSyncMode` becomes `aldc.local.json → drv.syncMode`.
+
+**Supersedes.** D-8 (the agent copies the config template into the test project) — there is no template. The D-52 switch `autoInstallMsTestLibraries` — the install is always on. D-39, D-52 and D-53 get a "see D-56" note.
+
+**Why.** A tracked config carried user- and server-specific paths of one developer into every working copy (*Gustav Gerig AG Base*, 2026-12-11) and duplicated values that `app.json`, `launch.json` and the server already know. One source per value removes both failure classes.
+
+**Relaxes.** Only the D-52 opt-out (a developer can no longer switch the MS test-library install off). D-53 point 1 is completed, not loosened; the engine stays strict.
+
+**Status.** Adopted 2026-12-11 (Florian, D-16 confirmed). Implementation: E-010 Wave C — `_A-ALDC-Plans/E-010-al-mcp-integration/E-010-wave-c.plan.md`; ships together with Wave B in one release.
 
 
 

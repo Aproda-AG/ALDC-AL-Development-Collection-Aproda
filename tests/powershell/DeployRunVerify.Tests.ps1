@@ -4,7 +4,6 @@ if ([string]::IsNullOrWhiteSpace($repositoryRoot)) {
 }
 $credentialStorePath = Join-Path $repositoryRoot 'skills\skill-aproda-fkh\scripts\FkhCredentialStore.ps1'
 $enginePath = Join-Path $repositoryRoot 'skills\skill-aproda-deploy-run-verify\scripts\AprodaDeployRunVerify.psm1'
-$templatePath = Join-Path $repositoryRoot 'skills\skill-aproda-deploy-run-verify\scripts\deploy-run-verify.config.template.jsonc'
 $fixturesRoot = Join-Path $repositoryRoot 'tests\fixtures\al-target'
 $testStoreRoot = Join-Path $env:TEMP ('aproda-fkh-tests-' + [guid]::NewGuid().ToString('N'))
 $drvTempRoot = Join-Path $env:TEMP ('aproda-drv-tests-' + [guid]::NewGuid().ToString('N'))
@@ -53,28 +52,40 @@ function Invoke-Captured {
 }
 
 function New-DrvTestRepo {
-    # Copies a phase-2 fixture into a temp git repo and writes a DRV config next to its Base project.
-    param([Parameter(Mandatory)][string]$Fixture, [System.Collections.IDictionary]$ConfigExtra = @{}, [string]$LaunchJson)
+    # Copies a phase-2 fixture into a temp git repo; app.json of Base is rewritten (id, dependencies optional).
+    # -Drv is merged into aldc.local.json (drv block); -TestCodeunit adds a test codeunit to Base.
+    param([Parameter(Mandatory)][string]$Fixture, [string]$LaunchJson, [System.Collections.IDictionary]$Drv, [switch]$TestCodeunit)
     $repo = Join-Path $drvTempRoot ($Fixture + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
     Copy-Item -LiteralPath (Join-Path $fixturesRoot $Fixture) -Destination $repo -Recurse
     New-Item -ItemType Directory -Path (Join-Path $repo '.git') -Force | Out-Null
     $appJson = '{ "id": "11111111-1111-1111-1111-111111111111", "name": "Base", "publisher": "Fixture", "version": "1.0.0.0", "idRanges": [ { "from": 59000, "to": 59003 } ] }'
     [System.IO.File]::WriteAllText((Join-Path $repo 'Base\app.json'), $appJson)
     if ($LaunchJson) { [System.IO.File]::WriteAllText((Join-Path $repo 'Base\.vscode\launch.json'), $LaunchJson) }
-    $config = [ordered]@{
-        appsInOrder = @('.'); runnerDir = '.\_runner'; alcPath = 'C:\fake\alc.exe'; companyName = ''
-        testCodeunitRange = '59000..59003'; testSuite = 'DEFAULT'; runTimeoutMs = 1000
+    if ($TestCodeunit) { [System.IO.File]::WriteAllText((Join-Path $repo 'Base\T.Codeunit.al'), "codeunit 59000 `"T`"`r`n{`r`n    Subtype = Test;`r`n}`r`n") }
+    if ($Drv) {
+        $localPath = Join-Path $repo '.github\aldc.local.json'
+        $local = Get-Content -LiteralPath $localPath -Raw | ConvertFrom-Json
+        $local | Add-Member drv ([pscustomobject]$Drv) -Force
+        [System.IO.File]::WriteAllText($localPath, ($local | ConvertTo-Json -Depth 5))
     }
-    foreach ($key in $ConfigExtra.Keys) { $config[$key] = $ConfigExtra[$key] }
-    $configPath = Join-Path $repo 'Base\deploy-run-verify.config.jsonc'
-    [System.IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json -Depth 5))
-    return $configPath
+    return $repo
+}
+
+function New-DrvApp {
+    # Adds an app folder with an app.json (and optionally a test codeunit) below a repository.
+    param([string]$Repo, [string]$Folder, [string]$Id, [string]$Name, [string[]]$DependsOn = @(), [switch]$Test, [string]$Version = '1.0.0.0')
+    $dir = Join-Path $Repo $Folder
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $deps = @($DependsOn | ForEach-Object { '{ "id": "' + $_ + '", "name": "dep", "publisher": "Fixture", "version": "1.0.0.0" }' }) -join ','
+    [System.IO.File]::WriteAllText((Join-Path $dir 'app.json'), '{ "id": "' + $Id + '", "name": "' + $Name + '", "publisher": "Fixture", "version": "' + $Version + '", "dependencies": [' + $deps + '], "idRanges": [ { "from": 60000, "to": 60009 } ] }')
+    if ($Test) { [System.IO.File]::WriteAllText((Join-Path $dir 'T.Codeunit.al'), "codeunit 60000 `"T`"`r`n{`r`n    Subtype = Test;`r`n}`r`n") }
 }
 
 function Resolve-DrvTarget {
-    param([string]$Fixture, [System.Collections.IDictionary]$ConfigExtra = @{}, [switch]$BuildOnly, [string]$LaunchJson)
-    $configPath = New-DrvTestRepo -Fixture $Fixture -ConfigExtra $ConfigExtra -LaunchJson $LaunchJson
-    return (Invoke-Captured { Resolve-DeployRunVerifyConfig -ConfigPath $configPath -BuildOnly:$BuildOnly })
+    param([string]$Fixture, [string]$Mode = 'full', [string]$LaunchJson, [System.Collections.IDictionary]$Drv = @{ companyName = 'CRONUS' }, [switch]$TestCodeunit, [switch]$KeepScanCache)
+    $repo = New-DrvTestRepo -Fixture $Fixture -LaunchJson $LaunchJson -Drv $Drv -TestCodeunit:$TestCodeunit
+    Reset-DeployRunVerifyRunState
+    return (Invoke-Captured { Resolve-DeployRunVerifyContext -RepositoryRoot $repo -Mode $Mode })
 }
 
 $script:passed = 0
@@ -147,65 +158,167 @@ try {
         Assert-Contains $summary.Failures 'fails' 'Summary failures mismatch.'
     }
 
-    Invoke-TestCase 'S-4a.1 non-empty migration keys stop with CONFIG_MIGRATION_REQUIRED, fkhSyncMode is accepted' {
-        $values = [ordered]@{ launchConfig = 'dev-windows'; server = 'nst-test.example.com'; serverInstance = 'BC'; tenant = 'default'; scheme = 'http'; authentication = 'Windows' }
-        foreach ($key in $values.Keys) {
-            $configPath = New-DrvTestRepo -Fixture 'case-configured-windows' -ConfigExtra @{ $key = $values[$key] }
-            $message = Assert-Throws { Resolve-DeployRunVerifyConfig -ConfigPath $configPath } "CONFIG_MIGRATION_REQUIRED: $key" "Key '$key'."
-            Assert-True ($message -like '*deploy-run-verify.config.jsonc*') "Key '$key': message must name the config file."
-            Assert-True ($message -like '*aldc.local.json*') "Key '$key': message must name aldc.local.json."
-            Assert-True ($message -notmatch "(?m)^CONFIG_MIGRATION_REQUIRED: .*,") "Key '$key': only that key must be listed."
+    Invoke-TestCase 'S-4a.1 leftover config files and the retired env variable stop with CONFIG_MIGRATION_REQUIRED' {
+        foreach ($name in 'deploy-run-verify.config.jsonc', 'testloop.config.jsonc') {
+            $repo = New-DrvTestRepo -Fixture 'case-configured-windows'
+            [System.IO.File]::WriteAllText((Join-Path $repo "Base\$name"), '{}')
+            Reset-DeployRunVerifyRunState
+            $message = Assert-Throws { Resolve-DeployRunVerifyContext -RepositoryRoot $repo -Mode buildonly } 'CONFIG_MIGRATION_REQUIRED:' $name
+            Assert-True ($message -like '*Apply Toolkit to Project*') "$name : message must name the migration action."
+            Assert-True ($message -like '*Human:*' -and $message -like '*Agent:*' -and $message -like '*Diagnosis:*') "$name : error block lines."
         }
-        $configPath = New-DrvTestRepo -Fixture 'case-configured-windows' -ConfigExtra $values
-        $message = Assert-Throws { Resolve-DeployRunVerifyConfig -ConfigPath $configPath } 'CONFIG_MIGRATION_REQUIRED: launchConfig,server,serverInstance,tenant,scheme,authentication' 'All keys.'
-        Assert-True ($message -like '*delete these lines from*') 'Message must tell what to delete.'
-
-        $fkh = Resolve-DrvTarget -Fixture 'case-configured-windows' -ConfigExtra @{ fkhSyncMode = 'ForceSync' }
-        Assert-Equal $fkh.Result[0].fkhSyncMode 'ForceSync' 'fkhSyncMode must stay a normal config key.'
-        Assert-Equal @($fkh.Warnings | Where-Object { $_ -like 'CONFIG_OBSOLETE_KEY*' }).Count 0 'fkhSyncMode must not raise CONFIG_OBSOLETE_KEY.'
+        $repo = New-DrvTestRepo -Fixture 'case-configured-windows'
+        $env:APRODA_DEPLOY_RUN_VERIFY_CONFIG = 'C:\x\deploy-run-verify.config.jsonc'
+        try {
+            Reset-DeployRunVerifyRunState
+            $message = Assert-Throws { Resolve-DeployRunVerifyContext -RepositoryRoot $repo -Mode buildonly } 'CONFIG_MIGRATION_REQUIRED:' 'Env variable.'
+            Assert-True ($message -like '*remove the variable*') 'Env variant must say to remove the variable.'
+        }
+        finally { Remove-Item Env:\APRODA_DEPLOY_RUN_VERIFY_CONFIG -ErrorAction SilentlyContinue }
     }
 
-    Invoke-TestCase 'S-4a.2 empty migration keys only warn with CONFIG_OBSOLETE_KEY' {
-        $run = Resolve-DrvTarget -Fixture 'case-configured-windows' -ConfigExtra @{ launchConfig = ''; server = ''; serverInstance = ''; tenant = ''; scheme = ''; authentication = $false }
-        $warning = @($run.Warnings | Where-Object { $_ -like 'CONFIG_OBSOLETE_KEY*' })
-        Assert-Equal $warning.Count 1 'Expected exactly one CONFIG_OBSOLETE_KEY warning.'
-        Assert-True ($warning[0] -like 'CONFIG_OBSOLETE_KEY: launchConfig,server,serverInstance,tenant,scheme,authentication*') 'Warning must list the keys.'
-        Assert-Equal $run.Result[0].adapter 'Asinst' 'Resolution must continue.'
-        Assert-Equal $run.Result[0].server 'nst-test.example.com' 'The empty key must not win over the selection.'
+    Invoke-TestCase 'S-4a.2 error block format: first line CODE: summary, then Human / Agent / Diagnosis' {
+        $message = Assert-Throws { Stop-DeployRunVerifyError -Code 'DRV_TEST' -Summary 'sum' -Human 'h' -Agent 'a' -Diagnosis 'd' } 'DRV_TEST: sum' 'Block.'
+        $lines = @($message -split "\r?\n")
+        Assert-Equal $lines.Count 4 'Block has four lines.'
+        Assert-True ($lines[1] -match '^\s+Human:\s+h$' -and $lines[2] -match '^\s+Agent:\s+a$' -and $lines[3] -match '^\s+Diagnosis:\s+d$') 'Line order and labels.'
+    }
+
+    Invoke-TestCase 'S-4a.2b invalid mode / routes stop with DRV_INPUT_INVALID, never fall through to full' {
+        function Resolve-DeployRunVerifyContext { throw 'CONTEXT_WAS_RESOLVED' }
+        Assert-Throws { Invoke-AprodaDeployRunVerify -DeployRoute 'bogus' } 'DRV_INPUT_INVALID:' 'Deploy route.' | Out-Null
+        Assert-Throws { Invoke-AprodaDeployRunVerify -TestRoute 'AlTool' } 'DRV_INPUT_INVALID:' 'Test route is case sensitive.' | Out-Null
+        Assert-Throws { Invoke-AprodaDeployRunVerify -BuildOnly -RunOnly } 'DRV_INPUT_INVALID:' 'Conflicting modes.' | Out-Null
+        Assert-Throws { Invoke-AprodaDeployRunVerify -RepositoryRoot 'C:\x' } 'CONTEXT_WAS_RESOLVED' 'A valid input reaches the resolver.' | Out-Null
+    }
+
+    Invoke-TestCase 'S-4a.2c app discovery: dependency order, duplicate id, cycle, none, scan exclusions' {
+        $repo = New-DrvTestRepo -Fixture 'case-absent'
+        Remove-Item -LiteralPath (Join-Path $repo 'Base') -Recurse -Force
+        $a = 'aaaaaaaa-0000-0000-0000-000000000001'; $b = 'bbbbbbbb-0000-0000-0000-000000000002'; $c = 'cccccccc-0000-0000-0000-000000000003'
+        New-DrvApp -Repo $repo -Folder 'Z-Test' -Id $c -Name 'Tests' -DependsOn @($b) -Test
+        New-DrvApp -Repo $repo -Folder 'A-Lib' -Id $a -Name 'Lib'
+        New-DrvApp -Repo $repo -Folder 'M-App' -Id $b -Name 'App' -DependsOn @($a)
+        # Everything below must be ignored by the scan (P-11).
+        foreach ($skipped in '.github\skills\x', '.external\x', '.alpackages\x', 'node_modules\x') { New-DrvApp -Repo $repo -Folder $skipped -Id ([guid]::NewGuid().ToString()) -Name 'Ignored' }
+        New-Item -ItemType Directory -Path (Join-Path $repo 'nested\.git') -Force | Out-Null
+        New-DrvApp -Repo $repo -Folder 'nested\Inner' -Id ([guid]::NewGuid().ToString()) -Name 'Nested'
+        Reset-DeployRunVerifyRunState
+        $apps = @(Get-DeployRunVerifyApps -RepositoryRoot $repo)
+        Assert-Equal (($apps | ForEach-Object { $_.Name }) -join '>') 'Lib>App>Tests' 'Dependency order.'
+        $tests = @(Get-DeployRunVerifyTestApps -Apps $apps)
+        Assert-Equal $tests.Count 1 'One test app.'
+        Assert-Equal $tests[0].App.Name 'Tests' 'Test app.'
+
+        New-DrvApp -Repo $repo -Folder 'Dup' -Id $a -Name 'Lib2'
+        Reset-DeployRunVerifyRunState
+        Assert-Throws { Get-DeployRunVerifyApps -RepositoryRoot $repo } 'DRV_APPS_DUPLICATE_ID:' 'Duplicate id.' | Out-Null
+        Remove-Item -LiteralPath (Join-Path $repo 'Dup') -Recurse -Force
+
+        New-DrvApp -Repo $repo -Folder 'A-Lib' -Id $a -Name 'Lib' -DependsOn @($c)
+        Reset-DeployRunVerifyRunState
+        $message = Assert-Throws { Get-DeployRunVerifyApps -RepositoryRoot $repo } 'DRV_APPS_CYCLE:' 'Cycle.'
+        Assert-True ($message -like '*Lib*') 'Cycle diagnosis names the apps.'
+
+        $empty = Join-Path $drvTempRoot ('empty-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-Item -ItemType Directory -Path (Join-Path $empty '.git') -Force | Out-Null
+        Reset-DeployRunVerifyRunState
+        Assert-Throws { Get-DeployRunVerifyApps -RepositoryRoot $empty } 'DRV_APPS_NONE:' 'No apps.' | Out-Null
+    }
+
+    Invoke-TestCase 'S-4a.2d several test apps: the last in dependency order is run, DRV_TESTAPP_MULTIPLE is only a hint' {
+        $repo = New-DrvTestRepo -Fixture 'case-configured-windows' -Drv @{ companyName = 'CRONUS' }
+        New-DrvApp -Repo $repo -Folder 'Test2' -Id 'dddddddd-0000-0000-0000-000000000004' -Name 'Test2' -DependsOn @('11111111-1111-1111-1111-111111111111') -Test
+        [System.IO.File]::WriteAllText((Join-Path $repo 'Base\T.Codeunit.al'), "codeunit 59000 `"T`"`r`n{`r`n    Subtype = Test;`r`n}`r`n")
+        Reset-DeployRunVerifyRunState
+        $run = Invoke-Captured { Resolve-DeployRunVerifyContext -RepositoryRoot $repo -Mode skipbuild }
+        Assert-Equal $run.Result[0].testApp.Name 'Test2' 'Last test app in dependency order.'
+        Assert-Equal $run.Result[0].testCodeunitRange '60000..60009' 'Range of the test app.'
+        Assert-True (@($run.Info | Where-Object { $_ -like 'DRV_TESTAPP_MULTIPLE:*' }).Count -eq 1) 'Hint must be printed.'
+        Assert-True (@($run.Info | Where-Object { $_ -like '*not tested: Base*' }).Count -eq 1) 'Diagnosis names the untested app.'
+    }
+
+    Invoke-TestCase 'S-4a.2e .app selection by app id and version' {
+        $dir = Join-Path $drvTempRoot ('appsel-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        Add-Type -AssemblyName System.IO.Compression
+        function New-FakeApp {
+            param([string]$Path, [string]$Id, [string]$Version)
+            $zipStream = [System.IO.MemoryStream]::new()
+            $zip = [System.IO.Compression.ZipArchive]::new($zipStream, [System.IO.Compression.ZipArchiveMode]::Create, $true)
+            $entry = $zip.CreateEntry('NavxManifest.xml')
+            $writer = [System.IO.StreamWriter]::new($entry.Open())
+            $writer.Write("<Package xmlns=`"http://schemas.microsoft.com/navx/2015/manifest`"><App Id=`"$Id`" Name=`"X`" Publisher=`"P`" Version=`"$Version`" /></Package>")
+            $writer.Dispose(); $zip.Dispose()
+            [System.IO.File]::WriteAllBytes($Path, ([byte[]]::new(40) + $zipStream.ToArray()))
+        }
+        $id = '11111111-1111-1111-1111-111111111111'
+        New-FakeApp -Path (Join-Path $dir 'old.app') -Id $id -Version '1.0.0.0'
+        New-FakeApp -Path (Join-Path $dir 'other.app') -Id '22222222-2222-2222-2222-222222222222' -Version '2.0.0.0'
+        New-FakeApp -Path (Join-Path $dir 'new.app') -Id $id -Version '2.0.0.0'
+        $default = Join-Path $dir 'P_X_9.9.9.9.app'
+        $picked = Select-DeployRunVerifyAppFile -ProjectDir $dir -Id $id -Version '2.0.0.0' -DefaultFile $default
+        Assert-Equal (Split-Path -Leaf ([string]$picked)) 'new.app' 'Id and version must both match.'
+        Assert-Equal ([string](Select-DeployRunVerifyAppFile -ProjectDir $dir -Id $id -Version '3.0.0.0' -DefaultFile $default)) $default 'No match for an unknown version falls back to the default file name.'
+    }
+
+    Invoke-TestCase 'S-4a.2f management module list rule (rule 1 DLL, rule 2 both psd1, else DRV_MGMTDLL_NOT_FOUND)' {
+        $svcDir = 'C:\FakeBc\Service'
+        $run = {
+            param($Existing)
+            function Get-CimInstance { [pscustomobject]@{ PathName = '"C:\FakeBc\Service\Microsoft.Dynamics.Nav.Server.exe" $BC' } }
+            function Test-Path { param($LiteralPath, $Path) $p = if ($LiteralPath) { $LiteralPath } else { $Path }; return ($Existing -contains $p) }
+            & $Script:DeployRunVerifyMgmtProbe 'BC'
+        }
+        $dll = "$svcDir\Management\Microsoft.Dynamics.Nav.Management.dll"
+        $m1 = "$svcDir\Admin\Microsoft.BusinessCentral.Management.psd1"
+        $m2 = "$svcDir\Admin\Microsoft.BusinessCentral.Apps.Management.psd1"
+        $r1 = & $run @($dll, $m1, $m2)
+        Assert-Equal @($r1.Modules).Count 1 'Rule 1 wins.'
+        Assert-Equal @($r1.Modules)[0] $dll 'Rule 1 module.'
+        $r2 = & $run @($m1, $m2)
+        Assert-Equal (@($r2.Modules) -join '|') "$m1|$m2" 'Rule 2 returns both modules.'
+        $r3 = & $run @($m1)
+        Assert-Equal @($r3.Modules).Count 0 'One psd1 is not enough.'
+        Assert-True (@($r3.Probed).Count -ge 3) 'Probed paths are reported.'
     }
 
     Invoke-TestCase 'S-4a.3 absent / invalid / stale / noToolkit selection stops with TARGET_SELECTION_<STATE> and the configuration list' {
         foreach ($case in @(@('case-absent', 'ABSENT'), @('case-invalid-version', 'INVALID'), @('case-stale-missing-config', 'STALE'), @('case-no-toolkit', 'NOTOOLKIT'))) {
-            $configPath = New-DrvTestRepo -Fixture $case[0]
-            $message = Assert-Throws { Resolve-DeployRunVerifyConfig -ConfigPath $configPath } "TARGET_SELECTION_$($case[1]):" $case[0]
+            $repo = New-DrvTestRepo -Fixture $case[0]
+            Reset-DeployRunVerifyRunState
+            $message = Assert-Throws { Resolve-DeployRunVerifyContext -RepositoryRoot $repo -Mode full } "TARGET_SELECTION_$($case[1]):" $case[0]
             Assert-True ($message -like '*Available configurations*') "$($case[0]): list header."
             Assert-True ($message -like '*Base | dev-windows | http://nst-test.example.com | BC | Windows*') "$($case[0]): the configuration list must show project, name, server, instance, authentication."
         }
-        $configPath = New-DrvTestRepo -Fixture 'case-absent'
-        $message = Assert-Throws { Resolve-DeployRunVerifyConfig -ConfigPath $configPath } 'TARGET_SELECTION_ABSENT:' 'Absent.'
+        $repo = New-DrvTestRepo -Fixture 'case-absent'
+        Reset-DeployRunVerifyRunState
+        $message = Assert-Throws { Resolve-DeployRunVerifyContext -RepositoryRoot $repo -Mode full } 'TARGET_SELECTION_ABSENT:' 'Absent.'
         Assert-True ($message -like '*Set-AprodaAlLocalSelection*') 'Absent: message must point at Set-AprodaAlLocalSelection.'
     }
 
     Invoke-TestCase 'S-4a.4 blocking launch issues stop with TARGET_BLOCKED before any connection (B-2 regression)' {
         $cases = @(@('case-auth-missing', 'AUTH_MISSING'), @('case-userpassword-over-http', 'USERPASSWORD_OVER_HTTP'), @('case-auth-aad', 'AUTH_UNSUPPORTED'))
         foreach ($case in $cases) {
-            $configPath = New-DrvTestRepo -Fixture $case[0]
-            $message = Assert-Throws { Resolve-DeployRunVerifyConfig -ConfigPath $configPath } "TARGET_BLOCKED: $($case[1])" $case[0]
+            $repo = New-DrvTestRepo -Fixture $case[0]
+            Reset-DeployRunVerifyRunState
+            $message = Assert-Throws { Resolve-DeployRunVerifyContext -RepositoryRoot $repo -Mode full } "TARGET_BLOCKED: $($case[1])" $case[0]
             Assert-True ($message -like "*$($case[1]): *") "$($case[0]): the issue message must follow the code line."
         }
-        $configPath = New-DrvTestRepo -Fixture 'case-auth-missing'
-        $message = Assert-Throws { Resolve-DeployRunVerifyConfig -ConfigPath $configPath } 'TARGET_BLOCKED: AUTH_MISSING' 'AUTH_MISSING.'
+        $repo = New-DrvTestRepo -Fixture 'case-auth-missing'
+        Reset-DeployRunVerifyRunState
+        $message = Assert-Throws { Resolve-DeployRunVerifyContext -RepositoryRoot $repo -Mode full } 'TARGET_BLOCKED: AUTH_MISSING' 'AUTH_MISSING.'
         Assert-True ($message -like '*authentication is not set*') 'AUTH_MISSING message text.'
 
         # The orchestrator must stop before the preflight (the only network call) and before the build.
         function Test-DeployRunVerifyPreflight { throw 'PREFLIGHT_WAS_CALLED' }
         function Invoke-DeployRunVerifyBuild { throw 'BUILD_WAS_CALLED' }
-        $configPath = New-DrvTestRepo -Fixture 'case-userpassword-over-http'
-        Assert-Throws { Invoke-AprodaDeployRunVerify -ConfigPath $configPath } 'TARGET_BLOCKED: USERPASSWORD_OVER_HTTP' 'Orchestrator.' | Out-Null
+        $repo = New-DrvTestRepo -Fixture 'case-userpassword-over-http'
+        Assert-Throws { Invoke-AprodaDeployRunVerify -RepositoryRoot $repo } 'TARGET_BLOCKED: USERPASSWORD_OVER_HTTP' 'Orchestrator.' | Out-Null
     }
 
     Invoke-TestCase 'S-4a.5 configured selection fills the target fields' {
-        $windows = (Resolve-DrvTarget -Fixture 'case-configured-windows').Result[0]
+        $windows = (Resolve-DrvTarget -Fixture 'case-configured-windows' -TestCodeunit).Result[0]
         Assert-Equal $windows.server 'nst-test.example.com' 'server must be the host only.'
         Assert-Equal $windows.scheme 'http' 'scheme.'
         Assert-Equal $windows.serverInstance 'BC' 'serverInstance.'
@@ -216,10 +329,10 @@ try {
         Assert-Equal $windows.launchProject 'Base' 'launchProject.'
         Assert-Equal $windows.launchConfig 'dev-windows' 'launchConfig.'
         Assert-Equal $windows.adapter 'Asinst' 'adapter.'
-        Assert-Equal $windows.serviceUrl 'http://nst-test.example.com/BC/cs/' 'serviceUrl.'
+        Assert-Equal $windows.serviceUrl 'http://nst-test.example.com/BC/cs?tenant=default&company=CRONUS' 'serviceUrl.'
         Assert-Equal $windows.targetBundle.ServerUrl 'http://nst-test.example.com' 'bundle ServerUrl.'
 
-        $userPassword = (Resolve-DrvTarget -Fixture 'case-configured-userpassword-https').Result[0]
+        $userPassword = (Resolve-DrvTarget -Fixture 'case-configured-userpassword-https' -TestCodeunit).Result[0]
         Assert-Equal $userPassword.server 'Dev.Example.COM' 'host case kept.'
         Assert-Equal $userPassword.scheme 'https' 'scheme https.'
         Assert-Equal $userPassword.authentication 'UserPassword' 'authentication normalized.'
@@ -229,37 +342,66 @@ try {
         Assert-Equal $userPassword.adapter 'Asinst' 'non-cloudapp https host stays Asinst.'
 
         $fkhLaunch = '{ "configurations": [ { "name": "dev-windows", "type": "al", "request": "launch", "environmentType": "OnPrem", "server": "https://x.cloudapp.azure.com", "serverInstance": "BC", "authentication": "UserPassword" } ] }'
-        $fkh = (Resolve-DrvTarget -Fixture 'case-configured-windows' -LaunchJson $fkhLaunch).Result[0]
+        $fkh = (Resolve-DrvTarget -Fixture 'case-configured-windows' -LaunchJson $fkhLaunch -TestCodeunit).Result[0]
         Assert-Equal $fkh.adapter 'Fkh' 'https cloudapp host selects Fkh.'
         Assert-Equal $fkh.server 'x.cloudapp.azure.com' 'Fkh host.'
     }
 
-    Invoke-TestCase 'S-4a.6 build-only without a usable target continues with adapter none' {
+    Invoke-TestCase 'S-4a.6 build-only without a usable target continues with adapter none and touches nothing else (§4.1)' {
         foreach ($fixture in 'case-absent', 'case-invalid-version', 'case-stale-missing-config', 'case-no-toolkit') {
-            $run = Resolve-DrvTarget -Fixture $fixture -BuildOnly
+            $run = Resolve-DrvTarget -Fixture $fixture -Mode buildonly -Drv $null
             Assert-Equal $run.Result[0].adapter 'none' "$fixture adapter."
             Assert-Null $run.Result[0].server "$fixture server."
             Assert-Null $run.Result[0].serviceUrl "$fixture serviceUrl."
+            Assert-Null $run.Result[0].testApp "$fixture no test app derivation."
             Assert-Contains $run.Info 'TARGET: none (build-only)' "$fixture info line."
             Assert-Equal @($run.Result[0].apps).Count 1 "$fixture apps must still resolve."
         }
-        $blocked = Resolve-DrvTarget -Fixture 'case-auth-missing' -BuildOnly
+        $blocked = Resolve-DrvTarget -Fixture 'case-auth-missing' -Mode buildonly -Drv $null
         Assert-Equal $blocked.Result[0].adapter 'none' 'Blocked selection in build-only.'
         Assert-True (@($blocked.Warnings | Where-Object { $_ -like 'TARGET_BLOCKED: AUTH_MISSING*' }).Count -eq 1) 'Blocked selection in build-only must warn.'
-        $configured = Resolve-DrvTarget -Fixture 'case-configured-windows' -BuildOnly
+        $configured = Resolve-DrvTarget -Fixture 'case-configured-windows' -Mode buildonly -Drv $null
         Assert-Equal $configured.Result[0].adapter 'Asinst' 'A configured target stays resolved in build-only.'
 
         # Orchestrator: no target access, no preflight, build runs, deploy/run skipped.
         function Test-DeployRunVerifyPreflight { throw 'PREFLIGHT_WAS_CALLED' }
         function Invoke-DeployRunVerifyBuild { return $true }
         function Test-DeployRunVerifyTargetDependencies { throw 'DEPENDENCIES_WERE_CHECKED' }
-        $configPath = New-DrvTestRepo -Fixture 'case-absent'
-        $orchestrated = Invoke-Captured { Invoke-AprodaDeployRunVerify -ConfigPath $configPath -BuildOnly }
+        function Get-DeployRunVerifySession { throw 'SESSION_WAS_OPENED' }
+        $repo = New-DrvTestRepo -Fixture 'case-absent'
+        $orchestrated = Invoke-Captured { Invoke-AprodaDeployRunVerify -RepositoryRoot $repo -BuildOnly }
         Assert-True ($orchestrated.Result[0].BuildOnly -eq $true) 'Orchestrator must return a BuildOnly result.'
         Assert-Contains $orchestrated.Info 'TARGET: none (build-only)' 'Orchestrator info line.'
         Assert-True (@($orchestrated.Info | Where-Object { $_ -like 'Server *' }).Count -eq 0) 'Orchestrator must not print a Server line without a target.'
-        Assert-Throws { Invoke-AprodaDeployRunVerify -ConfigPath $configPath } 'TARGET_SELECTION_ABSENT:' 'Full run without a selection must stop.' | Out-Null
-        Assert-Throws { Invoke-AprodaDeployRunVerify -ConfigPath $configPath -SkipBuild } 'TARGET_SELECTION_ABSENT:' 'Skip-build run without a selection must stop.' | Out-Null
+        Assert-Throws { Invoke-AprodaDeployRunVerify -RepositoryRoot $repo } 'TARGET_SELECTION_ABSENT:' 'Full run without a selection must stop.' | Out-Null
+        Assert-Throws { Invoke-AprodaDeployRunVerify -RepositoryRoot $repo -SkipBuild } 'TARGET_SELECTION_ABSENT:' 'Skip-build run without a selection must stop.' | Out-Null
+
+        # With a target, a failing probe in build-only only warns.
+        function Test-DeployRunVerifyPreflight { [pscustomobject]@{ Reachable = $false } }
+        $withTarget = New-DrvTestRepo -Fixture 'case-configured-windows'
+        $warned = Invoke-Captured { Invoke-AprodaDeployRunVerify -RepositoryRoot $withTarget -BuildOnly }
+        Assert-True ($warned.Result[0].BuildOnly -eq $true) 'Build-only with an unreachable service must still finish.'
+        Assert-True (@($warned.Warnings | Where-Object { $_ -like "*not reachable*" }).Count -ge 1) 'The failed probe must warn.'
+    }
+
+    Invoke-TestCase 'S-4a.6b test modes need a company (DRV_COMPANY_MISSING) and a test app (DRV_TESTAPP_NONE); drv.syncMode flows into the context' {
+        $repo = New-DrvTestRepo -Fixture 'case-configured-windows' -TestCodeunit
+        Reset-DeployRunVerifyRunState
+        $message = Assert-Throws { Resolve-DeployRunVerifyContext -RepositoryRoot $repo -Mode full } 'DRV_COMPANY_MISSING:' 'No company.'
+        Assert-True ($message -like '*Human:*' -and $message -like '*Agent:*') 'Block format.'
+        $noTest = New-DrvTestRepo -Fixture 'case-configured-windows' -Drv @{ companyName = 'CRONUS' }
+        Reset-DeployRunVerifyRunState
+        Assert-Throws { Resolve-DeployRunVerifyContext -RepositoryRoot $noTest -Mode full } 'DRV_TESTAPP_NONE:' 'No test app.' | Out-Null
+        $ok = (Resolve-DrvTarget -Fixture 'case-configured-windows' -TestCodeunit -Drv @{ companyName = 'CRONUS'; syncMode = 'ForceSync' }).Result[0]
+        Assert-Equal $ok.companyName 'CRONUS' 'Company from drv.'
+        Assert-Equal $ok.syncMode 'ForceSync' 'syncMode from drv.'
+        Assert-Equal $ok.runTimeoutMs 900000 'Constant run timeout.'
+        Assert-Equal $ok.testSuite 'DEFAULT' 'Constant test suite.'
+        Assert-Equal $ok.serviceUrl 'http://nst-test.example.com/BC/cs?tenant=default&company=CRONUS' 'serviceUrl with company.'
+        Assert-True ($ok.runnerDirFull -like '*Base\PowerShell\_runner') 'Runner base is a constant folder of the test app.'
+        $bad = New-DrvTestRepo -Fixture 'case-configured-windows' -TestCodeunit -Drv @{ companyName = 'CRONUS'; syncMode = 'Foo' }
+        Reset-DeployRunVerifyRunState
+        Assert-Throws { Resolve-DeployRunVerifyContext -RepositoryRoot $bad -Mode full } 'DRV_INPUT_INVALID:' 'Invalid syncMode.' | Out-Null
     }
 
     Invoke-TestCase 'S-4a.7 runner version rule is unchanged (B-1 regression)' {
@@ -267,11 +409,26 @@ try {
         New-Item -ItemType Directory -Path $runnerBase -Force | Out-Null
         function Get-DeployRunVerifyRunnerVersion { param([string]$Dir) if ($Dir -eq $runnerBase) { return '28.0.50938.0' } return $null }
         foreach ($bcVersion in '28.3', '28.3.51234.0', '28.0') {
-            $accepted = Invoke-Captured { Resolve-DeployRunVerifyRunner -Cfg ([pscustomobject]@{ runnerDirFull = $runnerBase; bcVersion = $bcVersion; adapter = 'Fkh'; mgmtDllPath = '' }) }
+            $script:drvTestBcVersion = $bcVersion
+            function Get-DeployRunVerifyBcVersion { param($Cfg) return $script:drvTestBcVersion }
+            $accepted = Invoke-Captured { Resolve-DeployRunVerifyRunner -Cfg ([pscustomobject]@{ runnerDirFull = $runnerBase; adapter = 'Fkh' }) }
             Assert-Equal $accepted.Result[0] $runnerBase "bcVersion $bcVersion must accept a 28.0.x client DLL."
         }
-        $message = Assert-Throws { Resolve-DeployRunVerifyRunner -Cfg ([pscustomobject]@{ runnerDirFull = $runnerBase; bcVersion = '29.0'; adapter = 'Fkh'; mgmtDllPath = '' }) } 'Runner version mismatch' 'bcVersion 29.0.'
+        $script:drvTestBcVersion = '29.0'
+        $message = Assert-Throws { Resolve-DeployRunVerifyRunner -Cfg ([pscustomobject]@{ runnerDirFull = $runnerBase; adapter = 'Fkh' }) } 'Runner version mismatch' 'bcVersion 29.0.'
         Assert-True ($message -like '*major must match*') 'Mismatch message.'
+    }
+
+    Invoke-TestCase 'S-4a.7b Fkh bcVersion is parsed from the container image; no match is DRV_BCVERSION_UNKNOWN' {
+        Reset-DeployRunVerifyRunState
+        function Get-DeployRunVerifyFkhBackendUrl { 'http://backend' }
+        function Resolve-DeployRunVerifyFkhContainer { [pscustomobject]@{ image = 'myacr.azurecr.io/bc-onprem-28.0.45678.12345-ch:latest' } }
+        $fkhCfg = [pscustomobject]@{ adapter = 'Fkh'; server = 'x.cloudapp.azure.com'; serverInstance = 'BC'; tenant = 'default' }
+        Assert-Equal (Get-DeployRunVerifyBcVersion -Cfg $fkhCfg) '28.0.45678.12345' 'Version from the image.'
+        Reset-DeployRunVerifyRunState
+        function Resolve-DeployRunVerifyFkhContainer { [pscustomobject]@{ image = 'myacr.azurecr.io/bc:latest' } }
+        $message = Assert-Throws { Get-DeployRunVerifyBcVersion -Cfg $fkhCfg } 'DRV_BCVERSION_UNKNOWN:' 'No version in the image.'
+        Assert-True ($message -like '*bc:latest*') 'Diagnosis carries the image string.'
     }
 
     Invoke-TestCase 'S-4a.8 missing skill-aproda-al-mcp stops with AL_MCP_SKILL_MISSING' {
@@ -284,7 +441,7 @@ try {
 $ErrorActionPreference = 'Stop'
 $src = [regex]::Replace((Get-Content -LiteralPath $env:APRODA_DEPLOY_RUN_VERIFY_MODULE -Raw), '(?s)\r?\nExport-ModuleMember\s+-Function.*\z', '')
 . ([scriptblock]::Create($src))
-try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null; 'NO-ERROR' } catch { $_.Exception.Message }
+try { Resolve-DeployRunVerifyContext -RepositoryRoot $env:DRV_TEST_CONFIG | Out-Null; 'NO-ERROR' } catch { $_.Exception.Message }
 '@
         $previousModule = $env:APRODA_DEPLOY_RUN_VERIFY_MODULE
         try {
@@ -301,13 +458,8 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
         Assert-True ($childOutput -like '*skill-aproda-al-mcp*') 'Message must name the missing skill.'
     }
 
-    Invoke-TestCase 'S-4a.9 template carries no target key' {
-        $templateText = [regex]::Replace((Get-Content -LiteralPath $templatePath -Raw), '(?m)(?<!:)//.*?$', '')
-        $template = $templateText | ConvertFrom-Json
-        foreach ($key in 'launchConfig', 'server', 'serverInstance', 'tenant', 'scheme', 'authentication') {
-            Assert-True ($null -eq $template.PSObject.Properties[$key]) "Template must not contain '$key'."
-        }
-        Assert-True ($null -ne $template.PSObject.Properties['fkhSyncMode']) 'Template keeps fkhSyncMode.'
+    Invoke-TestCase 'S-4a.9 the retired config template is gone' {
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $repositoryRoot 'skills\skill-aproda-deploy-run-verify\scripts\deploy-run-verify.config.template.jsonc'))) 'Template must be deleted.'
     }
 
     # ---------------------------------------------------------------------------------------------
@@ -331,7 +483,7 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
     function New-DrvPublishCfg {
         param([string]$Authentication = 'Windows', [string]$Adapter = 'Asinst', [string]$SyncMode = 'Add', [string]$DeployRoute = 'auto', [string]$Scheme = 'http')
         [pscustomobject]@{
-            adapter = $Adapter; authentication = $Authentication; server = 'nst-test.example.com'; fkhSyncMode = $SyncMode; deployRoute = $DeployRoute
+            adapter = $Adapter; authentication = $Authentication; server = 'nst-test.example.com'; serverInstance = 'BC'; tenant = 'default'; syncMode = $SyncMode; deployRoute = $DeployRoute
             dependencyPublishingOption = 'Default'
             targetBundle = [pscustomobject]@{ ServerUrl = "${Scheme}://nst-test.example.com"; ServerInstance = 'BC'; Port = 7049; Authentication = $Authentication; Tenant = 'default' }
         }
@@ -637,20 +789,16 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
         $Script:DeployRunVerifyCredentialFromStore = $false
     }
 
-    Invoke-TestCase 'S-4b.8 schema mode follows fkhSyncMode for both adapters and both routes' {
+    Invoke-TestCase 'S-4b.8 schema mode follows drv.syncMode for both adapters and both routes' {
         $absent = Get-DeployRunVerifySchemaMode -Cfg ([pscustomobject]@{})
         Assert-Equal $absent.AlTool 'Synchronize' 'Absent: Synchronize.'
         Assert-Equal $absent.Endpoint 'synchronize' 'Absent: synchronize.'
-        Assert-Equal (Get-DeployRunVerifySchemaMode -Cfg ([pscustomobject]@{ fkhSyncMode = 'Add' })).AlTool 'Synchronize' 'Add.'
-        $force = Get-DeployRunVerifySchemaMode -Cfg ([pscustomobject]@{ fkhSyncMode = 'ForceSync' })
+        Assert-Equal (Get-DeployRunVerifySchemaMode -Cfg ([pscustomobject]@{ syncMode = 'Add' })).AlTool 'Synchronize' 'Add.'
+        $force = Get-DeployRunVerifySchemaMode -Cfg ([pscustomobject]@{ syncMode = 'ForceSync' })
         Assert-Equal $force.AlTool 'ForceSync' 'ForceSync altool.'
         Assert-Equal $force.Endpoint 'forcesync' 'ForceSync endpoint.'
-        Assert-Throws { Get-DeployRunVerifySchemaMode -Cfg ([pscustomobject]@{ fkhSyncMode = 'Foo' }) } "fkhSyncMode must be 'Add' or 'ForceSync'" 'Foo.' | Out-Null
+        Assert-Throws { Get-DeployRunVerifySchemaMode -Cfg ([pscustomobject]@{ syncMode = 'Foo' }) } 'DRV_INPUT_INVALID:' 'Foo.' | Out-Null
         Assert-Throws { Publish-DeployRunVerifyDevEndpoint -Cfg (New-DrvPublishCfg) -AppFile 'x.app' -ForceUpgrade } 'FORCEUPGRADE_REQUIRES_ALTOOL' 'Direct POST with ForceUpgrade.' | Out-Null
-        foreach ($launch in @($null, '{ "configurations": [ { "name": "dev-windows", "type": "al", "request": "launch", "environmentType": "OnPrem", "server": "https://x.cloudapp.azure.com", "serverInstance": "BC", "authentication": "UserPassword" } ] }')) {
-            $configPath = New-DrvTestRepo -Fixture 'case-configured-windows' -ConfigExtra @{ fkhSyncMode = 'Foo' } -LaunchJson $launch
-            Assert-Throws { Resolve-DeployRunVerifyConfig -ConfigPath $configPath } "fkhSyncMode must be 'Add' or 'ForceSync'" 'Foo is rejected at resolution on each adapter.' | Out-Null
-        }
 
         # Arguments of the altool route per adapter and mode; --forceupgrade only on request; no --project.
         Reset-DeployRunVerifyRunState
@@ -681,7 +829,7 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
             $cfg = New-DrvPublishCfg -SyncMode $mode
             $cfg | Add-Member apps @([pscustomobject]@{ AppFile = 'x.app'; Name = 'AppA'; Version = '1.0.0.0' }) -Force
             $run = Invoke-Captured { Invoke-DeployRunVerifyPublish -Cfg $cfg }
-            $hasLine = $run.Info -contains 'SCHEMA MODE: ForceSync (fkhSyncMode)'
+            $hasLine = $run.Info -contains 'SCHEMA MODE: ForceSync (drv.syncMode)'
             Assert-Equal $hasLine ($mode -eq 'ForceSync') "$mode mode line."
         }
 
@@ -693,19 +841,18 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
         Assert-Throws { Invoke-DeployRunVerifyPublishApp -Cfg $cfg -AppFile 'x.app' -Name 'AppA' -Version '1.0.0.0' -ForceUpgrade } 'FORCEUPGRADE_REQUIRES_ALTOOL' 'Chain: altool failed, forceUpgrade requested.' | Out-Null
     }
 
-    Invoke-TestCase 'S-4b.21 alc.exe is resolved lazily: config, altool neighbour, both extension layouts, semver order' {
+    Invoke-TestCase 'S-4b.21 alc.exe is resolved lazily: altool neighbour, both extension layouts, semver order, DRV_ALC_NOT_FOUND' {
         $extRoot = Join-Path $drvTempRoot ('alc-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
         $new = Join-Path $extRoot 'ms-dynamics-smb.al-18.1.2842859\bin'
         $old = Join-Path $extRoot 'ms-dynamics-smb.al-9.0.1234567\bin\win32'
         foreach ($dir in $new, $old) { New-Item -ItemType Directory -Path $dir -Force | Out-Null; Set-Content -LiteralPath (Join-Path $dir 'alc.exe') -Value 'x' }
         function Get-DeployRunVerifyAlTool { [pscustomobject]@{ Path = $null; Version = $null; Source = 'none'; Error = 'none' } }
-        $noAlc = [pscustomobject]@{ alcPath = '' }
+        $noAlc = [pscustomobject]@{}
 
         # Suffix compare: the temp root can be an 8.3 short path while enumeration returns the long form.
         Assert-True ((Resolve-DeployRunVerifyAlcPath -Cfg $noAlc -ExtensionsRoot $extRoot).EndsWith('ms-dynamics-smb.al-18.1.2842859\bin\alc.exe')) '18.x (bin) must win over 9.x (bin\win32); string order would pick 9.x.'
         Remove-Item -LiteralPath (Join-Path $new 'alc.exe')
         Assert-True ((Resolve-DeployRunVerifyAlcPath -Cfg $noAlc -ExtensionsRoot $extRoot).EndsWith('ms-dynamics-smb.al-9.0.1234567\bin\win32\alc.exe')) 'bin\win32 layout is found.'
-        Assert-Equal (Resolve-DeployRunVerifyAlcPath -Cfg ([pscustomobject]@{ alcPath = 'C:\cfg\alc.exe' }) -ExtensionsRoot $extRoot) 'C:\cfg\alc.exe' 'Configured alcPath wins.'
 
         $neighbour = Join-Path $drvTempRoot ('alc-nb-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
         $neighbourBin = Join-Path $neighbour 'ms-dynamics-smb.al-18.1.1\bin\win32'
@@ -717,10 +864,7 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
         $empty = Join-Path $drvTempRoot ('alc-none-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
         New-Item -ItemType Directory -Path $empty -Force | Out-Null
         function Get-DeployRunVerifyAlTool { [pscustomobject]@{ Path = $null; Version = $null; Source = 'none'; Error = 'none' } }
-        Assert-Throws { Resolve-DeployRunVerifyAlcPath -Cfg $noAlc -ExtensionsRoot $empty } 'ALC_NOT_FOUND' 'No alc.exe anywhere.' | Out-Null
-
-        $resolved = Resolve-DrvTarget -Fixture 'case-configured-windows' -ConfigExtra @{ alcPath = '' } -BuildOnly
-        Assert-Equal @($resolved.Result).Count 1 'Config resolve must not require alc.exe.'
+        Assert-Throws { Resolve-DeployRunVerifyAlcPath -Cfg $noAlc -ExtensionsRoot $empty } 'DRV_ALC_NOT_FOUND:' 'No alc.exe anywhere.' | Out-Null
     }
 
     Invoke-TestCase 'S-4b.9 build route: compiler errors never fall back; launch failures do and are recorded' {
@@ -730,7 +874,7 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
             [pscustomobject]@{ ProjectDir = $dir; Name = $name; Version = '1.0.0.0'; Publisher = 'Fix'; AppFile = (Join-Path $dir "Fix_${name}_1.0.0.0.app") }
         }
-        $cfg = [pscustomobject]@{ apps = @($apps); alcPath = 'C:\fake\alc.exe' }
+        $cfg = [pscustomobject]@{ apps = @($apps) }
         $mocks = {
             Reset-DeployRunVerifyRunState
             $script:altoolCompileCalls = 0; $script:alcCalls = 0; $script:compileResult = 'ok'; $script:compileCaps = $true
@@ -1011,8 +1155,8 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
         function Test-DeployRunVerifyTargetDependencies { }
         function Invoke-DeployRunVerifyPublish { Set-DeployRunVerifyRoute -Step Deploy -Route devEndpoint -Reason 'InvocationFailure: refused' -Fallback; $true }
         function Invoke-DeployRunVerifyTests { Set-DeployRunVerifyRoute -Step Tests -Route altool; [pscustomobject]@{ Stage = 'ran'; Ok = $true; Total = 3; Passed = 3; Failed = 0; Skipped = 0; Failures = @() } }
-        $configPath = New-DrvTestRepo -Fixture 'case-configured-windows'
-        $run = Invoke-Captured { Invoke-AprodaDeployRunVerify -ConfigPath $configPath }
+        $configPath = New-DrvTestRepo -Fixture 'case-configured-windows' -TestCodeunit -Drv @{ companyName = 'CRONUS' }
+        $run = Invoke-Captured { Invoke-AprodaDeployRunVerify -RepositoryRoot $configPath }
         $summary = $run.Result[0]
         Assert-Equal $summary.Routes.Build.Route 'altool' 'Routes.Build.'
         Assert-Equal $summary.Routes.Deploy.Route 'devEndpoint' 'Routes.Deploy.'
@@ -1032,7 +1176,7 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
     }
 
     Invoke-TestCase 'S-4b.16 modes and forced routes' {
-        $configPath = New-DrvTestRepo -Fixture 'case-configured-windows'
+        $configPath = New-DrvTestRepo -Fixture 'case-configured-windows' -TestCodeunit -Drv @{ companyName = 'CRONUS' }
         . $publishMocks
         function Test-DeployRunVerifyPreflight { [pscustomobject]@{ Reachable = $true; ServiceUrl = 'x' } }
         function Invoke-DeployRunVerifyBuild { throw 'BUILD_WAS_CALLED' }
@@ -1042,7 +1186,7 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
         function Invoke-DeployRunVerifyAlToolTestRun { throw 'ALTOOL_TEST_RUN_WAS_CALLED' }
         $script:legacyRuns = 0
         function Invoke-DeployRunVerifyRun { $script:legacyRuns++; [pscustomobject]@{ Stage = 'ran'; Ok = $true; Total = 2; Passed = 2; Failed = 0; Skipped = 0; Failures = @() } }
-        $run = Invoke-Captured { Invoke-AprodaDeployRunVerify -ConfigPath $configPath -RunOnly -TestRoute webClient }
+        $run = Invoke-Captured { Invoke-AprodaDeployRunVerify -RepositoryRoot $configPath -RunOnly -TestRoute webClient }
         Assert-Equal $run.Result[0].Passed 2 'runonly + TestRoute webClient: the runner result.'
         Assert-Equal $script:legacyRuns 1 'The web-client runner ran once.'
         Assert-Equal $run.Result[0].Routes.Tests.Route 'webClient' 'Route webClient.'
@@ -1052,7 +1196,7 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
 
         # TestRoute altool but not available: stop.
         function Select-DeployRunVerifyTestRoute { [pscustomobject]@{ Route = 'webClient'; Reason = 'altool unavailable (x)'; Codeunits = [int[]]@(); AlTool = $null } }
-        Assert-Throws { Invoke-AprodaDeployRunVerify -ConfigPath $configPath -RunOnly -TestRoute altool } 'ROUTE_UNAVAILABLE: tests=altool' 'Forced altool tests.' | Out-Null
+        Assert-Throws { Invoke-AprodaDeployRunVerify -RepositoryRoot $configPath -RunOnly -TestRoute altool } 'ROUTE_UNAVAILABLE: tests=altool' 'Forced altool tests.' | Out-Null
         Assert-Equal $script:legacyRuns 1 'No web-client run after ROUTE_UNAVAILABLE.'
 
         # DeployRoute devEndpoint with the direct POST unavailable; DeployRoute altool without altool.
@@ -1081,7 +1225,6 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
             param($Name, $Value)
             $previous = [Environment]::GetEnvironmentVariable($Name)
             try {
-                $env:APRODA_DEPLOY_RUN_VERIFY_CONFIG = 'C:\nonexistent\deploy-run-verify.config.jsonc'
                 $env:APRODA_DEPLOY_RUN_VERIFY_MODULE = $enginePath
                 [Environment]::SetEnvironmentVariable($Name, $Value)
                 $child = 'try { Get-Content -LiteralPath $env:DRV_ENTRY -Raw | Invoke-Expression } catch { $_.Exception.Message }'
@@ -1092,14 +1235,12 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
             finally {
                 [Environment]::SetEnvironmentVariable($Name, $previous)
                 Remove-Item Env:\DRV_ENTRY -ErrorAction SilentlyContinue
-                Remove-Item Env:\APRODA_DEPLOY_RUN_VERIFY_CONFIG -ErrorAction SilentlyContinue
             }
         }
-        Assert-True ((& $run 'APRODA_DEPLOY_RUN_VERIFY_FORCE_UPGRADE' 'yes') -like '*FORCE_UPGRADE must be empty or ''1''*') 'FORCE_UPGRADE value.'
-        Assert-True ((& $run 'APRODA_DEPLOY_RUN_VERIFY_TEST_ROUTE' 'bogus') -like '*TEST_ROUTE must be auto, altool or webClient*') 'TEST_ROUTE value.'
-        Assert-True ((& $run 'APRODA_DEPLOY_RUN_VERIFY_DEPLOY_ROUTE' 'webClient') -like '*DEPLOY_ROUTE must be auto, altool or devEndpoint*') 'DEPLOY_ROUTE value.'
-        # Valid values pass validation and reach the (missing) config.
-        Assert-True ((& $run 'APRODA_DEPLOY_RUN_VERIFY_TEST_ROUTE' 'webClient') -like '*Config not found*') 'A valid route reaches the engine.'
+        Assert-True ((& $run 'APRODA_DEPLOY_RUN_VERIFY_FORCE_UPGRADE' 'yes') -like '*DRV_INPUT_INVALID:*FORCE_UPGRADE must be empty or ''1''*') 'FORCE_UPGRADE value.'
+        Assert-True ((& $run 'APRODA_DEPLOY_RUN_VERIFY_MODE' 'bogus') -like '*DRV_INPUT_INVALID:*MODE*') 'MODE value.'
+        Assert-True ((& $run 'APRODA_DEPLOY_RUN_VERIFY_TEST_ROUTE' 'bogus') -like '*DRV_INPUT_INVALID:*TEST_ROUTE*') 'TEST_ROUTE value.'
+        Assert-True ((& $run 'APRODA_DEPLOY_RUN_VERIFY_DEPLOY_ROUTE' 'webClient') -like '*DRV_INPUT_INVALID:*DEPLOY_ROUTE*') 'DEPLOY_ROUTE value.'
     }
 
     Invoke-TestCase 'S-4b.17 cleanup candidate selection' {
@@ -1137,11 +1278,14 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
         Assert-Throws { Install-DeployRunVerifyResolvedDependency -Cfg (New-DrvPublishCfg) -AppFile (Join-Path $drvTempRoot 'missing.app') -Name 'Dep' -Version '1' } 'Resolved dependency file not found' 'Missing file.' | Out-Null
     }
 
-    Invoke-TestCase 'S-4b.19 ASINST publish context needs mgmtDllPath before any publish' {
+    Invoke-TestCase 'S-4b.19 ASINST publish context resolves the management modules before any publish' {
         $cfg = New-DrvPublishCfg
-        Assert-Throws { Get-DeployRunVerifyPublishContext -Cfg $cfg } 'mgmtDllPath is required for the ASINST adapter' 'No mgmtDllPath.' | Out-Null
-        $cfg | Add-Member mgmtDllPath 'D:\x\Microsoft.Dynamics.Nav.Management.dll' -Force
+        $script:modulesCalls = 0
+        function Get-DeployRunVerifyMgmtModules { param($Cfg) $script:modulesCalls++; @('x.dll') }
         Assert-Null (Get-DeployRunVerifyPublishContext -Cfg $cfg) 'ASINST needs no context object.'
+        Assert-Equal $script:modulesCalls 1 'The module list is resolved up front.'
+        function Get-DeployRunVerifyMgmtModules { param($Cfg) Stop-DeployRunVerifyError -Code 'DRV_MGMTDLL_NOT_FOUND' -Summary 'none' -Human 'h' -Agent 'a' }
+        Assert-Throws { Get-DeployRunVerifyPublishContext -Cfg $cfg } 'DRV_MGMTDLL_NOT_FOUND:' 'No management module.' | Out-Null
     }
 
     Invoke-TestCase 'S-4b.22 package manifest is read with the positional altool form (D-4)' {
@@ -1201,17 +1345,20 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
         Remove-Item Function:\Get-DeployRunVerifyAppStateAllVersions
     }
 
-    Invoke-TestCase 'S-4b.26 a provider-qualified config path yields plain file system paths' {
+    Invoke-TestCase 'S-4b.26 a provider-qualified repository root yields plain file system paths' {
         $configPath = New-DrvTestRepo -Fixture 'case-configured-windows'
         $qualified = 'Microsoft.PowerShell.Core\FileSystem::' + $configPath
-        $cfg = Resolve-DeployRunVerifyConfig -ConfigPath $qualified -BuildOnly
+        Reset-DeployRunVerifyRunState
+        $cfg = (Invoke-Captured { Resolve-DeployRunVerifyContext -RepositoryRoot $qualified -Mode buildonly }).Result[0]
         Assert-True (-not ($cfg.apps[0].ProjectDir -like '*FileSystem::*')) "ProjectDir kept the provider prefix: $($cfg.apps[0].ProjectDir)"
         Assert-True (-not ($cfg.apps[0].AppFile -like '*FileSystem::*')) 'AppFile kept the provider prefix.'
         Assert-True (-not ($cfg.runnerDirFull -like '*FileSystem::*')) 'runnerDirFull kept the provider prefix.'
     }
 
     Invoke-TestCase 'S-4b.27 ASINST remote state reads classify unknown instances and other failures; reasons read as sentences' {
-        $cfg = [pscustomobject]@{ adapter = 'Asinst'; apps = @([pscustomobject]@{ Name = 'AppA' }); server = 'srv1'; serverInstance = 'BC_WRONG'; tenant = 'default'; mgmtDllPath = 'x.dll'; launchConfig = 'Dev (wrong port)'; launchProject = 'App' }
+        $cfg = [pscustomobject]@{ adapter = 'Asinst'; apps = @([pscustomobject]@{ Name = 'AppA' }); server = 'srv1'; serverInstance = 'BC_WRONG'; tenant = 'default'; launchConfig = 'Dev (wrong port)'; launchProject = 'App' }
+        Reset-DeployRunVerifyRunState
+        function Get-DeployRunVerifyMgmtModules { param($Cfg) @('x.dll') }
         function New-PSSession { param($ComputerName, $ErrorAction) if ($script:sessionError) { throw $script:sessionError }; 'session' }
         function Remove-PSSession { param($Session) }
         function Invoke-Command { param($Session, $ScriptBlock, $ArgumentList, $ErrorAction) throw $script:remoteError }
@@ -1219,7 +1366,7 @@ try { Resolve-DeployRunVerifyConfig -ConfigPath $env:DRV_TEST_CONFIG | Out-Null;
         $script:remoteError = 'Get-NAVAppInfo: Unable to locate the server instance: MicrosoftDynamicsNavServer$BC_WRONG'
         $message = Assert-Throws { Get-DeployRunVerifyInstalledAppsAsinst -Cfg $cfg } 'TARGET_INSTANCE_NOT_FOUND' 'Unknown instance.'
         Assert-True ($message -like "*'BC_WRONG'*srv1*'Dev (wrong port)'*App/.vscode/launch.json*") "Instance and configuration named: $message"
-        $bare = [pscustomobject]@{ adapter = 'Asinst'; server = 'srv1'; serverInstance = 'BC_WRONG'; tenant = 'default'; mgmtDllPath = 'x.dll' }
+        $bare = [pscustomobject]@{ adapter = 'Asinst'; server = 'srv1'; serverInstance = 'BC_WRONG'; tenant = 'default' }
         $message = Assert-Throws { Get-DeployRunVerifyInstalledAppsAsinst -Cfg $bare } 'TARGET_INSTANCE_NOT_FOUND' 'No launch config.'
         Assert-True ($message -notlike '*selected configuration*') 'Empty configuration omitted.'
         $message = Assert-Throws { Get-DeployRunVerifyAppStateAllVersions -Cfg $cfg -Name 'AppA' } 'TARGET_INSTANCE_NOT_FOUND' 'AllVersions.'

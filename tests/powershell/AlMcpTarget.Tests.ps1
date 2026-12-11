@@ -366,6 +366,37 @@ try {
         Assert-Throws { Set-AprodaAlLocalSelection -RepositoryRoot $noToolkit -LaunchProject 'Base' -LaunchConfig 'cfg-win' } 'SELECTION_WOULD_BE_NOTOOLKIT' 'No toolkit refused.'
     }
 
+    Invoke-TestCase 'S-2.6b Get/Set-AprodaAlLocalDrv' {
+        $repo = New-TestRepo
+        $path = Join-Path $repo '.github\aldc.local.json'
+        $drv = Get-AprodaAlLocalDrv -RepositoryRoot $repo
+        Assert-Null $drv.CompanyName 'Default company is $null.'
+        Assert-Equal $drv.SyncMode 'Add' 'Default sync mode.'
+        Assert-Throws { Set-AprodaAlLocalDrv -RepositoryRoot $repo -SyncMode ForceSync } 'TARGET_SELECTION_ABSENT' 'No selection file refused.'
+        Assert-True (-not (Test-Path -LiteralPath $path)) 'Refusal creates no file.'
+
+        Set-AprodaAlLocalSelection -RepositoryRoot $repo -LaunchProject 'Base' -LaunchConfig 'cfg-win' | Out-Null
+        Write-TestFile $path "{`n  `"note`": { `"keep`": [1] },`n  `"version`": 1,`n  `"target`": { `"launchProject`": `"Base`", `"launchConfig`": `"cfg-win`" },`n  `"drv`": { `"other`": 7 }`n}`n"
+        $drv = Set-AprodaAlLocalDrv -RepositoryRoot $repo -SyncMode ForceSync
+        Assert-Equal $drv.SyncMode 'ForceSync' 'Sync mode written.'
+        Assert-Null $drv.CompanyName 'Company untouched.'
+        $drv = Set-AprodaAlLocalDrv -RepositoryRoot $repo -CompanyName 'CRONUS CH'
+        Assert-Equal $drv.CompanyName 'CRONUS CH' 'Company written.'
+        Assert-Equal $drv.SyncMode 'ForceSync' 'Sync mode kept.'
+        $parsed = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json
+        Assert-Equal $parsed.drv.other 7 'Unknown drv key preserved.'
+        Assert-Equal ($parsed.note.keep -join ',') '1' 'Unknown top-level key preserved.'
+        Assert-Equal $parsed.target.launchConfig 'cfg-win' 'Target preserved.'
+        Assert-True (-not (Test-Path -LiteralPath "$path.tmp")) 'No temporary file.'
+
+        Write-TestFile $path "{`n  `"version`": 1,`n  `"target`": { `"launchProject`": `"Base`", `"launchConfig`": `"cfg-win`" },`n  `"drv`": { `"syncMode`": `"Bogus`" }`n}`n"
+        Assert-Throws { Get-AprodaAlLocalDrv -RepositoryRoot $repo } 'DRV_INPUT_INVALID' 'Invalid syncMode.'
+        Assert-Throws { Set-AprodaAlLocalDrv -RepositoryRoot $repo -SyncMode 'Bogus' } '' 'Invalid parameter value is rejected.'
+
+        $noToolkit = New-TestRepo -Toolkit none
+        Assert-Throws { Set-AprodaAlLocalDrv -RepositoryRoot $noToolkit -SyncMode ForceSync } 'TARGET_SELECTION_NOTOOLKIT' 'No toolkit refused.'
+    }
+
     Invoke-TestCase 'S-2.7 Get-AprodaAlLaunchConfigurations' {
         $baseLaunch = '{ "configurations": [ { "name": "attach-only", "type": "al", "request": "attach" }, { "name": "b1", "server": "http://b.example.com", "serverInstance": "BC", "authentication": "Windows" } ] }'
         $testLaunch = '{ "configurations": [ { "name": "t1", "server": "https://t.example.com", "serverInstance": "BC9" } ] }'

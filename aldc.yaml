@@ -25,6 +25,11 @@ aproda:
   basePin: "4f3371f69c3013edb508540673f60e5e8a0b64b6"   # ALDC merge-base the fork sits on (2026-08-18); NOT in sync — upstream was 27 commits ahead on 2026-09-24, see E-006 T-16
   inventory: ".github/readme.aproda.md"
   decisions: ".github/decisions.aproda.md"
+  # Aproda-wide site facts (D-56), not per project: read by the DRV engine from aproda.site.* only when it must
+  # provision the test runner client DLLs or install the Microsoft test libraries from the BC product DVD.
+  site:
+    bcDvdRoot: "K:\\59 Environments\\_ms"   # BC product-DVD share: <bcDvdRoot>\<major>\<bcCountry>.<major>.<minor>\Applications\...
+    bcCountry: "CH"
   # Explicit primitive list (D-47, optional): makes the Aproda layer machine-checkable
   # without polluting the Core required/optional sets below. Not yet consumed by the
   # aldc-validate rules (which walk the filesystem directly) — kept as the future

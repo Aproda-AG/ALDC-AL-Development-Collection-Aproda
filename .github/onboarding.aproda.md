@@ -190,7 +190,7 @@ Nach jeder Implementierungsphase läuft der Deploy-Run-Verify Cycle automatisch:
 
 Ziel ist die mit **Select AL Target** gewählte Konfiguration — ASINST (Windows-Authentifizierung) oder Fkh-Container (`UserPassword`). Vor dem ersten Publish prüft der Cycle, ob alle Abhängigkeiten auf dem Ziel vorhanden sind: fehlende MS-Testbibliotheken installiert er automatisch von der BC-DVD, für alles andere stoppt er und bietet die Installation zur Bestätigung an.
 
-Konfiguration: `Test/deploy-run-verify.config.jsonc` + `launch.json` im Projekt.
+Konfiguration: keine DRV-Konfigurationsdatei (D-56) — Ziel in `.github/aldc.local.json` (*Select AL Target*) + `launch.json`; Firma und Sync-Modus einmalig in `aldc.local.json` (`drv`, der Agent fragt die Firma beim ersten Testlauf); BC-DVD-Pfad in `aldc.yaml → aproda.site`. Alte `deploy-run-verify.config.jsonc` entfernt *Apply Toolkit* (Init 6).
 
 ### 5 — Support-Fall mit Live-Daten (BC SaaS)
 

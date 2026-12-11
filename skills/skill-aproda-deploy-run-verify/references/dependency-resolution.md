@@ -11,8 +11,8 @@
 Before the HITL loop applies, the preflight installs missing **Microsoft test libraries** itself: `Test Runner`, `Any`, `Library Assert`, `Library Variable Storage`, `System Application Test Library`, `Business Foundation Test Libraries`, `Application Test Library`, `Tests-TestLibraries`. A container created with *include Test Toolkit* does not carry `System Application Test Library`, so this is normally a one-time step per new container.
 
 - Only the **missing** links are installed, transitively through the DVD package manifests, in chain order, from `<bcDvdRoot>\<major>\<bcCountry>.<major>.<minor>\Applications\…` (highest minor; `<major>` from the dependency version). Each file logs `AUTO-INSTALL (MS test library): <name> <version> from DVD`; the preflight then re-verifies once.
-- All-or-nothing: no `bcDvdRoot` / `bcCountry`, DVD unreachable, library or manifest unreadable, or an unknown transitive dependency → nothing is installed and `MISSING TARGET DEPENDENCY` names the reason.
-- Switch: DRV config `autoInstallMsTestLibraries` (default `true`); `false` keeps the HITL stop.
+- All-or-nothing: no `bcDvdRoot` / `bcCountry` (`aproda.site`), DVD unreachable, library or manifest unreadable, or an unknown transitive dependency → nothing is installed and `MISSING TARGET DEPENDENCY` names the reason.
+- Always on (no switch; D-52 addendum, D-56). The site source is `aldc.yaml → aproda.site` (`bcDvdRoot`, `bcCountry`); missing → `DRV_SITE_MISSING`.
 - Everything else (Aproda, third-party) follows the loop below.
 
 ## The full closed loop
@@ -47,7 +47,7 @@ Resolve and install in **tiers**, foundation-most first — apps within a tier s
 
 Use `Install-DeployRunVerifyResolvedDependency -Cfg $cfg -AppFile <confirmed path> -Name <name> -Version <version>` for each confirmed file — it publishes through the same chain on either adapter:
 
-- **Both adapters** — the same publish chain as the project's own apps: `altool publishapp` with the complete target bundle (schema mode from `fkhSyncMode`), falling back to the direct Dev Endpoint POST only on an invocation failure, then a state check (`IsInstalled`, `SyncState = Synced`). Fkh additionally verifies the container first and reads the state with `fkh getappinfo`; ASINST reads the state through the Management DLL (read only). The engine does not call `fkh publishapp`, `Publish-NAVApp` or `Install-NAVApp` for this.
+- **Both adapters** — the same publish chain as the project's own apps: `altool publishapp` with the complete target bundle (schema mode from `drv.syncMode`), falling back to the direct Dev Endpoint POST only on an invocation failure, then a state check (`IsInstalled`, `SyncState = Synced`). Fkh additionally verifies the container first and reads the state with `fkh getappinfo`; ASINST reads the state through the Management DLL (read only). The engine does not call `fkh publishapp`, `Publish-NAVApp` or `Install-NAVApp` for this.
 
 Do not hand-type these commands ad hoc — the function exists precisely so the mechanics stay tested and consistent across projects; only the file path and the decision to run it are human-supplied.
 

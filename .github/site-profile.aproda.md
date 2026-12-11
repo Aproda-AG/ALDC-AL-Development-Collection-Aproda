@@ -2,7 +2,7 @@
 
 > **Aproda ALDC layer — site profile.** Concrete, organization-wide infrastructure facts for Aproda BC/AL development. Referenced on demand by the Aproda skills (`skill-aproda-deploy-run-verify`, `skill-aproda-aldc`); **not** auto-loaded. Source of truth = the aproda-aldc fork; distributed into every project via the `.github/` subtree (see [`decisions.aproda.md`](decisions.aproda.md) D-6).
 >
-> These are **site/environment** facts (stable across projects). **Project-specific** values (instance name, company, app IDs) live in each project's `Test/deploy-run-verify.config.jsonc` + `launch.json` — never duplicate them here.
+> These are **site/environment** facts (stable across projects). **Project-specific** values (instance name, company, app IDs) live in each project's `launch.json`, `app.json` and the developer's `aldc.local.json` (target, company, sync mode; no DRV config file, D-56) — never duplicate them here.
 
 ## Topology
 
@@ -54,7 +54,7 @@ K:\59 Environments\_ms\<major>\<Country>.<major>.<minor>\
   …\<Country>.<major>.<minor>\Applications\TestFramework\TestRunner\Internal\
   ```
 - The 4 version-pinned client DLLs there: `Microsoft.Dynamics.Framework.UI.Client.dll`, `Newtonsoft.Json.dll`, `System.ServiceModel.Primitives.dll`, `Microsoft.Internal.AntiSSRF.dll` (optional).
-- Current site values: `bcDvdRoot = K:\59 Environments\_ms`, `bcCountry = CH`; highest BC 28 minor = `CH.28.2` (BC client `28.0.50938.0`).
+- Current site values (`aldc.yaml → aproda.site`, the single source, D-56): `bcDvdRoot = K:\59 Environments\_ms`, `bcCountry = CH`; highest BC 28 minor = `CH.28.2` (BC client `28.0.50938.0`).
 
 ### MS test-library `.app` sources on the DVD (deterministic)
 The Microsoft test-library `.app` packages needed to deploy a Test extension are also on the DVD under `…\<Country>.<major>.<minor>\Applications\`:

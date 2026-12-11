@@ -1,8 +1,8 @@
 ﻿<#
 .SYNOPSIS
   Aproda Deploy-Run-Verify engine — Build -> Deploy -> Run for AL BC (OnPrem NST via ASINST,
-  or an AKS container via Fkh). IMMUTABLE TEMPLATE. Do NOT edit per project; drive it via
-  deploy-run-verify.config.jsonc.
+  or an AKS container via Fkh). IMMUTABLE TEMPLATE. Do NOT edit per project; there is no config file
+  (D-56): everything is derived from the repository (app.json, launch.json, aldc.yaml, aldc.local.json).
   Derived from the proven Test/PowerShell/_Cycle.ps1 + _RunTests.ps1 (Audit Trail 26/26).
 .NOTES
     E-010 (D-53): one route chain per step for both adapters - altool CLI first, legacy route second
@@ -23,6 +23,10 @@ $Script:DeployRunVerifyAlToolInfo = $null
 $Script:DeployRunVerifyAlToolCaps = $null
 $Script:DeployRunVerifyPinnedLegacy = @{}
 $Script:DeployRunVerifyFallbacks = [System.Collections.Generic.List[string]]::new()
+$Script:DeployRunVerifyScanCache = @{}
+$Script:DeployRunVerifySessions = @{}
+$Script:DeployRunVerifyMgmtModules = @{}
+$Script:DeployRunVerifyBcVersions = @{}
 $Script:DeployRunVerifyRoutes = [ordered]@{
     Build  = [pscustomobject]@{ Route = 'n/a'; Reason = '' }
     Deploy = [pscustomobject]@{ Route = 'n/a'; Reason = '' }
@@ -52,7 +56,7 @@ catch {
 
 # Shared AL target library (E-010, D-53): the only source of the DRV target (aldc.local.json + launch.json).
 # Loaded content-based at module top level for the same scope reason as the Fkh store; a missing
-# sibling skill is reported when Resolve-DeployRunVerifyConfig runs, not at load.
+# sibling skill is reported when Resolve-DeployRunVerifyContext runs, not at load.
 $Script:DeployRunVerifyAlTargetLoadError = 'AL_MCP_SKILL_MISSING: cannot locate the engine dir to find skill-aproda-al-mcp. Set $env:APRODA_DEPLOY_RUN_VERIFY_MODULE to the AprodaDeployRunVerify.psm1 path.'
 try {
     $engineDirForAlTarget = $null
@@ -87,56 +91,312 @@ function Get-DeployRunVerifyAdapter {
 }
 
 # ---------------------------------------------------------------------------
-# Config resolution: merge deploy-run-verify.config.jsonc + the target selected in
-# aldc.local.json (resolved via launch.json) + each app.json. -BuildOnly lets a run without a
-# usable target continue with adapter 'none' (E-010 spec 5.2).
+# Error contract (E-010 Wave C §5): every engine-originated stop is one block - first line
+# 'CODE: summary', then Human / Agent / Diagnosis lines. One helper builds it.
 # ---------------------------------------------------------------------------
-function Resolve-DeployRunVerifyConfig {
+function Format-DeployRunVerifyErrorBlock {
+    param(
+        [Parameter(Mandatory)][string]$Code,
+        [Parameter(Mandatory)][string]$Summary,
+        [string]$Human = '',
+        [string]$Agent = '',
+        [string]$Diagnosis = ''
+    )
+    $lines = @("${Code}: $Summary")
+    if ($Human) { $lines += "  Human:     $Human" }
+    if ($Agent) { $lines += "  Agent:     $Agent" }
+    if ($Diagnosis) { $lines += "  Diagnosis: $Diagnosis" }
+    return ($lines -join [Environment]::NewLine)
+}
+
+function Stop-DeployRunVerifyError {
+    param(
+        [Parameter(Mandatory)][string]$Code,
+        [Parameter(Mandatory)][string]$Summary,
+        [string]$Human = '',
+        [string]$Agent = '',
+        [string]$Diagnosis = ''
+    )
+    throw (Format-DeployRunVerifyErrorBlock -Code $Code -Summary $Summary -Human $Human -Agent $Agent -Diagnosis $Diagnosis)
+}
+
+# ---------------------------------------------------------------------------
+# ONE bounded repository scan (P-11). Skips .git, .github\skills, .github\tools, .external, .alpackages,
+# node_modules, reparse points and nested git repositories; unreadable folders are collected for the diagnosis.
+# Results are memoized per run (Reset-DeployRunVerifyRunState), never on disk.
+# ---------------------------------------------------------------------------
+function Find-DeployRunVerifyFiles {
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string[]]$Patterns
+    )
+    $cacheKey = "$Root|" + ($Patterns -join ',')
+    if ($null -eq $Script:DeployRunVerifyScanCache) { $Script:DeployRunVerifyScanCache = @{} }
+    if ($Script:DeployRunVerifyScanCache.ContainsKey($cacheKey)) { return $Script:DeployRunVerifyScanCache[$cacheKey] }
+
+    $skipNames = @('.git', '.external', '.alpackages', 'node_modules')
+    $skipRelative = @('.github\skills', '.github\tools')
+    $files = [System.Collections.Generic.List[string]]::new()
+    $unreadable = [System.Collections.Generic.List[string]]::new()
+    $rootFull = [IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
+    $stack = [System.Collections.Generic.Stack[string]]::new()
+    $stack.Push($rootFull)
+    while ($stack.Count -gt 0) {
+        $dir = $stack.Pop()
+        $entries = $null
+        try { $entries = @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction Stop) }
+        catch { $unreadable.Add($dir); continue }
+        foreach ($entry in $entries) {
+            if ($entry.PSIsContainer) {
+                if ($entry.Name -in $skipNames) { continue }
+                if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+                $relative = $entry.FullName.Substring($rootFull.Length).TrimStart('\', '/')
+                if ($relative -in $skipRelative) { continue }
+                if (Test-Path -LiteralPath (Join-Path $entry.FullName '.git')) { continue }
+                $stack.Push($entry.FullName)
+            }
+            else {
+                foreach ($pattern in $Patterns) {
+                    if ($entry.Name -like $pattern) { $files.Add($entry.FullName); break }
+                }
+            }
+        }
+    }
+    $result = [pscustomobject]@{ Files = @($files | Sort-Object { $_.ToLowerInvariant() }); Unreadable = @($unreadable) }
+    $Script:DeployRunVerifyScanCache[$cacheKey] = $result
+    return $result
+}
+
+function Assert-DeployRunVerifyNoLegacyConfig {
+    param([Parameter(Mandatory)][string]$RepositoryRoot)
+    if ($env:APRODA_DEPLOY_RUN_VERIFY_CONFIG) {
+        Stop-DeployRunVerifyError -Code 'CONFIG_MIGRATION_REQUIRED' -Summary 'APRODA_DEPLOY_RUN_VERIFY_CONFIG is set, but the engine no longer uses a config file.' `
+            -Human 'Remove the APRODA_DEPLOY_RUN_VERIFY_CONFIG environment variable.' `
+            -Agent 'stop and ask the user to remove the variable; do not change environment variables yourself.' `
+            -Diagnosis "value: $($env:APRODA_DEPLOY_RUN_VERIFY_CONFIG)"
+    }
+    $scan = Find-DeployRunVerifyFiles -Root $RepositoryRoot -Patterns @('deploy-run-verify.config.jsonc', 'testloop.config.jsonc')
+    if ($scan.Files.Count -gt 0) {
+        Stop-DeployRunVerifyError -Code 'CONFIG_MIGRATION_REQUIRED' -Summary 'a retired Deploy-Run-Verify config file exists.' `
+            -Human 'Run Aproda ALDC: Apply Toolkit to Project (it migrates the settings and removes the file).' `
+            -Agent 'stop and ask the user to run Aproda ALDC: Apply Toolkit to Project; do not edit or delete the file yourself.' `
+            -Diagnosis ("files: " + ($scan.Files -join '; '))
+    }
+}
+
+function Get-DeployRunVerifyAppFileManifestInfo {
+    # Id + Version from the NavxManifest.xml inside a .app (40-byte header, then a zip); $null if unreadable.
+    param([Parameter(Mandatory)][string]$Path)
+    try {
+        Add-Type -AssemblyName System.IO.Compression -ErrorAction SilentlyContinue
+        $bytes = [IO.File]::ReadAllBytes($Path)
+        if ($bytes.Length -le 40) { return $null }
+        $stream = [IO.MemoryStream]::new($bytes, 40, $bytes.Length - 40)
+        $zip = [IO.Compression.ZipArchive]::new($stream)
+        try {
+            $entry = $zip.GetEntry('NavxManifest.xml')
+            if (-not $entry) { return $null }
+            $reader = [IO.StreamReader]::new($entry.Open())
+            try { $xml = [xml]($reader.ReadToEnd()) } finally { $reader.Dispose() }
+            $node = $xml.DocumentElement.SelectSingleNode("*[local-name()='App']")
+            if (-not $node) { return $null }
+            return [pscustomobject]@{ Id = [string]$node.GetAttribute('Id'); Version = [string]$node.GetAttribute('Version') }
+        }
+        finally { $zip.Dispose(); $stream.Dispose() }
+    }
+    catch { return $null }
+}
+
+function Select-DeployRunVerifyAppFile {
+    # The .app to publish is selected by app ID + version (the file name is not trusted).
+    param([Parameter(Mandatory)][string]$ProjectDir, [Parameter(Mandatory)][string]$Id, [Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$DefaultFile)
+    $candidates = @()
+    if (Test-Path -LiteralPath $DefaultFile -PathType Leaf) { $candidates += $DefaultFile }
+    $candidates += @(Get-ChildItem -LiteralPath $ProjectDir -Filter '*.app' -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -ne $DefaultFile } | Sort-Object Name | ForEach-Object { $_.FullName })
+    foreach ($candidate in $candidates) {
+        $info = Get-DeployRunVerifyAppFileManifestInfo -Path $candidate
+        if ($info -and $info.Id -ieq $Id -and $info.Version -eq $Version) { return $candidate }
+    }
+    return $DefaultFile
+}
+
+function Get-DeployRunVerifyApps {
+    # Apps = every app.json found by the bounded scan, topologically sorted by dependencies.
+    param([Parameter(Mandatory)][string]$RepositoryRoot)
+    $scan = Find-DeployRunVerifyFiles -Root $RepositoryRoot -Patterns @('app.json')
+    $unreadableText = if ($scan.Unreadable.Count -gt 0) { "; unreadable folders: " + ($scan.Unreadable -join ', ') } else { '' }
+    if ($scan.Files.Count -eq 0) {
+        Stop-DeployRunVerifyError -Code 'DRV_APPS_NONE' -Summary 'no app.json found under the repository root.' `
+            -Human 'Open the repository root that contains the AL project(s).' `
+            -Agent 'report; check that the working directory is inside the AL repository.' `
+            -Diagnosis "repository root: $RepositoryRoot$unreadableText"
+    }
+    $apps = [System.Collections.Generic.List[object]]::new()
+    foreach ($file in $scan.Files) {
+        $json = $null
+        try { $json = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json }
+        catch {
+            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "app.json is not valid JSON: $file" `
+                -Human 'Fix the app.json.' -Agent 'report; do not guess app metadata.' -Diagnosis $_.Exception.Message
+        }
+        foreach ($required in 'id', 'name', 'version', 'publisher') {
+            if (-not $json.PSObject.Properties[$required] -or [string]::IsNullOrWhiteSpace([string]$json.$required)) {
+                Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "app.json misses '$required': $file" `
+                    -Human 'Fix the app.json.' -Agent 'report; do not guess app metadata.' -Diagnosis "file: $file"
+            }
+        }
+        $dependencyIds = @()
+        if ($json.PSObject.Properties['dependencies']) {
+            foreach ($dependency in @($json.dependencies)) {
+                $depId = if ($dependency.PSObject.Properties['id']) { $dependency.id } elseif ($dependency.PSObject.Properties['appId']) { $dependency.appId } else { $null }
+                if ($depId) { $dependencyIds += ([string]$depId).ToLowerInvariant() }
+            }
+        }
+        $projectDir = Split-Path -Parent $file
+        $defaultFile = Join-Path $projectDir ("{0}_{1}_{2}.app" -f $json.publisher, $json.name, $json.version)
+        $apps.Add([pscustomobject]@{
+                ProjectDir   = "$projectDir"
+                Name         = [string]$json.name
+                Version      = [string]$json.version
+                Publisher    = [string]$json.publisher
+                Id           = [string]$json.id
+                IdRanges     = $json.idRanges
+                Dependencies = @($dependencyIds)
+                AppFile      = Select-DeployRunVerifyAppFile -ProjectDir $projectDir -Id ([string]$json.id) -Version ([string]$json.version) -DefaultFile $defaultFile
+            })
+    }
+    $duplicates = @($apps | Group-Object { $_.Id.ToLowerInvariant() } | Where-Object { $_.Count -gt 1 })
+    if ($duplicates.Count -gt 0) {
+        Stop-DeployRunVerifyError -Code 'DRV_APPS_DUPLICATE_ID' -Summary 'several app.json files declare the same app id.' `
+            -Human 'Give each app a unique id (or remove the copied project).' `
+            -Agent 'report; do not delete or edit the projects yourself.' `
+            -Diagnosis (($duplicates | ForEach-Object { "$($_.Name): " + (($_.Group | ForEach-Object { $_.ProjectDir }) -join ' | ') }) -join '; ')
+    }
+
+    # Kahn's algorithm, stable by project path; dependencies on apps outside the repository are ignored.
+    $remaining = [System.Collections.Generic.List[object]]::new()
+    foreach ($app in $apps) { $remaining.Add($app) }
+    $ids = @{}
+    foreach ($app in $apps) { $ids[$app.Id.ToLowerInvariant()] = $true }
+    $ordered = [System.Collections.Generic.List[object]]::new()
+    $placed = @{}
+    while ($remaining.Count -gt 0) {
+        $next = $null
+        foreach ($app in $remaining) {
+            $open = @($app.Dependencies | Where-Object { $ids.ContainsKey($_) -and $_ -ne $app.Id.ToLowerInvariant() -and -not $placed.ContainsKey($_) })
+            if ($open.Count -eq 0) { $next = $app; break }
+        }
+        if ($null -eq $next) {
+            Stop-DeployRunVerifyError -Code 'DRV_APPS_CYCLE' -Summary 'the app dependencies form a cycle.' `
+                -Human 'Break the circular dependency between the apps.' `
+                -Agent 'report; do not edit app.json files yourself.' `
+                -Diagnosis ("apps in the cycle: " + (($remaining | ForEach-Object { $_.Name }) -join ', '))
+        }
+        $ordered.Add($next); $placed[$next.Id.ToLowerInvariant()] = $true; [void]$remaining.Remove($next)
+    }
+    return @($ordered)
+}
+
+function Get-DeployRunVerifyTestApps {
+    # Apps that contain a codeunit with Subtype = Test, in dependency order, each with its codeunit range
+    # (first idRange of the app). The caller runs only the LAST one (DEC-C7).
+    param([Parameter(Mandatory)][object[]]$Apps)
+    $result = [System.Collections.Generic.List[object]]::new()
+    foreach ($app in $Apps) {
+        $isTestApp = $false
+        $scan = Find-DeployRunVerifyFiles -Root $app.ProjectDir -Patterns @('*.al')
+        foreach ($file in $scan.Files) {
+            if ($file.Substring($app.ProjectDir.Length) -match '(^|[\\/])\.(snapshots|output)([\\/]|$)') { continue }
+            $content = Get-Content -LiteralPath $file -Raw -ErrorAction SilentlyContinue
+            if ([string]::IsNullOrEmpty($content)) { continue }
+            if ($content -match '(?im)^\s*codeunit\s+\d+\s' -and $content -match '(?i)\bSubtype\s*=\s*Test\s*;') { $isTestApp = $true; break }
+        }
+        if (-not $isTestApp) { continue }
+        $range = $app.IdRanges | Select-Object -First 1
+        if (-not $range) {
+            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "test app '$($app.Name)' has no idRanges in app.json." `
+                -Human 'Add an idRanges entry to the test app.json.' -Agent 'report; do not edit app.json yourself.' -Diagnosis "project: $($app.ProjectDir)"
+        }
+        $result.Add([pscustomobject]@{ App = $app; Range = ("{0}..{1}" -f $range.from, $range.to) })
+    }
+    return @($result)
+}
+
+function Get-DeployRunVerifySite {
+    # Aproda-wide site facts from aldc.yaml (aproda.site, D-56). Missing values stay empty; the consumer
+    # raises DRV_SITE_MISSING only when it really needs them (runner / MS test-library provisioning).
+    param([Parameter(Mandatory)][string]$RepositoryRoot)
+    $site = [pscustomobject]@{ BcDvdRoot = ''; BcCountry = '' }
+    foreach ($candidate in @((Join-Path (Join-Path $RepositoryRoot '.github') 'aldc.yaml'), (Join-Path $RepositoryRoot 'aldc.yaml'))) {
+        if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+        $inAproda = $false; $inSite = $false
+        foreach ($line in (Get-Content -LiteralPath $candidate)) {
+            if ($line -match '^\S') { $inAproda = ($line -match '^aproda:\s*(#.*)?$'); $inSite = $false; continue }
+            if (-not $inAproda) { continue }
+            if ($line -match '^  site:\s*(#.*)?$') { $inSite = $true; continue }
+            if ($line -match '^  \S') { $inSite = $false; continue }
+            if ($inSite -and $line -match '^\s+bcDvdRoot:\s*"((?:[^"\\]|\\.)*)"') { $site.BcDvdRoot = ($Matches[1] -replace '\\(.)', '$1') }
+            if ($inSite -and $line -match '^\s+bcCountry:\s*"((?:[^"\\]|\\.)*)"') { $site.BcCountry = ($Matches[1] -replace '\\(.)', '$1') }
+        }
+        if ($site.BcDvdRoot -or $site.BcCountry) { break }
+    }
+    return $site
+}
+
+function Assert-DeployRunVerifySite {
+    param([Parameter(Mandatory)]$Cfg, [Parameter(Mandatory)][string]$Need)
+    if ([string]::IsNullOrWhiteSpace($Cfg.bcDvdRoot) -or [string]::IsNullOrWhiteSpace($Cfg.bcCountry)) {
+        Stop-DeployRunVerifyError -Code 'DRV_SITE_MISSING' -Summary "aldc.yaml has no aproda.site.bcDvdRoot / bcCountry, needed for $Need." `
+            -Human 'Run Aproda ALDC: Apply Toolkit to Project to refresh aldc.yaml, or add the aproda.site block (bcDvdRoot, bcCountry).' `
+            -Agent 'stop and ask the user; do not invent a DVD path.' `
+            -Diagnosis "bcDvdRoot='$($Cfg.bcDvdRoot)'; bcCountry='$($Cfg.bcCountry)'"
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Context resolution (E-010 Wave C, D-56): there is no config file. Every value is derived from the
+# repository (app.json, launch.json), read from its single owner (aldc.yaml aproda.site, aldc.local.json
+# target + drv) or is an engine constant. Expensive derivations (bcVersion, management modules, remote
+# session) are lazy and memoized per run (see Get-DeployRunVerifyBcVersion / Get-DeployRunVerifyMgmtModules);
+# -Mode decides what is derived up front (buildonly: apps + compiler only, never a server or the company).
+# ---------------------------------------------------------------------------
+function Resolve-DeployRunVerifyContext {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$ConfigPath, [switch]$BuildOnly)
-
-    if (-not (Test-Path $ConfigPath)) { throw "Config not found: $ConfigPath" }
-    # Convert-Path drops the Microsoft.PowerShell.Core\FileSystem:: provider prefix.
-    $cfgFile = Convert-Path -LiteralPath $ConfigPath
-    $cfgDir = Split-Path -Parent $cfgFile
-
-    # Strip // and /* */ comments, then parse. Lookbehind keeps URL '://' intact.
-    $raw = Get-Content $ConfigPath -Raw
-    $raw = [regex]::Replace($raw, '(?m)(?<!:)//.*?$', '')
-    $raw = [regex]::Replace($raw, '(?s)/\*.*?\*/', '')
-    $cfg = $raw | ConvertFrom-Json
-
-    # --- Migration check: the target moved to aldc.local.json (E-010, D-53). fkhSyncMode is NOT a target key. ---
-    $migrationRequired = @()
-    $migrationObsolete = @()
-    foreach ($key in @('launchConfig', 'server', 'serverInstance', 'tenant', 'scheme', 'authentication')) {
-        $property = $cfg.PSObject.Properties[$key]
-        if ($null -eq $property) { continue }
-        $value = $property.Value
-        if ($null -eq $value -or ($value -is [string] -and [string]::IsNullOrWhiteSpace($value)) -or ($value -is [bool] -and -not $value)) { $migrationObsolete += $key }
-        else { $migrationRequired += $key }
-    }
-    if ($migrationRequired.Count -gt 0) {
-        throw ("CONFIG_MIGRATION_REQUIRED: $($migrationRequired -join ',')" + [Environment]::NewLine +
-            "Target selection moved to aldc.local.json (E-010). Move the value there (Set-AprodaAlLocalSelection) and delete these lines from $cfgFile.")
-    }
-    if ($migrationObsolete.Count -gt 0) {
-        Write-Warning "CONFIG_OBSOLETE_KEY: $($migrationObsolete -join ',') (empty) in $cfgFile - delete these lines in the next commit."
-    }
-
-    # --- Target from aldc.local.json + launch.json (library: skill-aproda-al-mcp) ---
+    param(
+        [Parameter(Mandatory)][string]$RepositoryRoot,
+        [ValidateSet('full', 'buildonly', 'skipbuild', 'runonly')][string]$Mode = 'full'
+    )
     if (-not (Get-Command Get-AprodaAlLocalSelection -ErrorAction SilentlyContinue)) {
         if ($Script:DeployRunVerifyAlTargetLoadError) { throw $Script:DeployRunVerifyAlTargetLoadError }
         throw 'AL_MCP_SKILL_MISSING: the AL target library (skill-aproda-al-mcp) is not loaded.'
     }
-    $repoRoot = $null
-    $repoRootError = $null
-    try { $repoRoot = Get-AprodaAlRepositoryRoot -StartPath $cfgDir }
-    catch { $repoRootError = $_.Exception.Message }
-    if ($repoRootError -and -not $BuildOnly) { throw $repoRootError }
+    Assert-DeployRunVerifyNoLegacyConfig -RepositoryRoot (Convert-Path -LiteralPath $RepositoryRoot)
+    $repoRoot = [string](Convert-Path -LiteralPath $RepositoryRoot)
+    $BuildOnly = ($Mode -eq 'buildonly')
+    $needsTests = ($Mode -ne 'buildonly')
 
-    $selection = $null
-    if ($repoRoot) { $selection = Get-AprodaAlLocalSelection -RepositoryRoot $repoRoot }
+    # Project facts: apps (dependency order) from app.json; nothing is read from a config file (D-56).
+    $apps = @(Get-DeployRunVerifyApps -RepositoryRoot $repoRoot)
+    $cfg = [pscustomobject]@{
+        repositoryRoot             = $repoRoot
+        mode                       = $Mode
+        apps                       = $apps
+        runTimeoutMs               = 900000
+        onServiceUnavailable       = 'warn-buildonly'
+        autoInstallMsTestLibraries = $true
+        testSuite                  = 'DEFAULT'
+        companyName                = ''
+        syncMode                   = 'Add'
+        bcDvdRoot                  = ''
+        bcCountry                  = ''
+        testApp                    = $null
+        testExtensionId            = $null
+        testCodeunitRange          = ''
+        runnerDirFull              = $null
+    }
+
+    $selection = Get-AprodaAlLocalSelection -RepositoryRoot $repoRoot
     $targetReady = $false
     if ($selection -and $selection.State -eq 'configured') {
         $blocking = @($selection.Issues)
@@ -199,11 +459,27 @@ function Resolve-DeployRunVerifyConfig {
     }
     $cfg | Add-Member glueDir "$glueDir" -Force
 
+    # --- Developer choices (aldc.local.json drv) and site facts (aldc.yaml aproda.site): test modes only ---
+    if ($needsTests) {
+        $drv = Get-AprodaAlLocalDrv -RepositoryRoot $repoRoot
+        # Schema mode for BOTH adapters and both publish routes (D-39): Add -> Synchronize / synchronize,
+        # ForceSync -> ForceSync / forcesync (destructive schema change; the agent informs the user briefly).
+        $cfg.syncMode = [string]$drv.SyncMode
+        if ([string]::IsNullOrWhiteSpace([string]$drv.CompanyName)) {
+            Stop-DeployRunVerifyError -Code 'DRV_COMPANY_MISSING' -Summary 'no company is stored for the test run (aldc.local.json drv.companyName).' `
+                -Human 'Answer the agent''s question which company the tests run in.' `
+                -Agent 'ask the user for the company (offer the companies of the target if you can list them), store it with Set-AprodaAlLocalDrv -CompanyName, then rerun with runonly if the apps were already published in this run, otherwise rerun the same mode.' `
+                -Diagnosis "repository root: $repoRoot; mode: $Mode"
+        }
+        $cfg.companyName = [string]$drv.CompanyName
+        $site = Get-DeployRunVerifySite -RepositoryRoot $repoRoot
+        $cfg.bcDvdRoot = $site.BcDvdRoot
+        $cfg.bcCountry = $site.BcCountry
+    }
+
     # --- ServiceUrl (web client; scheme follows the adapter — http for ASINST/NST, https
     # for Fkh/AKS) ---
-    # Company is required for a deterministic headless run; if set, pin it into the URL
-    # (proven shape: /cs?tenant=<t>&company=<c>). Empty company falls back to /cs/.
-    if (-not ($cfg.PSObject.Properties.Name -contains 'companyName')) { $cfg | Add-Member companyName '' -Force }
+    # The company is pinned into the URL (proven shape: /cs?tenant=<t>&company=<c>).
     if ($cfg.adapter -eq 'none') {
         $cfg | Add-Member serviceUrl $null -Force
     }
@@ -216,65 +492,29 @@ function Resolve-DeployRunVerifyConfig {
 
     # alc.exe is resolved lazily by Resolve-DeployRunVerifyAlcPath (legacy build route only).
 
-    # --- Resolve apps in dependency order ---
-    if (-not $cfg.appsInOrder -or @($cfg.appsInOrder).Count -eq 0) { throw "appsInOrder is required (project dirs, dependency order, test app last)." }
-    $apps = foreach ($rel in $cfg.appsInOrder) {
-        $proj = Convert-Path -LiteralPath (Join-Path $cfgDir $rel)
-        $aj = Get-Content (Join-Path $proj 'app.json') -Raw | ConvertFrom-Json
-        [pscustomobject]@{
-            ProjectDir = "$proj"
-            Name       = $aj.name
-            Version    = $aj.version
-            Publisher  = $aj.publisher
-            Id         = $aj.id
-            IdRanges   = $aj.idRanges
-            AppFile    = Join-Path $proj ("{0}_{1}_{2}.app" -f $aj.publisher, $aj.name, $aj.version)
+    # --- Test app (last test app in dependency order, DEC-C7) + codeunit range ---
+    if ($needsTests) {
+        $testApps = @(Get-DeployRunVerifyTestApps -Apps $apps)
+        if ($testApps.Count -eq 0) {
+            Stop-DeployRunVerifyError -Code 'DRV_TESTAPP_NONE' -Summary 'no app contains a codeunit with Subtype = Test.' `
+                -Human 'Add a test app, or run buildonly.' `
+                -Agent 'report; run buildonly only if the user asked for a build.' `
+                -Diagnosis ("apps scanned: " + (($apps | ForEach-Object { $_.Name }) -join ', '))
         }
+        $testApp = $testApps[-1].App
+        if ($testApps.Count -gt 1) {
+            $untested = @($testApps | Select-Object -First ($testApps.Count - 1) | ForEach-Object { $_.App.Name })
+            Write-Host "DRV_TESTAPP_MULTIPLE: $($testApps.Count) test apps found; only the last one in dependency order ($($testApp.Name)) is tested."
+            Write-Host "  Human:     Only the last test app was tested; run the others with the AL extension if needed."
+            Write-Host "  Agent:     report the untested apps in the summary; do not claim they passed."
+            Write-Host "  Diagnosis: not tested: $($untested -join ', ')"
+        }
+        $cfg.testApp = $testApp
+        $cfg.testExtensionId = $testApp.Id
+        $cfg.testCodeunitRange = [string]$testApps[-1].Range
+        # P-6: the runner base is a constant folder of the test app that is run; the actual runner is a <major.minor> subfolder.
+        $cfg.runnerDirFull = Join-Path $testApp.ProjectDir 'PowerShell\_runner'
     }
-    $cfg | Add-Member apps $apps -Force
-    $testApp = $apps[-1]
-
-    # Schema mode for BOTH adapters and both publish routes (D-39): Add -> Synchronize / synchronize,
-    # ForceSync -> ForceSync / forcesync (destructive schema change; the agent informs the user briefly).
-    if (-not ($cfg.PSObject.Properties.Name -contains 'fkhSyncMode') -or [string]::IsNullOrWhiteSpace($cfg.fkhSyncMode)) {
-        $cfg | Add-Member fkhSyncMode 'Add' -Force
-    }
-    if ($cfg.fkhSyncMode -notin @('Add', 'ForceSync')) {
-        throw "fkhSyncMode must be 'Add' or 'ForceSync'."
-    }
-
-    # --- Test extension id + codeunit range ---
-    $cfg | Add-Member testExtensionId $testApp.Id -Force
-    if ([string]::IsNullOrWhiteSpace($cfg.testCodeunitRange)) {
-        $r = $testApp.IdRanges | Select-Object -First 1
-        if ($r) { $cfg.testCodeunitRange = ("{0}..{1}" -f $r.from, $r.to) } else { throw "testCodeunitRange unresolved." }
-    }
-    # Optional explicit BC platform version override (e.g. "28.0"); empty = derive from live server.
-    if (-not ($cfg.PSObject.Properties.Name -contains 'bcVersion')) { $cfg | Add-Member bcVersion '' -Force }
-    # Source folder holding the 4 version-pinned BC client DLLs (Client, AntiSSRF, Newtonsoft,
-    # ServiceModel.Primitives) — the BC Service folder works (next to the Server .exe), e.g.
-    # "\\apd-svw-nst05\D$\28\<inst>\Service". Used by Initialize-DeployRunVerifyRunner to materialize
-    # _runner/<ver>/ on demand.
-    if (-not ($cfg.PSObject.Properties.Name -contains 'runnerClientSource')) { $cfg | Add-Member runnerClientSource '' -Force }
-    # When the runner source lives ON the (remote) BC server and is only reachable via remote PS
-    # (admin shares blocked) — same topology as deploy's mgmtDllPath — set this true and point
-    # runnerClientSource at a SERVER-SIDE path (e.g. "D:\28\<inst>\Service"). DLLs are pulled
-    # via Copy-Item -FromSession. Default false = treat runnerClientSource as a local/UNC path.
-    if (-not ($cfg.PSObject.Properties.Name -contains 'runnerClientFromServer')) { $cfg | Add-Member runnerClientFromServer $false -Force }
-    # PREFERRED (Aproda): derive runnerClientSource from the BC product-DVD share instead of
-    # hardcoding it. The 4 client DLLs live deterministically under the MS TestRunner folder:
-    #   <bcDvdRoot>\<major>\<bcCountry>.<major>.<minor>\Applications\TestFramework\TestRunner\Internal
-    # e.g. K:\59 Environments\_ms\28\CH.28.2\Applications\TestFramework\TestRunner\Internal.
-    # Set bcDvdRoot (+ bcCountry) once per site; the engine globs the highest minor for <major>.
-    # An explicit runnerClientSource always wins over this derivation.
-    if (-not ($cfg.PSObject.Properties.Name -contains 'bcDvdRoot')) { $cfg | Add-Member bcDvdRoot '' -Force }
-    if (-not ($cfg.PSObject.Properties.Name -contains 'bcCountry')) { $cfg | Add-Member bcCountry '' -Force }
-    # Missing Microsoft test libraries are installed from the same DVD before the first publish (D-52 addendum).
-    if (-not ($cfg.PSObject.Properties.Name -contains 'autoInstallMsTestLibraries')) { $cfg | Add-Member autoInstallMsTestLibraries $true -Force }
-    # runnerDirFull is the BASE folder; the actual runner is a version subfolder (see Resolve-DeployRunVerifyRunner).
-    $runnerBase = Join-Path $cfgDir $cfg.runnerDir
-    if (-not (Test-Path $runnerBase)) { New-Item -ItemType Directory $runnerBase -Force | Out-Null }
-    $cfg | Add-Member runnerDirFull (Convert-Path -LiteralPath $runnerBase) -Force
     return $cfg
 }
 
@@ -305,25 +545,128 @@ function Get-DeployRunVerifyRunnerVersion {
     return (Get-Item $dll).VersionInfo.ProductVersion
 }
 
+# ---------------------------------------------------------------------------
+# ASINST remote access (D-56, Q-29): ONE session per server and run; the management modules are derived
+# inside that session from the BC service (never configured). Every remote block imports the whole list.
+# ---------------------------------------------------------------------------
+function Get-DeployRunVerifySession {
+    param([Parameter(Mandatory)]$Cfg)
+    if ($null -eq $Script:DeployRunVerifySessions) { $Script:DeployRunVerifySessions = @{} }
+    $key = [string]$Cfg.server
+    if ($Script:DeployRunVerifySessions.ContainsKey($key)) { return $Script:DeployRunVerifySessions[$key] }
+    try { $session = New-PSSession -ComputerName $Cfg.server -ErrorAction Stop }
+    catch {
+        Stop-DeployRunVerifyError -Code 'DRV_REMOTE_DENIED' -Summary "cannot open a remote PowerShell session to $($Cfg.server)." `
+            -Human 'Check that Remote PowerShell is allowed from this machine to the server (firewall, WinRM, permissions).' `
+            -Agent 'report; do not retry blindly and do not change remoting settings.' `
+            -Diagnosis (ConvertTo-DeployRunVerifyRedactedText $_.Exception.Message)
+    }
+    $Script:DeployRunVerifySessions[$key] = $session
+    return $session
+}
+
+function Close-DeployRunVerifySessions {
+    if ($Script:DeployRunVerifySessions) {
+        foreach ($session in @($Script:DeployRunVerifySessions.Values)) {
+            try { Remove-PSSession $session -ErrorAction Stop } catch { $null = $_ }
+        }
+    }
+    $Script:DeployRunVerifySessions = @{}
+}
+
+# Runs INSIDE the remote session (also callable locally in tests with shadowed Get-CimInstance / Test-Path).
+$Script:DeployRunVerifyMgmtProbe = {
+    param($instance)
+    $serviceName = 'MicrosoftDynamicsNavServer$' + $instance
+    $service = Get-CimInstance -ClassName Win32_Service -Filter ("Name='" + $serviceName + "'") -ErrorAction SilentlyContinue
+    if (-not $service) { return [pscustomobject]@{ Modules = @(); Probed = @("service $serviceName not found") } }
+    $pathName = [string]$service.PathName
+    $exe = if ($pathName -match '^\s*"([^"]+)"') { $Matches[1] } else { ($pathName.Trim() -split '\s+')[0] }
+    $serviceDir = Split-Path -Parent $exe
+    $rule1 = Join-Path $serviceDir 'Management\Microsoft.Dynamics.Nav.Management.dll'
+    if (Test-Path -LiteralPath $rule1) { return [pscustomobject]@{ Modules = @($rule1); Probed = @($rule1) } }
+    $rule2 = @((Join-Path $serviceDir 'Admin\Microsoft.BusinessCentral.Management.psd1'), (Join-Path $serviceDir 'Admin\Microsoft.BusinessCentral.Apps.Management.psd1'))
+    $missing = @($rule2 | Where-Object { -not (Test-Path -LiteralPath $_) })
+    if ($missing.Count -eq 0) { return [pscustomobject]@{ Modules = $rule2; Probed = @($rule1) + $rule2 } }
+    return [pscustomobject]@{ Modules = @(); Probed = @($rule1) + $rule2 }
+}
+
+function Get-DeployRunVerifyMgmtModules {
+    param([Parameter(Mandatory)]$Cfg)
+    if ($null -eq $Script:DeployRunVerifyMgmtModules) { $Script:DeployRunVerifyMgmtModules = @{} }
+    $key = "$($Cfg.server)|$($Cfg.serverInstance)"
+    if ($Script:DeployRunVerifyMgmtModules.ContainsKey($key)) { return $Script:DeployRunVerifyMgmtModules[$key] }
+    $session = Get-DeployRunVerifySession -Cfg $Cfg
+    try { $probe = Invoke-Command -Session $session -ScriptBlock $Script:DeployRunVerifyMgmtProbe -ArgumentList $Cfg.serverInstance -ErrorAction Stop }
+    catch {
+        Stop-DeployRunVerifyError -Code 'DRV_REMOTE_DENIED' -Summary "the remote session to $($Cfg.server) failed while locating the BC management modules." `
+            -Human 'Check that Remote PowerShell is allowed and the account may read the BC service.' `
+            -Agent 'report; do not retry blindly.' -Diagnosis (ConvertTo-DeployRunVerifyRedactedText $_.Exception.Message)
+    }
+    $modules = @($probe.Modules | Where-Object { $_ })
+    if ($modules.Count -eq 0) {
+        Stop-DeployRunVerifyError -Code 'DRV_MGMTDLL_NOT_FOUND' -Summary "no BC management module found for instance $($Cfg.serverInstance) on $($Cfg.server)." `
+            -Human 'Check that the BC service of this instance exists on the server and ships its management module.' `
+            -Agent 'report; do not look for the module elsewhere or install one.' `
+            -Diagnosis ("probed: " + (@($probe.Probed) -join '; '))
+    }
+    $Script:DeployRunVerifyMgmtModules[$key] = $modules
+    return $modules
+}
+
+function Invoke-DeployRunVerifyRemote {
+    # The remote block receives the module list as its FIRST argument and must import every module of it.
+    param([Parameter(Mandatory)]$Cfg, [Parameter(Mandatory)][scriptblock]$ScriptBlock, [object[]]$ArgumentList = @())
+    $modules = Get-DeployRunVerifyMgmtModules -Cfg $Cfg
+    $session = Get-DeployRunVerifySession -Cfg $Cfg
+    return (Invoke-Command -Session $session -ScriptBlock $ScriptBlock -ArgumentList (@(, [string[]]$modules) + $ArgumentList))
+}
+
 function Get-DeployRunVerifyServerVersion {
-    # Live BC platform version via a short remote session (or $null if unreachable).
-    # Fkh/AKS targets have no Remote-PS/Management-DLL surface — rely on config bcVersion.
+    # Live BC platform version via the remote session ($null if it cannot be read). DRV_* stops propagate.
+    # Fkh/AKS targets have no Remote-PS surface — their version comes from the container image.
     param([Parameter(Mandatory)]$Cfg)
     if ($Cfg.adapter -eq 'Fkh') { return $null }
-    if ([string]::IsNullOrWhiteSpace($Cfg.mgmtDllPath)) { return $null }
     try {
-        $session = New-PSSession -ComputerName $Cfg.server -ErrorAction Stop
-        try {
-            $v = Invoke-Command -Session $session -ScriptBlock {
-                param($mgmt, $si)
-                Import-Module $mgmt -ErrorAction Stop
-                (Get-NAVServerInstance -ServerInstance $si).Version
-            } -ArgumentList $Cfg.mgmtDllPath, $Cfg.serverInstance
-            return [string]$v
+        $v = Invoke-DeployRunVerifyRemote -Cfg $Cfg -ArgumentList @($Cfg.serverInstance) -ScriptBlock {
+            param($mods, $si)
+            foreach ($m in $mods) { Import-Module $m -ErrorAction Stop }
+            (Get-NAVServerInstance -ServerInstance $si).Version
         }
-        finally { Remove-PSSession $session }
+        return [string]$v
     }
-    catch { return $null }
+    catch {
+        if ($_.Exception.Message -match '^DRV_[A-Z_]+:') { throw }
+        return $null
+    }
+}
+
+function Get-DeployRunVerifyBcVersion {
+    # Target platform version, derived lazily and memoized per run: Fkh = image tag of the resolved container
+    # (Q-30), ASINST = Get-NAVServerInstance in the remote session. Unknown -> DRV_BCVERSION_UNKNOWN.
+    param([Parameter(Mandatory)]$Cfg)
+    if ($null -eq $Script:DeployRunVerifyBcVersions) { $Script:DeployRunVerifyBcVersions = @{} }
+    $key = "$($Cfg.adapter)|$($Cfg.server)|$($Cfg.serverInstance)"
+    if ($Script:DeployRunVerifyBcVersions.ContainsKey($key)) { return $Script:DeployRunVerifyBcVersions[$key] }
+    $version = $null
+    $evidence = ''
+    if ($Cfg.adapter -eq 'Fkh') {
+        $container = Resolve-DeployRunVerifyFkhContainer -Cfg $Cfg -BackendUrl (Get-DeployRunVerifyFkhBackendUrl)
+        $image = [string](Get-DeployRunVerifyProperty -Object $container -Name 'image' -Default '')
+        $evidence = "image: '$image'"
+        if ($image -match '-(?<v>\d+\.\d+\.\d+\.\d+)-') { $version = $Matches['v'] }
+    }
+    else {
+        $version = Get-DeployRunVerifyServerVersion -Cfg $Cfg
+        $evidence = "server $($Cfg.server), instance $($Cfg.serverInstance): Get-NAVServerInstance returned no version"
+    }
+    if ([string]::IsNullOrWhiteSpace($version)) {
+        Stop-DeployRunVerifyError -Code 'DRV_BCVERSION_UNKNOWN' -Summary 'the BC platform version of the target cannot be determined.' `
+            -Human 'Check that the target is up and reachable.' `
+            -Agent 'report; do not guess a version.' -Diagnosis $evidence
+    }
+    $Script:DeployRunVerifyBcVersions[$key] = [string]$version
+    return [string]$version
 }
 
 function Resolve-DeployRunVerifyRunner {
@@ -332,13 +675,9 @@ function Resolve-DeployRunVerifyRunner {
     param([Parameter(Mandatory)]$Cfg)
     $base = $Cfg.runnerDirFull
 
-    # Target BC version: explicit config override > live server > (none = trust whatever DLL is present).
-    $targetFull = $Cfg.bcVersion
+    # Target BC version: derived from the target (Fkh image / ASINST server).
+    $targetFull = Get-DeployRunVerifyBcVersion -Cfg $Cfg
     $target = ConvertTo-DeployRunVerifyMajorMinor $targetFull
-    if (-not $target) {
-        $targetFull = Get-DeployRunVerifyServerVersion -Cfg $Cfg
-        $target = ConvertTo-DeployRunVerifyMajorMinor $targetFull
-    }
 
     # Candidates: versioned subfolder first, then flat base (legacy).
     $candidates = @()
@@ -396,52 +735,10 @@ function New-DeployRunVerifyRunner {
 }
 
 # ---------------------------------------------------------------------------
-# Pull the 4 version-pinned client DLLs from a SERVER-SIDE folder via a remote PS
-# session (same topology as deploy's mgmtDllPath: local VS Code, remote BC, admin
-# shares blocked but remote-PSH works). Materializes into <runnerBase>/<target>/.
-# ---------------------------------------------------------------------------
-function Copy-DeployRunVerifyRunnerFromServer {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$RunnerBase,
-        [Parameter(Mandatory)][string]$TargetVersion,
-        [Parameter(Mandatory)][string]$Server,
-        [Parameter(Mandatory)][string]$ServerSidePath   # e.g. D:\28\<inst>\Service
-    )
-    $tv = ConvertTo-DeployRunVerifyMajorMinor $TargetVersion
-    if (-not $tv) { throw "TargetVersion '$TargetVersion' is not a major.minor version." }
-    $dest = Join-Path $RunnerBase $tv
-    New-Item -ItemType Directory $dest -Force | Out-Null
-
-    $dlls = 'Microsoft.Dynamics.Framework.UI.Client.dll', 'Microsoft.Internal.AntiSSRF.dll',
-    'Newtonsoft.Json.dll', 'System.ServiceModel.Primitives.dll'
-    $session = New-PSSession -ComputerName $Server
-    try {
-        $present = Invoke-Command -Session $session -ScriptBlock {
-            param($base, $names)
-            $names | Where-Object { Test-Path (Join-Path $base $_) }
-        } -ArgumentList $ServerSidePath, $dlls
-        foreach ($d in $dlls) {
-            if ($present -notcontains $d) {
-                if ($d -eq 'Microsoft.Internal.AntiSSRF.dll') { Write-Warning "Optional DLL not on server: $d (continuing)"; continue }
-                throw "DLL not found on server '$Server' under '$ServerSidePath': $d"
-            }
-            Copy-Item -Path (Join-Path $ServerSidePath $d) -Destination (Join-Path $dest $d) -FromSession $session -Force
-        }
-    }
-    finally { Remove-PSSession $session }
-    $rv = Get-DeployRunVerifyRunnerVersion -Dir $dest
-    Write-Host "Runner materialized (from server '$Server') at '$dest' (BC client $rv)."
-    return $dest
-}
-
-# ---------------------------------------------------------------------------
-# Resolve the client-DLL source folder. Precedence:
-#   1) explicit runnerClientSource (local/UNC or server-side) — always wins.
-#   2) derived from the BC product-DVD share (bcDvdRoot + bcCountry + major):
+# Resolve the client-DLL source folder from the BC product-DVD share (aproda.site bcDvdRoot + bcCountry + major):
 #      <bcDvdRoot>\<major>\<bcCountry>.<major>.<minor>\Applications\TestFramework\TestRunner\Internal
-#      The highest available <minor> that actually carries the 4 DLLs is chosen.
-# Returns $null when neither is configured/resolvable (caller decides how to fail).
+# The highest available <minor> that actually carries the 4 DLLs is chosen. Site values missing -> DRV_SITE_MISSING.
+# Returns $null when the DVD folders do not carry the DLLs (caller decides how to fail).
 # ---------------------------------------------------------------------------
 function Resolve-DeployRunVerifyClientSource {
     [CmdletBinding()]
@@ -449,8 +746,7 @@ function Resolve-DeployRunVerifyClientSource {
         [Parameter(Mandatory)]$Cfg,
         [string]$Target   # major.minor of the target BC platform (for the <major> segment)
     )
-    if (-not [string]::IsNullOrWhiteSpace($Cfg.runnerClientSource)) { return $Cfg.runnerClientSource }
-    if ([string]::IsNullOrWhiteSpace($Cfg.bcDvdRoot) -or [string]::IsNullOrWhiteSpace($Cfg.bcCountry)) { return $null }
+    Assert-DeployRunVerifySite -Cfg $Cfg -Need 'the runner client DLLs'
     if ([string]::IsNullOrWhiteSpace($Target)) { return $null }
 
     $major = ($Target -split '\.')[0]
@@ -477,7 +773,7 @@ function Resolve-DeployRunVerifyClientSource {
 
 # ---------------------------------------------------------------------------
 # Initialize the runner idempotently: ensure _runner/<target>/ has a valid set of
-# version-pinned client DLLs; materialize from runnerClientSource if missing/mismatched.
+# version-pinned client DLLs; materialize from the BC DVD or the server if missing/mismatched.
 # Safe to call before every run (survives an ephemeral/wiped workspace).
 # ---------------------------------------------------------------------------
 function Initialize-DeployRunVerifyRunner {
@@ -485,9 +781,8 @@ function Initialize-DeployRunVerifyRunner {
     param([Parameter(Mandatory)]$Cfg)
     $base = $Cfg.runnerDirFull
 
-    # Target BC version: explicit override > live server.
-    $target = ConvertTo-DeployRunVerifyMajorMinor $Cfg.bcVersion
-    if (-not $target) { $target = ConvertTo-DeployRunVerifyMajorMinor (Get-DeployRunVerifyServerVersion -Cfg $Cfg) }
+    # Target BC version: derived from the target (Fkh image / ASINST server).
+    $target = ConvertTo-DeployRunVerifyMajorMinor (Get-DeployRunVerifyBcVersion -Cfg $Cfg)
 
     # If a valid runner already resolves (right version DLLs present), keep it.
     try {
@@ -498,26 +793,16 @@ function Initialize-DeployRunVerifyRunner {
         Write-Host "Runner not ready ($($_.Exception.Message.Split([char]10)[0])) — materializing..."
     }
 
-    if (-not $target) { throw "Cannot determine target BC version (server unreachable and no bcVersion override) — set 'bcVersion' in config to materialize the runner." }
+    if (-not $target) { throw "Cannot determine target BC version to materialize the runner." }
 
-    # Resolve the effective client-DLL source: explicit runnerClientSource wins; otherwise
-    # derive it deterministically from the BC product-DVD share (bcDvdRoot + bcCountry).
+    # Derive the client-DLL source deterministically from the BC product-DVD share (aproda.site).
     $clientSource = Resolve-DeployRunVerifyClientSource -Cfg $Cfg -Target $target
     if ([string]::IsNullOrWhiteSpace($clientSource)) {
-        throw ("No valid runner under '$base' for BC $target and no client source resolved. " +
-            "Set 'runnerClientSource' to the folder holding the 4 client DLLs (the BC Service folder, " +
-            "or the DVD's Applications\TestFramework\TestRunner\Internal), or set 'bcDvdRoot' + 'bcCountry' " +
-            "to derive it from the product-DVD share.")
+        throw ("No valid runner under '$base' for BC $target and no client DLL source found on the product DVD " +
+            "($($Cfg.bcDvdRoot)\<major>\$($Cfg.bcCountry).<major>.<minor>\Applications\TestFramework\TestRunner\Internal).")
     }
 
-    # Server-pull only applies to an explicit server-side runnerClientSource; a DVD-derived
-    # local/UNC path is always copied directly.
-    if ($Cfg.runnerClientFromServer -and -not [string]::IsNullOrWhiteSpace($Cfg.runnerClientSource)) {
-        Copy-DeployRunVerifyRunnerFromServer -RunnerBase $base -TargetVersion $target -Server $Cfg.server -ServerSidePath $clientSource | Out-Null
-    }
-    else {
-        New-DeployRunVerifyRunner -RunnerBase $base -TargetVersion $target -ClientFrom $clientSource | Out-Null
-    }
+    New-DeployRunVerifyRunner -RunnerBase $base -TargetVersion $target -ClientFrom $clientSource | Out-Null
     return Resolve-DeployRunVerifyRunner -Cfg $Cfg
 }
 
@@ -546,6 +831,10 @@ function Test-DeployRunVerifyPreflight {
 # Route state and shared helpers (E-010 spec 6.2, 6.7)
 # ---------------------------------------------------------------------------
 function Reset-DeployRunVerifyRunState {
+    Close-DeployRunVerifySessions
+    $Script:DeployRunVerifyScanCache = @{}
+    $Script:DeployRunVerifyMgmtModules = @{}
+    $Script:DeployRunVerifyBcVersions = @{}
     $Script:DeployRunVerifyAlToolInfo = $null
     $Script:DeployRunVerifyAlToolCaps = $null
     $Script:DeployRunVerifyPinnedLegacy = @{}
@@ -616,6 +905,7 @@ function ConvertTo-DeployRunVerifyAsinstError {
     # configuration), anything else -> TARGET_STATE_READ_FAILED. -NotFoundOnly returns $null for other errors.
     param([Parameter(Mandatory)]$Cfg, [Parameter(Mandatory)]$ErrorRecord, [string]$What = 'the installed apps', [switch]$NotFoundOnly)
     $text = [string]$ErrorRecord.Exception.Message
+    if ($text -match '^DRV_[A-Z_]+:') { return $text }
     $instance = [string]$Cfg.serverInstance
     if ($text -match '(?i)Unable to locate the server instance') {
         $launchConfig = [string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'launchConfig' -Default '')
@@ -753,10 +1043,8 @@ function Invoke-DeployRunVerifyAlTool {
 # ---------------------------------------------------------------------------
 function Resolve-DeployRunVerifyAlcPath {
     # alc.exe is only the legacy build route, so it is resolved when that route runs, never at config load.
-    # Order: config alcPath, next to altool, then the highest installed AL extension (bin\alc.exe, bin\win32\alc.exe).
+    # Order: next to altool, then the highest installed AL extension (bin\alc.exe, bin\win32\alc.exe).
     param([Parameter(Mandatory)]$Cfg, [string]$ExtensionsRoot)
-    $configured = [string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'alcPath' -Default '')
-    if (-not [string]::IsNullOrWhiteSpace($configured)) { return $configured }
 
     $candidates = [System.Collections.Generic.List[string]]::new()
     $alTool = Get-DeployRunVerifyAlTool
@@ -778,7 +1066,10 @@ function Resolve-DeployRunVerifyAlcPath {
     foreach ($candidate in $candidates) {
         if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
     }
-    throw "ALC_NOT_FOUND: alc.exe not found - set alcPath in the config. Tried: $((@($candidates | Select-Object -Unique) -join '; '))"
+    Stop-DeployRunVerifyError -Code 'DRV_ALC_NOT_FOUND' -Summary 'alc.exe (AL compiler) not found.' `
+        -Human 'Install the AL Language extension for VS Code (or the AL dotnet tool).' `
+        -Agent 'report; do not download a compiler yourself.' `
+        -Diagnosis ("tried: " + ((@($candidates | Select-Object -Unique)) -join '; '))
 }
 
 function Invoke-DeployRunVerifyAlc {
@@ -922,11 +1213,13 @@ function Get-DeployRunVerifyMsTestLibraryPlan {
     $found = @{}
     $problems = [System.Collections.Generic.List[string]]::new()
     $queue = [System.Collections.Generic.Queue[object]]::new()
-    $dvdConfigured = -not ([string]::IsNullOrWhiteSpace([string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'bcDvdRoot' -Default '')) -or
-        [string]::IsNullOrWhiteSpace([string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'bcCountry' -Default '')))
     foreach ($m in $Missing) {
         $major = ([string]$m.Version -split '\.')[0]
-        if ($major -notmatch '^\d+$') { $major = ([string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'bcVersion' -Default '') -split '\.')[0] }
+        if ($major -notmatch '^\d+$') {
+            $targetVersion = ''
+            try { $targetVersion = Get-DeployRunVerifyBcVersion -Cfg $Cfg } catch { $targetVersion = '' }
+            $major = ([string]$targetVersion -split '\.')[0]
+        }
         $queue.Enqueue([pscustomobject]@{ Name = [string]$m.Name; Publisher = [string]$m.Publisher; Major = $major; RequiredBy = [string]$m.RequiredBy; FromDvd = $false })
     }
     while ($queue.Count -gt 0) {
@@ -937,8 +1230,8 @@ function Get-DeployRunVerifyMsTestLibraryPlan {
             if ($dep.FromDvd) { $problems.Add("$($dep.Name) (required by $($dep.RequiredBy)) is not a known Microsoft test library") }
             continue
         }
-        if (-not $dvdConfigured) { $problems.Add("$($dep.Name): bcDvdRoot / bcCountry are not configured"); continue }
-        if ($dep.Major -notmatch '^\d+$') { $problems.Add("$($dep.Name): BC major version unknown (no dependency version, bcVersion empty)"); continue }
+        Assert-DeployRunVerifySite -Cfg $Cfg -Need "the Microsoft test library '$($dep.Name)'"
+        if ($dep.Major -notmatch '^\d+$') { $problems.Add("$($dep.Name): BC major version unknown (no dependency version, target version unknown)"); continue }
         $file = Find-DeployRunVerifyMsTestLibraryFile -Cfg $Cfg -Name $dep.Name -Major $dep.Major
         if (-not $file) { $problems.Add("$($dep.Name): not found on the BC DVD for major $($dep.Major)"); continue }
         $manifest = Get-DeployRunVerifyAppManifest -AppFile $file
@@ -964,18 +1257,15 @@ function Get-DeployRunVerifyInstalledAppsFkh {
 
 function Get-DeployRunVerifyInstalledAppsAsinst {
     param([Parameter(Mandatory)]$Cfg)
-    $session = $null
     try {
-        $session = New-PSSession -ComputerName $Cfg.server -ErrorAction Stop
-        return Invoke-Command -Session $session -ScriptBlock {
-            param($si, $tenant, $mgmt)
-            Import-Module $mgmt -ErrorAction Stop
+        return Invoke-DeployRunVerifyRemote -Cfg $Cfg -ArgumentList @($Cfg.serverInstance, $Cfg.tenant) -ScriptBlock {
+            param($mods, $si, $tenant)
+            foreach ($m in $mods) { Import-Module $m -ErrorAction Stop }
             Get-NAVAppInfo -ServerInstance $si -Tenant $tenant -TenantSpecificProperties |
             Select-Object Name, Publisher, Version, IsInstalled
-        } -ArgumentList $Cfg.serverInstance, $Cfg.tenant, $Cfg.mgmtDllPath -ErrorAction Stop
+        }
     }
     catch { throw (ConvertTo-DeployRunVerifyAsinstError -Cfg $Cfg -ErrorRecord $_) }
-    finally { if ($session) { Remove-PSSession $session } }
 }
 
 function Test-DeployRunVerifyTargetDependencies {
@@ -1087,17 +1377,17 @@ function Resolve-DeployRunVerifyFkhContainer {
 # ---------------------------------------------------------------------------
 # Publish route (E-010 spec 6.4): one chain for both adapters, per app in dependency order:
 #   a. altool publishapp  ->  b. direct Dev Endpoint POST (only on InvocationFailure)  ->  verify state.
-# ForceSync and forceUpgrade are never implied: schema mode comes from fkhSyncMode (D-39),
+# ForceSync and forceUpgrade are never implied: schema mode comes from the developer choice drv.syncMode (D-39, D-56),
 # --forceupgrade only from an explicit per-run request.
 # ---------------------------------------------------------------------------
 function Get-DeployRunVerifySchemaMode {
     param([Parameter(Mandatory)]$Cfg)
-    $mode = [string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'fkhSyncMode' -Default 'Add')
+    $mode = [string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'syncMode' -Default 'Add')
     if ([string]::IsNullOrWhiteSpace($mode)) { $mode = 'Add' }
     switch ($mode) {
         'Add' { return [pscustomobject]@{ Name = 'Add'; AlTool = 'Synchronize'; Endpoint = 'synchronize' } }
         'ForceSync' { return [pscustomobject]@{ Name = 'ForceSync'; AlTool = 'ForceSync'; Endpoint = 'forcesync' } }
-        default { throw "fkhSyncMode must be 'Add' or 'ForceSync'." }
+        default { Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "syncMode must be 'Add' or 'ForceSync' (got '$mode')." -Human 'Fix drv.syncMode in aldc.local.json.' -Agent 'report; do not guess.' }
     }
 }
 
@@ -1254,12 +1544,10 @@ function Invoke-DeployRunVerifyAlToolPublish {
 
 function Get-DeployRunVerifyPublishContext {
     # Fkh: verify the target against `fkh listcontainers` (D-26) and keep appLabel/backend for state reads.
-    # ASINST: the state read needs the Management DLL, so a missing mgmtDllPath stops BEFORE any publish.
+    # ASINST: the state read needs the management modules, so a missing module stops BEFORE any publish.
     param([Parameter(Mandatory)]$Cfg)
     if ($Cfg.adapter -ne 'Fkh') {
-        if ([string]::IsNullOrWhiteSpace([string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'mgmtDllPath' -Default ''))) {
-            throw 'mgmtDllPath is required for the ASINST adapter (state verification after the publish).'
-        }
+        [void](Get-DeployRunVerifyMgmtModules -Cfg $Cfg)
         return $null
     }
     $backendUrl = Get-DeployRunVerifyFkhBackendUrl
@@ -1281,20 +1569,15 @@ function Get-DeployRunVerifyAppState {
         if ($info.PSObject.Properties.Name -contains 'apps') { $entry = @($info.apps) | Where-Object { $_.Version -eq $Version } | Select-Object -First 1 }
     }
     else {
-        $mgmtDllPath = [string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'mgmtDllPath' -Default '')
-        if ([string]::IsNullOrWhiteSpace($mgmtDllPath)) { throw 'mgmtDllPath is required for the ASINST adapter (state verification).' }
-        $session = $null
         try {
-            $session = New-PSSession -ComputerName $Cfg.server -ErrorAction Stop
-            $entry = Invoke-Command -Session $session -ScriptBlock {
-                param($si, $tenant, $mgmt, $name, $version)
-                Import-Module $mgmt -ErrorAction Stop
+            $entry = Invoke-DeployRunVerifyRemote -Cfg $Cfg -ArgumentList @($Cfg.serverInstance, $Cfg.tenant, $Name, $Version) -ScriptBlock {
+                param($mods, $si, $tenant, $name, $version)
+                foreach ($m in $mods) { Import-Module $m -ErrorAction Stop }
                 Get-NAVAppInfo -ServerInstance $si -Tenant $tenant -TenantSpecificProperties -Name $name |
                 Where-Object { [string]$_.Version -eq $version } | Select-Object -First 1 -Property Name, Version, IsInstalled, SyncState
-            } -ArgumentList $Cfg.serverInstance, $Cfg.tenant, $mgmtDllPath, $Name, $Version -ErrorAction Stop
+            }
         }
         catch { throw (ConvertTo-DeployRunVerifyAsinstError -Cfg $Cfg -ErrorRecord $_ -What "the state of $Name $Version") }
-        finally { if ($session) { Remove-PSSession $session } }
     }
     if (-not $entry) { return [pscustomobject]@{ Found = $false; IsInstalled = $false; SyncState = $null } }
     return [pscustomobject]@{
@@ -1315,19 +1598,14 @@ function Get-DeployRunVerifyAppStateAllVersions {
         if ($info.PSObject.Properties.Name -contains 'apps') { $entries = @($info.apps) }
     }
     else {
-        $mgmtDllPath = [string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'mgmtDllPath' -Default '')
-        if ([string]::IsNullOrWhiteSpace($mgmtDllPath)) { throw 'mgmtDllPath is required for the ASINST adapter (state read).' }
-        $session = $null
         try {
-            $session = New-PSSession -ComputerName $Cfg.server -ErrorAction Stop
-            $entries = @(Invoke-Command -Session $session -ScriptBlock {
-                    param($si, $tenant, $mgmt, $name)
-                    Import-Module $mgmt -ErrorAction Stop
+            $entries = @(Invoke-DeployRunVerifyRemote -Cfg $Cfg -ArgumentList @($Cfg.serverInstance, $Cfg.tenant, $Name) -ScriptBlock {
+                    param($mods, $si, $tenant, $name)
+                    foreach ($m in $mods) { Import-Module $m -ErrorAction Stop }
                     Get-NAVAppInfo -ServerInstance $si -Tenant $tenant -TenantSpecificProperties -Name $name | Select-Object -Property Name, Version, IsInstalled, SyncState
-                } -ArgumentList $Cfg.serverInstance, $Cfg.tenant, $mgmtDllPath, $Name -ErrorAction Stop)
+                })
         }
         catch { throw (ConvertTo-DeployRunVerifyAsinstError -Cfg $Cfg -ErrorRecord $_ -What "the versions of $Name") }
-        finally { if ($session) { Remove-PSSession $session } }
     }
     return @($entries | ForEach-Object {
             [pscustomobject]@{
@@ -1493,7 +1771,7 @@ function Invoke-DeployRunVerifyPublish {
     [CmdletBinding()]
     param([Parameter(Mandatory)]$Cfg, [switch]$ForceUpgrade)
     $schema = Get-DeployRunVerifySchemaMode -Cfg $Cfg
-    if ($schema.Name -eq 'ForceSync') { Write-Host 'SCHEMA MODE: ForceSync (fkhSyncMode)' }
+    if ($schema.Name -eq 'ForceSync') { Write-Host 'SCHEMA MODE: ForceSync (drv.syncMode)' }
     if ($ForceUpgrade) { Write-Warning 'forceUpgrade requested for this run (Tier 3): --forceupgrade is passed to altool publishapp.' }
     $context = Get-DeployRunVerifyPublishContext -Cfg $Cfg
     foreach ($app in $Cfg.apps) {
@@ -1540,15 +1818,11 @@ function Get-DeployRunVerifyCleanupCandidates {
     [CmdletBinding()]
     param([Parameter(Mandatory)]$Cfg)
     if ($Cfg.adapter -ne 'Asinst') { throw "CLEANUP_ASINST_ONLY: the one-time cleanup applies to the ASINST adapter (adapter is '$($Cfg.adapter)')." }
-    $mgmtDllPath = [string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'mgmtDllPath' -Default '')
-    if ([string]::IsNullOrWhiteSpace($mgmtDllPath)) { throw 'mgmtDllPath is required for the ASINST adapter.' }
     $names = @($Cfg.apps | ForEach-Object { $_.Name })
-    $session = $null
     try {
-        $session = New-PSSession -ComputerName $Cfg.server -ErrorAction Stop
-        $rows = Invoke-Command -Session $session -ScriptBlock {
-            param($si, $tenant, $mgmt, $names)
-            Import-Module $mgmt -ErrorAction Stop
+        $rows = Invoke-DeployRunVerifyRemote -Cfg $Cfg -ArgumentList @($Cfg.serverInstance, $Cfg.tenant, $names) -ScriptBlock {
+            param($mods, $si, $tenant, $names)
+            foreach ($m in $mods) { Import-Module $m -ErrorAction Stop }
             foreach ($name in $names) {
                 $tenantState = @(Get-NAVAppInfo -ServerInstance $si -Tenant $tenant -TenantSpecificProperties -Name $name)
                 foreach ($published in @(Get-NAVAppInfo -ServerInstance $si -Name $name)) {
@@ -1563,10 +1837,9 @@ function Get-DeployRunVerifyCleanupCandidates {
                     }
                 }
             }
-        } -ArgumentList $Cfg.serverInstance, $Cfg.tenant, $mgmtDllPath, $names -ErrorAction Stop
+        }
     }
     catch { throw (ConvertTo-DeployRunVerifyAsinstError -Cfg $Cfg -ErrorRecord $_ -What 'the published apps') }
-    finally { if ($session) { Remove-PSSession $session } }
     return @(Select-DeployRunVerifyCleanupCandidates -Rows @($rows))
 }
 
@@ -1575,14 +1848,10 @@ function Remove-DeployRunVerifyAppVersion {
     [CmdletBinding()]
     param([Parameter(Mandatory)]$Cfg, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Publisher, [Parameter(Mandatory)][string]$Version)
     if ($Cfg.adapter -ne 'Asinst') { throw "CLEANUP_ASINST_ONLY: the one-time cleanup applies to the ASINST adapter (adapter is '$($Cfg.adapter)')." }
-    $mgmtDllPath = [string](Get-DeployRunVerifyProperty -Object $Cfg -Name 'mgmtDllPath' -Default '')
-    if ([string]::IsNullOrWhiteSpace($mgmtDllPath)) { throw 'mgmtDllPath is required for the ASINST adapter.' }
-    $session = $null
     try {
-        $session = New-PSSession -ComputerName $Cfg.server -ErrorAction Stop
-        $outcome = Invoke-Command -Session $session -ScriptBlock {
-            param($si, $tenant, $mgmt, $name, $publisher, $version)
-            Import-Module $mgmt -ErrorAction Stop
+        $outcome = Invoke-DeployRunVerifyRemote -Cfg $Cfg -ArgumentList @($Cfg.serverInstance, $Cfg.tenant, $Name, $Publisher, $Version) -ScriptBlock {
+            param($mods, $si, $tenant, $name, $publisher, $version)
+            foreach ($m in $mods) { Import-Module $m -ErrorAction Stop }
             $published = Get-NAVAppInfo -ServerInstance $si -Name $name -Publisher $publisher -Version $version | Select-Object -First 1
             if (-not $published) { return 'NOT_PUBLISHED' }
             $state = Get-NAVAppInfo -ServerInstance $si -Tenant $tenant -TenantSpecificProperties -Name $name -Publisher $publisher -Version $version | Select-Object -First 1
@@ -1596,14 +1865,13 @@ function Remove-DeployRunVerifyAppVersion {
             $still = Get-NAVAppInfo -ServerInstance $si -Name $name -Publisher $publisher -Version $version | Select-Object -First 1
             if ($still) { return 'STILL_PUBLISHED' }
             return 'REMOVED'
-        } -ArgumentList $Cfg.serverInstance, $Cfg.tenant, $mgmtDllPath, $Name, $Publisher, $Version -ErrorAction Stop
+        }
     }
     catch {
         $classified = ConvertTo-DeployRunVerifyAsinstError -Cfg $Cfg -ErrorRecord $_ -NotFoundOnly
         if ($classified) { throw $classified }
         throw
     }
-    finally { if ($session) { Remove-PSSession $session } }
     switch ($outcome) {
         'REMOVED' { Write-Host "Removed: $Name $Version ($Publisher)"; return $true }
         'INSTALLED' { throw "REMOVE_REFUSED_INSTALLED: $Name $Version is installed on tenant '$($Cfg.tenant)'; the cleanup never removes an installed version." }
@@ -1762,8 +2030,35 @@ $res | ConvertTo-Json -Depth 6 -Compress | Out-File -FilePath $resultJson -Encod
 # counts) proves the credential worked — it is then saved/updated in the store
 # unconditionally, no confirmation prompt (explicit decision, D-43 addendum).
 # ---------------------------------------------------------------------------
+function Assert-DeployRunVerifyCompanyExists {
+    # DRV_COMPANY_NOT_FOUND only on positive evidence (P-10): the company list was read and the name is absent.
+    # A failed or empty read only warns - the web client then reports the real problem.
+    param([Parameter(Mandatory)]$Cfg)
+    if ($Cfg.adapter -ne 'Asinst' -or [string]::IsNullOrWhiteSpace([string]$Cfg.companyName)) { return }
+    $names = @()
+    try {
+        $names = @(Invoke-DeployRunVerifyRemote -Cfg $Cfg -ArgumentList @($Cfg.serverInstance, $Cfg.tenant) -ScriptBlock {
+                param($mods, $si, $tenant)
+                foreach ($m in $mods) { Import-Module $m -ErrorAction Stop }
+                Get-NAVCompany -ServerInstance $si -Tenant $tenant | ForEach-Object { [string]$_.CompanyName }
+            })
+    }
+    catch {
+        Write-Warning "The company list of $($Cfg.server)/$($Cfg.serverInstance) could not be read; the company '$($Cfg.companyName)' is not verified: $(ConvertTo-DeployRunVerifyRedactedText $_.Exception.Message 200)"
+        return
+    }
+    if ($names.Count -eq 0) { Write-Warning "The company list of $($Cfg.server)/$($Cfg.serverInstance) is empty; the company '$($Cfg.companyName)' is not verified."; return }
+    if ($names -notcontains [string]$Cfg.companyName) {
+        Stop-DeployRunVerifyError -Code 'DRV_COMPANY_NOT_FOUND' -Summary "company '$($Cfg.companyName)' does not exist on $($Cfg.server)/$($Cfg.serverInstance) (tenant $($Cfg.tenant))." `
+            -Human 'Pick one of the existing companies.' `
+            -Agent 'ask the user which company to use, store it with Set-AprodaAlLocalDrv -CompanyName, then rerun with runonly (the apps are already published).' `
+            -Diagnosis ("existing companies: " + ($names -join ', '))
+    }
+}
+
 function Invoke-DeployRunVerifyRun {
     param([Parameter(Mandatory)]$Cfg)
+    Assert-DeployRunVerifyCompanyExists -Cfg $Cfg
     $maxAttempts = 2
     for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
         $credential = Get-DeployRunVerifyCredential -Cfg $Cfg -SkipStore:($attempt -gt 1)
@@ -1955,7 +2250,7 @@ function Select-DeployRunVerifyTestRoute {
     $caps = Get-DeployRunVerifyAlToolCapabilities -AlTool $alTool
     if (-not $caps.RunTests) { return (& $webClient 'altool has no runtests command') }
     if (-not $caps.TestGroups) { return (& $webClient 'altool runtests has no --testgroups option') }
-    $testApp = @($Cfg.apps)[-1]
+    $testApp = Get-DeployRunVerifyProperty -Object $Cfg -Name 'testApp' -Default (@($Cfg.apps)[-1])
     $selection = Get-DeployRunVerifyTestCodeunits -ProjectDir $testApp.ProjectDir -Range ([string]$Cfg.testCodeunitRange)
     if ($selection.Reason) { return (& $webClient $selection.Reason) }
     if (@($selection.Codeunits).Count -eq 0) { return (& $webClient 'NO_TEST_CODEUNITS') }
@@ -1966,7 +2261,7 @@ function Invoke-DeployRunVerifyAlToolTestRun {
     # One runtests process: groups file, raw stdout kept, classified. Returns { Outcome; Reason; Json }.
     param([Parameter(Mandatory)]$Cfg, [Parameter(Mandatory)]$Decision, $Credential)
     $bundle = $Cfg.targetBundle
-    $testApp = @($Cfg.apps)[-1]
+    $testApp = Get-DeployRunVerifyProperty -Object $Cfg -Name 'testApp' -Default (@($Cfg.apps)[-1])
     $workDir = Join-Path $Cfg.runnerDirFull '_altool'
     if (-not (Test-Path -LiteralPath $workDir)) { New-Item -ItemType Directory -Path $workDir -Force | Out-Null }
     $groupFile = Join-Path $workDir 'testgroups.json'
@@ -2059,18 +2354,57 @@ function Get-DeployRunVerifyRouteReport {
 }
 
 function Invoke-AprodaDeployRunVerify {
+    # Entry point (D-56): no config file. The context is derived from the repository root (default: the
+    # repository containing the current directory); the mode comes from the switches.
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string]$ConfigPath,
+        [string]$RepositoryRoot,
         [switch]$BuildOnly,
         [switch]$SkipBuild,
         [switch]$RunOnly,
         [switch]$ForceUpgrade,
-        [ValidateSet('auto', 'altool', 'devEndpoint')][string]$DeployRoute = 'auto',
-        [ValidateSet('auto', 'altool', 'webClient')][string]$TestRoute = 'auto'
+        [string]$DeployRoute = 'auto',
+        [string]$TestRoute = 'auto'
     )
     Reset-DeployRunVerifyRunState
-    $cfg = Resolve-DeployRunVerifyConfig -ConfigPath $ConfigPath -BuildOnly:$BuildOnly
+    try {
+        $modes = @(@{ N = 'buildonly'; V = [bool]$BuildOnly }, @{ N = 'skipbuild'; V = [bool]$SkipBuild }, @{ N = 'runonly'; V = [bool]$RunOnly } | Where-Object { $_.V } | ForEach-Object { $_.N })
+        if ($modes.Count -gt 1) {
+            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "conflicting modes: $($modes -join ', ')." -Human 'Use exactly one mode.' -Agent 'rerun with a single mode.'
+        }
+        if ($DeployRoute -cnotin @('auto', 'altool', 'devEndpoint')) {
+            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "DEPLOY_ROUTE '$DeployRoute' is not valid." -Human 'Use auto, altool or devEndpoint.' -Agent 'rerun with a valid value; never guess.'
+        }
+        if ($TestRoute -cnotin @('auto', 'altool', 'webClient')) {
+            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "TEST_ROUTE '$TestRoute' is not valid." -Human 'Use auto, altool or webClient.' -Agent 'rerun with a valid value; never guess.'
+        }
+        $mode = if ($modes.Count -eq 1) { $modes[0] } else { 'full' }
+        if (-not $RepositoryRoot) {
+            if (-not (Get-Command Get-AprodaAlRepositoryRoot -ErrorAction SilentlyContinue)) {
+                if ($Script:DeployRunVerifyAlTargetLoadError) { throw $Script:DeployRunVerifyAlTargetLoadError }
+                throw 'AL_MCP_SKILL_MISSING: the AL target library (skill-aproda-al-mcp) is not loaded.'
+            }
+            $RepositoryRoot = Get-AprodaAlRepositoryRoot -StartPath (Get-Location).Path
+        }
+        $cfg = Resolve-DeployRunVerifyContext -RepositoryRoot $RepositoryRoot -Mode $mode
+        return (Invoke-DeployRunVerifyPipeline -Cfg $cfg -Mode $mode -ForceUpgrade:$ForceUpgrade -DeployRoute $DeployRoute -TestRoute $TestRoute)
+    }
+    finally { Close-DeployRunVerifySessions }
+}
+
+function Invoke-DeployRunVerifyPipeline {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]$Cfg,
+        [Parameter(Mandatory)][string]$Mode,
+        [switch]$ForceUpgrade,
+        [string]$DeployRoute = 'auto',
+        [string]$TestRoute = 'auto'
+    )
+    $cfg = $Cfg
+    $BuildOnly = ($Mode -eq 'buildonly')
+    $SkipBuild = ($Mode -eq 'skipbuild')
+    $RunOnly = ($Mode -eq 'runonly')
     $cfg | Add-Member deployRoute $DeployRoute -Force
     $cfg | Add-Member testRoute $TestRoute -Force
     $totalTimer = [System.Diagnostics.Stopwatch]::StartNew()
@@ -2133,7 +2467,10 @@ function Invoke-AprodaDeployRunVerify {
     return $summary
 }
 
-Export-ModuleMember -Function Resolve-DeployRunVerifyConfig, Test-DeployRunVerifyPreflight, Invoke-DeployRunVerifyBuild,
+Export-ModuleMember -Function Resolve-DeployRunVerifyContext, Test-DeployRunVerifyPreflight, Invoke-DeployRunVerifyBuild,
+Invoke-DeployRunVerifyPipeline, Format-DeployRunVerifyErrorBlock, Stop-DeployRunVerifyError, Find-DeployRunVerifyFiles,
+Get-DeployRunVerifyApps, Get-DeployRunVerifyTestApps, Get-DeployRunVerifySite, Get-DeployRunVerifyMgmtModules,
+Get-DeployRunVerifyBcVersion, Assert-DeployRunVerifyCompanyExists, Close-DeployRunVerifySessions,
 Invoke-DeployRunVerifyPublish, Invoke-DeployRunVerifyPublishApp, Publish-DeployRunVerifyDevEndpoint, Get-DeployRunVerifyPublishOutcome,
 New-DeployRunVerifyBasicAuthorization, Get-DeployRunVerifySchemaMode, Invoke-DeployRunVerifyAlTool, Get-DeployRunVerifyAlToolCapabilities,
 ConvertFrom-DeployRunVerifyAlToolHelp, Get-DeployRunVerifyAlTool, Reset-DeployRunVerifyRunState,
@@ -2143,7 +2480,7 @@ Invoke-DeployRunVerifyRun,
 Invoke-DeployRunVerifyRunOnce, Get-DeployRunVerifySummary, Invoke-AprodaDeployRunVerify, Get-DeployRunVerifyAdapter,
 Get-DeployRunVerifyFkhBackendUrl, Resolve-DeployRunVerifyFkhContainer, Get-DeployRunVerifyCredential,
 Reset-DeployRunVerifyCredential,
-Resolve-DeployRunVerifyRunner, New-DeployRunVerifyRunner, Initialize-DeployRunVerifyRunner, Copy-DeployRunVerifyRunnerFromServer,
+Resolve-DeployRunVerifyRunner, New-DeployRunVerifyRunner, Initialize-DeployRunVerifyRunner,
 Resolve-DeployRunVerifyClientSource, Get-DeployRunVerifyServerVersion, Get-DeployRunVerifyRunnerVersion,
 Test-DeployRunVerifyTargetDependencies, Install-DeployRunVerifyResolvedDependency, Get-DeployRunVerifyAppManifestDependencies,
 Get-DeployRunVerifyInstalledAppsFkh, Get-DeployRunVerifyInstalledAppsAsinst
