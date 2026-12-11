@@ -7,13 +7,14 @@ Module._load = function (request, parent, isMain) {
     return request === "vscode" ? vscodeMock : originalLoad.call(this, request, parent, isMain);
 };
 const { buildMigrationConfirmation, describeInitResult } = require("../dist/commands/initProject");
-const { parseMigrationPreflight, parseAppliedCount } = require("../dist/ps/bridge");
+const { parseMigrationPreflight, parseAppliedCount, parseDrvMigrationPreview, combineMigrationPreflight } = require("../dist/ps/bridge");
 Module._load = originalLoad;
 
 // Both literals are READ from the PowerShell that produces them, so a reworded message breaks this
 // test instead of silently breaking the feature (the language-boundary approach from bridge-dryrun-count).
 const fs = require("fs");
 const migrateSource = fs.readFileSync(require("path").join(__dirname, "..", "..", "aproda-sync", "Migrate-AprodaProjectLayout.ps1"), "utf8");
+const drvSource = fs.readFileSync(require("path").join(__dirname, "..", "..", "aproda-sync", "Migrate-AprodaDrvConfig.ps1"), "utf8");
 const syncSource = fs.readFileSync(require("path").join(__dirname, "..", "..", "aproda-sync", "Sync-AprodaLayer.ps1"), "utf8");
 
 function testParserMatchesTheRealCurrentLine() {
@@ -87,6 +88,65 @@ function testResultMessage() {
     assert.ok(!/\d/.test(describeInitResult(undefined, "the local fork at C:\\x")), "an unknown count must not be reported as a number");
 }
 
+// Init 6 (E-010 Wave C, W-15): the preview of the destructive Deploy-Run-Verify config removal.
+const drvDryRun = [
+    "Init 6: [untrack] deploy-run-verify.config.jsonc",
+    "Init 6: [delete] deploy-run-verify.config.jsonc (tracked-clean)",
+    "Init 6: [delete] Test App/testloop.config.jsonc (untracked; not recoverable from git)",
+    "Init 6: [delete] other (1)/deploy-run-verify.config.jsonc (tracked-modified; not recoverable from git)",
+    "Init 6: [untrack] .github/tools/aproda-sync/Start-Pull.ps1 (kept on disk)",
+    "Init 6: [manual] .vscode/tasks.json still references Invoke-AprodaDeployRunVerify -- remove or adapt this task manually (not edited).",
+    "Init 6: [syncMode] fkhSyncMode not applied: no valid AL target selection in aldc.local.json.",
+    "Init 6: dry-run -- no files were changed."
+].join("\r\n");
+
+function testDrvPreviewFormatIsProducedByTheScript() {
+    assert.ok(drvSource.includes('"Init 6: [$($entry.Tag)] $($entry.Text)"'), "the Init 6 line prefix moved in Migrate-AprodaDrvConfig.ps1");
+    assert.ok(drvSource.includes("; not recoverable from git"), "the not-recoverable marker moved in Migrate-AprodaDrvConfig.ps1");
+}
+
+function testDrvPreviewParsesDeletesUntracksAndManual() {
+    const preview = parseDrvMigrationPreview(drvDryRun);
+    assert.strictEqual(preview.recognised, true);
+    assert.deepStrictEqual(preview.deletes.map((d) => [d.path, d.gitClass, d.recoverable]), [
+        ["deploy-run-verify.config.jsonc", "tracked-clean", true],
+        ["Test App/testloop.config.jsonc", "untracked", false],
+        ["other (1)/deploy-run-verify.config.jsonc", "tracked-modified", false]
+    ]);
+    assert.strictEqual(preview.untracks.length, 2);
+    assert.strictEqual(preview.manual.length, 1);
+    assert.strictEqual(preview.syncMode.length, 1);
+    assert.strictEqual(parseDrvMigrationPreview("nothing here").recognised, false);
+}
+
+function testDrvWorkMakesThePreflightPendingAndTheDialogFlagsUnrecoverableFiles() {
+    const layoutCurrent = { status: "current", actions: [], manual: [] };
+    const preflight = combineMigrationPreflight(layoutCurrent, parseDrvMigrationPreview(drvDryRun));
+    assert.strictEqual(preflight.status, "pending", "Init 6 deletions must interrupt even when the layout is current");
+    const confirmation = buildMigrationConfirmation(preflight);
+    assert.ok(confirmation, "a destructive Init 6 must ask");
+    assert.ok(/2 of them cannot be restored from git/.test(confirmation.message), "the message counts the unrecoverable files");
+    assert.ok(confirmation.detail.includes("delete deploy-run-verify.config.jsonc (tracked-clean)\n") || confirmation.detail.includes("delete deploy-run-verify.config.jsonc (tracked-clean)"));
+    assert.ok(confirmation.detail.includes("delete Test App/testloop.config.jsonc (untracked) — NOT RECOVERABLE FROM GIT"));
+    assert.ok(!/tracked-clean\) — NOT RECOVERABLE/.test(confirmation.detail), "a recoverable file must not be flagged");
+    assert.ok(confirmation.detail.includes("untrack .github/tools/aproda-sync/Start-Pull.ps1"));
+    assert.ok(confirmation.detail.includes("Manual follow-ups:") && confirmation.detail.includes(".vscode/tasks.json"), "tasks.json follow-ups are listed");
+    assert.ok(!confirmation.actions.includes("Cancel"), "the modal dialog supplies Cancel itself");
+}
+
+function testDrvPreflightEdgeCases() {
+    const layoutCurrent = { status: "current", actions: [], manual: [] };
+    assert.strictEqual(combineMigrationPreflight(layoutCurrent, undefined), layoutCurrent, "a toolkit source without Init 6 changes nothing");
+    const clean = parseDrvMigrationPreview("Init 6: [current] No retired Deploy-Run-Verify config file found.\nInit 6: dry-run -- no files were changed.\n");
+    assert.strictEqual(combineMigrationPreflight(layoutCurrent, clean).status, "current");
+    const manualOnly = parseDrvMigrationPreview("Init 6: [manual] .vscode/tasks.json still references x.\nInit 6: dry-run -- no files were changed.\n");
+    assert.strictEqual(buildMigrationConfirmation(combineMigrationPreflight(layoutCurrent, manualOnly)), undefined, "a manual note alone must not stop the run");
+    const failed = { recognised: false, deletes: [], untracks: [], manual: [], syncMode: [] };
+    assert.strictEqual(combineMigrationPreflight(layoutCurrent, failed).status, "unknown", "an unreadable Init 6 preview must not read as nothing to do");
+    const layoutPending = { status: "pending", actions: ["Removed stale root aldc.yaml."], manual: [] };
+    const both = buildMigrationConfirmation(combineMigrationPreflight(layoutPending, parseDrvMigrationPreview(drvDryRun)));
+    assert.ok(both.detail.includes("Removed stale root aldc.yaml."), "the layout actions stay visible next to Init 6");
+}
 testParserMatchesTheRealCurrentLine();
 testPendingCollectsMigratedOnly();
 testManualAloneDoesNotInterrupt();
@@ -94,4 +154,8 @@ testUnrecognisedOutputIsUnknown();
 testConfirmationOnlyInterruptsWhenItShould();
 testAppliedCountMatchesTheRealDoneLine();
 testResultMessage();
+testDrvPreviewFormatIsProducedByTheScript();
+testDrvPreviewParsesDeletesUntracksAndManual();
+testDrvWorkMakesThePreflightPendingAndTheDialogFlagsUnrecoverableFiles();
+testDrvPreflightEdgeCases();
 console.log("Migration preflight and init result tests passed.");

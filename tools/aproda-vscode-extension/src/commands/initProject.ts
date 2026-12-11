@@ -88,6 +88,7 @@ export async function initializeProject(source: LayerSource, logger: Logger, pre
 export interface InitConfirmation {
     readonly message: string;
     readonly actions: readonly string[];
+    readonly detail?: string;
 }
 
 // The predecessor asked git for uncommitted changes under .github and then asked the user on *every*
@@ -101,16 +102,45 @@ export function buildMigrationConfirmation(preflight: MigrationPreflight): InitC
     }
     if (preflight.status === "unknown") {
         return {
-            message: "Aproda ALDC could not determine whether this project needs a one-way layout migration. Continue anyway?",
+            message: "Aproda ALDC could not determine whether this project needs a one-way migration. Continue anyway?",
             actions: ["Continue", "Show Log", "Cancel"]
         };
     }
+    const drv = preflight.drv;
+    const drvWork = drv !== undefined && (drv.deletes.length > 0 || drv.untracks.length > 0);
+    if (!drvWork) {
+        return {
+            message: `Aproda ALDC will migrate this project's layout — this is one-way: ${preflight.actions.join(" ")}`,
+            actions: ["Continue", "Show Log", "Cancel"]
+        };
+    }
+    // Init 6 deletes files; the ones git cannot restore are called out before the user confirms (DEC-C13).
+    const lost = drv.deletes.filter((item) => !item.recoverable);
+    const detail: string[] = [];
+    if (preflight.actions.length > 0) {
+        detail.push("Layout migration (one-way):", ...preflight.actions.map((action) => `  - ${action}`), "");
+    }
+    detail.push("Retired Deploy-Run-Verify config:");
+    for (const item of drv.deletes) {
+        detail.push(`  - delete ${item.path} (${item.gitClass})${item.recoverable ? "" : " — NOT RECOVERABLE FROM GIT"}`);
+    }
+    for (const item of drv.untracks) {
+        detail.push(`  - untrack ${item}`);
+    }
+    for (const note of drv.syncMode) {
+        detail.push(`  - sync mode: ${note}`);
+    }
+    if (drv.manual.length > 0) {
+        detail.push("", "Manual follow-ups:", ...drv.manual.map((note) => `  - ${note}`));
+    }
+    const unrecoverable = lost.length > 0 ? ` ${lost.length} of them cannot be restored from git (untracked or locally modified): copy them first if you still need them.` : "";
+    const layoutPart = preflight.actions.length > 0 ? "migrate this project's layout (one-way) and " : "";
     return {
-        message: `Aproda ALDC will migrate this project's layout — this is one-way: ${preflight.actions.join(" ")}`,
-        actions: ["Continue", "Show Log", "Cancel"]
+        message: `Aproda ALDC will ${layoutPart}remove ${drv.deletes.length} retired Deploy-Run-Verify config file(s).${unrecoverable}`,
+        actions: ["Continue", "Show Log"],
+        detail: detail.join("\n")
     };
 }
-
 export function describeInitResult(applied: number | undefined, source: string): string {
     return applied === undefined
         ? `Aproda ALDC initialization completed using ${source}.`
@@ -122,7 +152,9 @@ async function confirmMigration(preflight: MigrationPreflight, logger: Logger): 
     if (!confirmation) {
         return true;
     }
-    const choice = await vscode.window.showWarningMessage(confirmation.message, ...confirmation.actions);
+    const choice = confirmation.detail
+        ? await vscode.window.showWarningMessage(confirmation.message, { modal: true, detail: confirmation.detail }, ...confirmation.actions)
+        : await vscode.window.showWarningMessage(confirmation.message, ...confirmation.actions);
     if (choice === "Show Log") {
         logger.show();
         return false;

@@ -1,3 +1,4 @@
+import * as fs from "fs";
 import * as path from "path";
 import { pwshPath } from "../config";
 import { Logger } from "../log";
@@ -10,10 +11,26 @@ export interface BootstrapResult {
 
 export type MigrationStatus = "current" | "pending" | "unknown";
 
+export interface DrvConfigDelete {
+    readonly path: string;
+    readonly gitClass: string;
+    readonly recoverable: boolean;
+}
+
+// Init 6 (Migrate-AprodaDrvConfig.ps1 -WhatIf): the destructive removal of the retired Deploy-Run-Verify config.
+export interface DrvMigrationPreview {
+    readonly recognised: boolean;
+    readonly deletes: readonly DrvConfigDelete[];
+    readonly untracks: readonly string[];
+    readonly manual: readonly string[];
+    readonly syncMode: readonly string[];
+}
+
 export interface MigrationPreflight {
     readonly status: MigrationStatus;
     readonly actions: readonly string[];
     readonly manual: readonly string[];
+    readonly drv?: DrvMigrationPreview;
 }
 
 export async function runBootstrap(projectRoot: string, forkPath: string, preview: boolean, logger: Logger): Promise<BootstrapResult> {
@@ -43,16 +60,26 @@ export async function runBootstrap(projectRoot: string, forkPath: string, previe
 // The layout migration is the one part of an init that is one-way, so it is the only part worth
 // interrupting for. Asking the migration itself keeps a single source of truth -- re-deriving
 // "is a migration due?" in TypeScript would be a second enumeration drifting away from the first (B-43).
+// Init 6 (the Deploy-Run-Verify config removal) is destructive too and is previewed the same way (E-010 Wave C, W-15).
 export async function runMigrationPreflight(projectRoot: string, forkPath: string, logger: Logger): Promise<MigrationPreflight> {
     const syncDir = path.join(forkPath, "tools", "aproda-sync");
-    const scriptPath = path.join(syncDir, "Migrate-AprodaProjectLayout.ps1");
+    const layout = await runLayoutPreflight(projectRoot, syncDir, logger);
+    const drv = await runDrvPreview(projectRoot, syncDir, logger);
+    return combineMigrationPreflight(layout, drv);
+}
+
+async function runPreviewScript(projectRoot: string, syncDir: string, scriptName: string): Promise<{ code: number | null; stdout: string; stderr: string }> {
+    const scriptPath = path.join(syncDir, scriptName);
     const command = [
         "[Console]::OutputEncoding=[Text.Encoding]::UTF8",
         `$env:APRODA_SYNC_SCRIPTDIR=${psQuote(syncDir)}`,
         `& ([ScriptBlock]::Create((Get-Content -LiteralPath ${psQuote(scriptPath)} -Raw))) -ProjectRoot ${psQuote(projectRoot)} -WhatIf`
     ].join("; ");
+    return run(pwshPath(), ["-NoProfile", "-NonInteractive", "-Command", command], { env: { PYTHONIOENCODING: "utf-8" } });
+}
 
-    const result = await run(pwshPath(), ["-NoProfile", "-NonInteractive", "-Command", command], { env: { PYTHONIOENCODING: "utf-8" } });
+async function runLayoutPreflight(projectRoot: string, syncDir: string, logger: Logger): Promise<MigrationPreflight> {
+    const result = await runPreviewScript(projectRoot, syncDir, "Migrate-AprodaProjectLayout.ps1");
     if (result.code !== 0) {
         logger.info(`Migration preflight could not run (exit code ${result.code}): ${result.stderr.trim() || result.stdout.trim()}`);
         return { status: "unknown", actions: [], manual: [] };
@@ -65,6 +92,49 @@ export async function runMigrationPreflight(projectRoot: string, forkPath: strin
     return preflight;
 }
 
+// `undefined`: the toolkit source predates Init 6, so nothing destructive of that kind will run either.
+async function runDrvPreview(projectRoot: string, syncDir: string, logger: Logger): Promise<DrvMigrationPreview | undefined> {
+    if (!fs.existsSync(path.join(syncDir, "Migrate-AprodaDrvConfig.ps1"))) {
+        logger.info("Deploy-Run-Verify config preflight skipped: Migrate-AprodaDrvConfig.ps1 is not in this toolkit source.");
+        return undefined;
+    }
+    const result = await runPreviewScript(projectRoot, syncDir, "Migrate-AprodaDrvConfig.ps1");
+    if (result.code !== 0) {
+        logger.info(`Deploy-Run-Verify config preflight could not run (exit code ${result.code}): ${result.stderr.trim() || result.stdout.trim()}`);
+        return { recognised: false, deletes: [], untracks: [], manual: [], syncMode: [] };
+    }
+    const preview = parseDrvMigrationPreview(result.stdout);
+    logger.info(`Deploy-Run-Verify config preflight: ${preview.deletes.length} delete(s), ${preview.untracks.length} untrack(s), ${preview.manual.length} manual.`);
+    for (const note of preview.manual) {
+        logger.info(`Deploy-Run-Verify config preflight [manual]: ${note}`);
+    }
+    return preview;
+}
+
+// Init 6 lines: `Init 6: [delete] <path> (<class>[; not recoverable from git])`, `[untrack] <path>[ (kept on disk)]`,
+// `[manual] ...`, `[syncMode] ...`. Untracked and locally modified files cannot be restored from git (DEC-C13).
+export function parseDrvMigrationPreview(stdout: string): DrvMigrationPreview {
+    const deletes = [...stdout.matchAll(/^Init 6: \[delete\]\s+(.+?) \(([a-z-]+)(; not recoverable from git)?\)\s*$/gm)]
+        .map((match): DrvConfigDelete => ({ path: match[1], gitClass: match[2], recoverable: !match[3] }));
+    const untracks = [...stdout.matchAll(/^Init 6: \[untrack\]\s+(.+?)\s*$/gm)].map((match) => match[1]);
+    const manual = [...stdout.matchAll(/^Init 6: \[manual\]\s+(.+?)\s*$/gm)].map((match) => match[1]);
+    const syncMode = [...stdout.matchAll(/^Init 6: \[syncMode\]\s+(.+?)\s*$/gm)].map((match) => match[1]);
+    return { recognised: /^Init 6: /m.test(stdout), deletes, untracks, manual, syncMode };
+}
+
+export function combineMigrationPreflight(layout: MigrationPreflight, drv: DrvMigrationPreview | undefined): MigrationPreflight {
+    if (!drv) {
+        return layout;
+    }
+    if (!drv.recognised) {
+        // A destructive step whose preview could not be read: never report "nothing to do".
+        return { ...layout, status: layout.status === "pending" ? "pending" : "unknown", drv };
+    }
+    if (drv.deletes.length > 0 || drv.untracks.length > 0) {
+        return { ...layout, status: "pending", drv };
+    }
+    return { ...layout, drv };
+}
 // Only `[migrated]` may interrupt: those are the one-way writes. Every `[manual]` case the migration
 // can emit is either "run a pull first" -- which is exactly what this run is about to do -- or "left
 // untouched"; blocking on them would reintroduce the false alarm this confirmation replaced (B-44).

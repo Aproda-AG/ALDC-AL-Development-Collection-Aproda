@@ -69,6 +69,7 @@ self-locates. (See *Two ways `Start-Pull.ps1` comes to exist* below.)
 | `aproda-sync.json` | **The allowlist (D-18).** Default = SAFE: a path not matched here is invisible in **both** directions. Holds `layouts`, `dualVariant`, `includeGlobs`, `includeFiles`, `inPlaceEdits`, `includeAldcFramework`, `neverTouch`. |
 | `Initialize-AprodaProject.ps1` | **One-time project bootstrap.** Seeds `plans/memory.md`, maintains the `.gitignore` Aproda block, ensures the workspace roots + `chat.useCustomizationsInParentRepositories`. Idempotent. Anchors via `.git`-walk. Chains `Migrate-AprodaProjectLayout.ps1` as its last step. |
 | `Migrate-AprodaProjectLayout.ps1` | **Upgrade path from the pre-Block-4 layout (T-35).** Removes a stale root `aldc.yaml` once `.github/aldc.yaml` exists and looks like a real config; swaps a legacy sibling BCQuality workspace root for `.external` once it exists; drops `BCQUALITY_HOME` from the workspace file. Idempotent, no-op on an already-migrated project, `-WhatIf`-able, never touches an unparseable `*.code-workspace`. A workspace file that DOES parse (including one with `//` comments) is rewritten without them; the original is saved once to a sibling `.bak` before the first edit. See "Migrating a pre-Block-4 project" below. |
+| `Migrate-AprodaDrvConfig.ps1` | **Upgrade path off the retired Deploy-Run-Verify config (E-010 Wave C, D-56).** Chained as Init 6. Finds `deploy-run-verify.config.jsonc` / `testloop.config.jsonc` with a bounded scan, carries a unanimous `fkhSyncMode: ForceSync` over to `aldc.local.json -> drv.syncMode` (only with a valid target and no existing `drv.syncMode`), untracks (`git rm --cached`, exit code checked) and deletes the files, untracks the machine-local `Start-Pull.ps1` / `Start-Push.ps1` (kept on disk) and reports `.vscode/tasks.json` references without editing. Idempotent, `-WhatIf`-able. Untracked / locally modified configs are deleted too and flagged "not recoverable from git". See "Migrating off the Deploy-Run-Verify config" below. |
 | `Bootstrap-AprodaProject.ps1` | **Zero-seed onboarding** of a FRESH repo from a fork clone: pull → settle-pull (framework) → init → generate a filled `Start-Pull.ps1`. `-ProjectRoot` (mandatory), `-ForkPath` (optional), `-Force`, `-WhatIf`. |
 | `Start-Pull.ps1.template` | Recurring **pull** launcher. Self-locates `APRODA_SYNC_SCRIPTDIR`; only `APRODA_FORK_PATH` is filled. Copy → `Start-Pull.ps1` (git-ignored). |
 | `Start-Push.ps1.template` | Recurring **push** launcher (same self-location; one path to fill). Copy → `Start-Push.ps1` (git-ignored). |
@@ -104,6 +105,37 @@ its next pull, with no opt-out**:
   ```
   (`Initialize-AprodaProject.ps1` itself does not support `-WhatIf` — its own Init
   1-4 steps write unconditionally.)
+
+## Migrating off the Deploy-Run-Verify config (E-010 Wave C, D-56)
+
+`Initialize-AprodaProject.ps1` chains `Migrate-AprodaDrvConfig.ps1` as **Init 6**, right after Init 5. The
+Deploy-Run-Verify engine no longer reads a config file; a leftover file makes it stop with
+`CONFIG_MIGRATION_REQUIRED` until the migration ran. Every output line is prefixed `Init 6:` (the VS Code extension
+parses `[delete]`, `[untrack]`, `[syncMode]`, `[manual]`, `[current]`, `[next]` lines for its Apply preview):
+
+1. Find the config files (bounded scan: skips `.git`, `.github/skills`, `.github/tools`, `.external`, `.alpackages`,
+   `node_modules`, junctions/symlinks and nested git repos; an unreadable folder → `[manual]`) and classify them with
+   git: tracked-clean, tracked-modified, staged, untracked.
+2. Carry over only `fkhSyncMode: ForceSync` → `aldc.local.json -> drv.syncMode`, and only when every file that sets it
+   agrees, all files parse, a valid AL target is selected and `drv.syncMode` is not yet set. Otherwise `[syncMode]`
+   says why it was not applied. Never creates `aldc.local.json`; never copies target, company or paths.
+3. `git rm --cached` (exit code checked), then delete. A failed untrack keeps the file (`[manual]`). **Untracked and
+   locally modified files are deleted too and cannot be restored from git** — the dry-run marks them
+   `not recoverable from git`.
+4. Untrack `.github/tools/aproda-sync/Start-Pull.ps1` / `Start-Push.ps1` if tracked (files stay on disk).
+5. Report any `.vscode/tasks.json` that still references `Invoke-AprodaDeployRunVerify` or a retired config file
+   (never edited).
+6. Summary and follow-ups: *Select AL Target* if no target is stored, the agent asks for the company on the first test
+   run, commit the staged deletions.
+
+Preview without changing anything:
+
+```powershell
+$src = Get-Content "$env:APRODA_SYNC_SCRIPTDIR\Migrate-AprodaDrvConfig.ps1" -Raw
+& ([ScriptBlock]::Create($src)) -WhatIf
+```
+
+A staged deletion can be undone with `git restore --staged <file>` (then restore the file with `git restore`).
 
 ## How to run it (SRP-safe)
 

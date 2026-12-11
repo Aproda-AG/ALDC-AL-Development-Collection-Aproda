@@ -4,6 +4,7 @@
 
 - `#aldcConfiguration` (`aprodaAldc_readConfiguration`) reports the AL MCP start mode in `local.alMcp` (`startMode`: `auto` | `manual`, `startRequested`: `true` once *Start AL MCP Server* or the `startAlMcp` tool requested a start in this window in `manual` mode; always `false` in `auto`). Its guidance tells agents how to use `al-mcp` by mode: interactive single steps only, the Deploy-Run-Verify loop always through the engine, never ask about starting the server, always report the route. No running state is reported; agents check their own tool list.
 - To switch the AL MCP server off, use VS Code's native MCP server control (*Disable (Workspace)* / *Disable (Globally)*); there is no separate `off` start mode.
+- *Apply Toolkit to Project* previews the new Init 6 (`Migrate-AprodaDrvConfig.ps1 -WhatIf`, retired Deploy-Run-Verify config files) next to the layout migration: the confirmation lists every file to be deleted or untracked, flags untracked / locally modified configs as not recoverable from git, and names manual `.vscode/tasks.json` follow-ups.
 - Install this version before the matching Aproda ALDC layer: an older extension omits `local.alMcp`, and agents then treat the mode as `manual` and never start `al-mcp`.
 
 ## 0.3.2

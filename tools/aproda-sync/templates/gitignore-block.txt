@@ -5,6 +5,9 @@
 **/PowerShell/_temp/
 **/PowerShell/_runner/
 **/.aproda/translation/.cache/
+# Retired Deploy-Run-Verify config files (D-56): the engine derives everything; stale copies must never be tracked again.
+**/deploy-run-verify.config.jsonc
+**/testloop.config.jsonc
 
 /.github/aldc.yaml
 /aldc.yaml
