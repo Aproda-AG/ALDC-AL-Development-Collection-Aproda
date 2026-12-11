@@ -2,7 +2,7 @@
 
 **Status:** Prepared 2026-12-11, reviewed 2026-12-11 (independent plan review, 17 findings; adopted as §12) —
 **not started**. Decisions DEC-C1…DEC-C14 by Florian (2026-12-11, chat). **D-56 text (§8) confirmed by Florian
-2026-12-11 (D-16)** — W-1 may be written. Open: two live measurements (Q-29, Q-30) that gate the engine derivations.
+2026-12-11 (D-16)** — W-1 may be written. **Q-29 and Q-30 measured 2026-12-11** (§3, [`live-evidence/E010WaveCMeasurements.md`](live-evidence/E010WaveCMeasurements.md)) — no gate open.
 **Delivery (DEC-C11):** Wave C is implemented **in the Wave B branch `feature/e010-wave-b`** and ships **together
 with Wave B in one release** (extension 0.4.0 + one layer tag). Release gates: L-4c (Wave B live) **and** phase 5
 (*Gustav Gerig AG Base* migration + live acceptance of Wave C), both on the same release candidate (§9).
@@ -103,6 +103,15 @@ no new permission. Procedure on `apd-svw-nst05` with Florian's instance (read-on
 discuss (fallback would be a site convention in `aldc.yaml`, e.g. `aproda.site.nstRoot`, which needs a new decision
 — not pre-approved). DLL elsewhere → extend the candidate list from the evidence.
 
+**Result 2026-12-11** ([evidence](live-evidence/E010WaveCMeasurements.md)): service query works as developer (299
+instances). BC ≤ 28: `<svc>\Management\Microsoft.Dynamics.Nav.Management.dll` found for 283 of 283 instances
+(incl. Florian's TOGA, same as the hand-entered value). **BC 29: module split** — 0 of 15 by that rule; the app
+cmdlets live in `<svc>\Admin\Microsoft.BusinessCentral.Apps.Management.psd1`, the server cmdlets in
+`<svc>\Admin\Microsoft.BusinessCentral.Management.psd1` (both load in PS 5.1). Today's engine (one `Import-Module`)
+would fail on BC 29 even with a correct hand-entered path. → W-5 derives a **module list** by file presence: rule 1
+`Management\…Nav.Management.dll`; else rule 2 both `Admin\…Management.psd1` + `Admin\…Apps.Management.psd1`; else
+`DRV_MGMTDLL_NOT_FOUND`. All remote blocks import every module of the list.
+
 ### 3.2 Q-30 — Platform version on Fkh (gate for the Fkh part of W-6)
 
 The runner needs the **platform** `major.minor` (e.g. `28.0`), not the application version (`28.3.x`).
@@ -114,6 +123,12 @@ The runner needs the **platform** `major.minor` (e.g. `28.0`), not the applicati
 
 **Decision table:** a source exists → W-6 uses it. None → derive `major` from the application version (`28.3.x` →
 `28`) and use the highest runner subfolder for that major (B-1 made the DLL gate major-only); record that choice.
+
+**Result 2026-12-11** ([evidence](live-evidence/E010WaveCMeasurements.md)): `fkh getappinfo` needs a running
+container (dev2 was stopped → exit 1). `fkh listcontainers --all --asJson` — already called by the engine for target
+verification — returns `image` (`businesscentral:sandbox-28.3.52162.53362-ch`) also for stopped containers. That is
+the application version, not the platform build, but B-1 gates on the major only. → W-6 parses the version from the
+already resolved container's `image`; no match → `DRV_BCVERSION_UNKNOWN` (image string in the diagnosis).
 
 ---
 
@@ -127,11 +142,11 @@ The runner needs the **platform** `major.minor` (e.g. `28.0`), not the applicati
 | `testCodeunitRange` | derived | the `Subtype = Test` codeunits of the test app that is run (source scan, as today's altool route) | full, skipbuild, runonly |
 | `testSuite` | constant | `DEFAULT` | runonly/full (web-client route) |
 | `runnerDir` | constant | P-6 | web-client and altool test routes |
-| `bcVersion` | derived | ASINST: live via the Management DLL (existing `Get-DeployRunVerifyServerVersion`); Fkh: Q-30 | web-client route, runner provisioning |
+| `bcVersion` | derived | ASINST: live via the management module(s) (existing `Get-DeployRunVerifyServerVersion`); Fkh: `image` tag from `fkh listcontainers` (Q-30) | web-client route, runner provisioning |
 | `bcDvdRoot`, `bcCountry` | `aldc.yaml` | `aproda.site.bcDvdRoot`, `aproda.site.bcCountry` | runner provisioning, MS test-library install |
 | `runnerClientSource`, `runnerClientFromServer` | removed | DVD only | — |
 | `alcPath` | derived | engine's own compiler search (P-8), `Find-AprodaAlTool` as an additional candidate; existence checked | buildonly/full (legacy compiler route) |
-| `mgmtDllPath` | derived | Q-29 rule, inside the remote session | ASINST: full, skipbuild, runonly |
+| `mgmtDllPath` | derived | Q-29 module-list rule (BC ≤ 28 one DLL, BC 29+ two `Admin\*.psd1`), inside the remote session | ASINST: full, skipbuild, runonly |
 | `companyName` | `aldc.local.json` → `drv.companyName` | asked once by the agent, stored with the helper (W-3) | full, skipbuild, runonly |
 | `fkhSyncMode` | `aldc.local.json` → `drv.syncMode` | absent = `Add` | full, skipbuild |
 | `autoInstallMsTestLibraries`, `runTimeoutMs`, `onServiceUnavailable` | constants | P-7 | — |
