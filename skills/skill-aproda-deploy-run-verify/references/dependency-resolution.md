@@ -12,7 +12,7 @@ Before the HITL loop applies, the preflight installs missing **Microsoft test li
 
 - Only the **missing** links are installed, transitively through the DVD package manifests, in chain order, from `<bcDvdRoot>\<major>\<bcCountry>.<major>.<minor>\Applications\…` (highest minor; `<major>` from the dependency version). Each file logs `AUTO-INSTALL (MS test library): <name> <version> from DVD`; the preflight then re-verifies once.
 - All-or-nothing: no `bcDvdRoot` / `bcCountry` (`aproda.site`), DVD unreachable, library or manifest unreadable, or an unknown transitive dependency → nothing is installed and `MISSING TARGET DEPENDENCY` names the reason.
-- Always on (no switch; D-52 addendum, D-56). The site source is `aldc.yaml → aproda.site` (`bcDvdRoot`, `bcCountry`); missing → `DRV_SITE_MISSING`.
+- Always on (no switch; D-52 addendum, D-57). The site source is `aldc.yaml → aproda.site` (`bcDvdRoot`, `bcCountry`); missing → `DRV_SITE_MISSING`.
 - Everything else (Aproda, third-party) follows the loop below.
 
 ## The full closed loop

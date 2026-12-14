@@ -4,7 +4,7 @@
 **implemented 2026-12-11** (W-1…W-15 in `feature/e010-wave-b`; code review of the combined diff: 4 findings fixed —
 layout/DRV preview failures no longer hide each other, staged configs count as not recoverable, `drv.syncMode`
 stored in canonical case, unconfirmed (`Start-Pull`) runs keep unrecoverable configs as manual). **Awaiting Gate A
-(L-4c) and Gate B (phase 5) per [`E-010-live-test-brief-4.md`](E-010-live-test-brief-4.md).** Decisions DEC-C1…DEC-C14 by Florian (2026-12-11, chat). **D-56 text (§8) confirmed by Florian
+(L-4c) and Gate B (phase 5) per [`E-010-live-test-brief-4.md`](E-010-live-test-brief-4.md).** Decisions DEC-C1…DEC-C14 by Florian (2026-12-11, chat). **D-57 text (§8) confirmed by Florian
 2026-12-11 (D-16)** — W-1 may be written. **Q-29 and Q-30 measured 2026-12-11** (§3, [`live-evidence/E010WaveCMeasurements.md`](live-evidence/E010WaveCMeasurements.md)) — no gate open.
 **Delivery (DEC-C11):** Wave C is implemented **in the Wave B branch `feature/e010-wave-b`** and ships **together
 with Wave B in one release** (extension 0.4.0 + one layer tag). Release gates: L-4c (Wave B live) **and** phase 5
@@ -69,7 +69,7 @@ DRV stays an agent tool. Developers build with the AL extension (Ctrl+Shift+B / 
 | DEC-C11 | **One branch, one release.** Wave C is built in `feature/e010-wave-b` and released together with Wave B (extension 0.4.0 first, then one layer tag). No intermediate Wave-B-only layer release. |
 | DEC-C12 | **Multi-test-app execution deferred.** Neither Wave B nor Wave C runs more than one test app; Wave C only prints the `DRV_TESTAPP_MULTIPLE` hint. |
 | DEC-C13 | **Unrecoverable configs are deleted anyway.** An untracked or locally modified old config is deleted by the migration like a tracked one (no `.bak`); the *Apply Toolkit* preview warns about it explicitly before the user confirms (§7). |
-| DEC-C14 | **MS test-library install is a constant.** `autoInstallMsTestLibraries` = always on; D-56 supersedes the D-52 switch. |
+| DEC-C14 | **MS test-library install is a constant.** `autoInstallMsTestLibraries` = always on; D-57 supersedes the D-52 switch. |
 
 ### 2.1 Points decided while writing this plan (no separate confirmation needed; revisable)
 
@@ -225,7 +225,7 @@ upstream ALDC file (D-7 register row).
 
 | # | Path | Change | Gate | D-16 | Upstream |
 |---|---|---|---|---|---|
-| W-1 | `.github/decisions.aproda.md` | New **D-56** (§8): DRV without a config file; extends D-53 point 1; **supersedes D-8** (template copy, ~81–85) and the **D-52 auto-install switch**; D-39 key moves to `aldc.local.json`; cross-references in D-39/D-52/D-53 updated ("see D-56"). Changelog/version row. Written **first** (step 0), before any other guarded edit. | Florian confirms the D-56 text | y | n |
+| W-1 | `.github/decisions.aproda.md` | New **D-57** (§8): DRV without a config file; extends D-53 point 1; **supersedes D-8** (template copy, ~81–85) and the **D-52 auto-install switch**; D-39 key moves to `aldc.local.json`; cross-references in D-39/D-52/D-53 updated ("see D-57"). Changelog/version row. Written **first** (step 0), before any other guarded edit. | Florian confirms the D-57 text | y | n |
 | W-2 | `aldc.yaml` | Block `aproda.site` (`bcDvdRoot: "K:\\59 Environments\\_ms"`, `bcCountry: "CH"`), comment: Aproda-wide, not per project. Dual-variant sync unchanged (only `toolkitRoot` is rewritten). | — | y | n (D-18 dual-variant) |
 | W-3 | `skills/skill-aproda-al-mcp/scripts/AprodaAlTarget.ps1` | `Get-AprodaAlLocalDrv` (returns `companyName`, `syncMode` with defaults) and `Set-AprodaAlLocalDrv [-CompanyName] [-SyncMode]` (atomic write, preserves `version`/`target`/unknown keys, same writer as `Save-AprodaAlLocalSelectionFile`; refuses `noToolkit`; creates no file without a target → `TARGET_SELECTION_ABSENT`). | — | y | n |
 | W-4 | `skills/skill-aproda-deploy-run-verify/scripts/AprodaDeployRunVerify.psm1` — config | Replace `Resolve-DeployRunVerifyConfig` file load with `Resolve-DeployRunVerifyContext -RepositoryRoot`: app discovery + topological sort (DEC-C7), test-app detection, constants (P-7), `aldc.yaml` site read, `aldc.local.json` `drv` read; leftover config file / env var → `CONFIG_MIGRATION_REQUIRED` (new text, §5). Shared bounded scan (P-11). Error helper for §5 blocks. Lazy derivation per §4.1, memoized per run (DEC-C6). Input validation (P-9). Remove `runnerClientSource`/`runnerClientFromServer` paths. | — | y | n |
@@ -279,9 +279,9 @@ trees — intended.
 
 ---
 
-## 8. D-56 — text to be confirmed (D-16), written in W-1
+## 8. D-57 — text to be confirmed (D-16), written in W-1
 
-> ### D-56 — DRV has no config file: every value is derived or stored once by its owner (E-010 Wave C; extends D-53 point 1)
+> ### D-57 — DRV has no config file: every value is derived or stored once by its owner (E-010 Wave C; extends D-53 point 1)
 >
 > **Decision.** The DRV engine reads no per-project config file. Project facts come from `app.json` / `launch.json`,
 > Aproda site facts from `aldc.yaml → aproda.site`, developer choices from `aldc.local.json` (`target`, `drv`),
@@ -293,7 +293,7 @@ trees — intended.
 > `CONFIG_MIGRATION_REQUIRED`. D-39's `fkhSyncMode` becomes `aldc.local.json → drv.syncMode`.
 >
 > **Supersedes.** D-8 (the agent copies the config template into the test project) — there is no template. The
-> D-52 switch `autoInstallMsTestLibraries` — the install is always on. D-39, D-52 and D-53 get a "see D-56" note.
+> D-52 switch `autoInstallMsTestLibraries` — the install is always on. D-39, D-52 and D-53 get a "see D-57" note.
 >
 > **Why.** A tracked config carried user- and server-specific paths of one developer into every working copy
 > (*Gustav Gerig AG Base*, 2026-12-11) and duplicated values that `app.json`, `launch.json` and the server already
@@ -307,7 +307,7 @@ trees — intended.
 ## 9. Implementation order and gates
 
 ```text
-Step 0  Florian confirms the D-56 text (§8, D-16) → W-1 written FIRST (before any guarded edit).
+Step 0  Florian confirms the D-57 text (§8, D-16) → W-1 written FIRST (before any guarded edit).
         Live: Q-29 (ASINST, apd-svw-nst05) and Q-30 (Fkh, …-dev2-deployment) → evidence in live-evidence/,
         decision tables §3 applied.
 
@@ -329,7 +329,7 @@ Step 5  One release candidate (B+C) from feature/e010-wave-b:
                   DRV on ASINST and Fkh via engine and altool routes, derivations checked, error blocks provoked
                   (stopped instance, missing company, invalid mode), buildonly without server access,
                   second-project smoke
-        Both gates green → release extension 0.4.0 first, then the layer tag (next revision after .18).
+        Both gates green → release extension 0.4.0 first, then the layer tag 1.2.0_aproda.20 (.19 = E-013).
         A red gate → fix on the branch, new candidate, both gates' affected cases rerun.
 ```
 
@@ -372,7 +372,7 @@ Step 5  One release candidate (B+C) from feature/e010-wave-b:
 | 2 | Critical | Untracked/modified configs not recoverable from git; delete before checking `git rm` result | adopted partly → §7 classification + exit-code check; deletion kept (DEC-C13), preview warns |
 | 3 | Critical | Release ladder inconsistent with B+C in one branch | adopted → DEC-C11, §9 step 5, `E-010-plan.md` row 4d |
 | 4 | Major | L-4c brief expects the config untouched; conflicts with migration in the same Gustav copy | adopted → engine-dependent L-4c cases on the migrated candidate (§9 gate A, W-14) |
-| 5 | Major | D-56 must be approved first and supersede D-8 / D-52 switch; update cross-references; D-7 register | adopted → W-1, §8, §9 steps 0 and 4 |
+| 5 | Major | D-57 must be approved first and supersede D-8 / D-52 switch; update cross-references; D-7 register | adopted → W-1, §8, §9 steps 0 and 4 |
 | 6 | Major | Wave B route 1 predicate "config exists" becomes always false; ad-hoc publish mapped to `skipbuild` also runs tests | adopted → Wave B plan §4–5 (W-12, step 4) |
 | 7 | Major | Sync-mode carry-over non-deterministic | adopted → §7 step 2 |
 | 8 | Major | Detection and migration need one bounded scan | adopted → P-11 |

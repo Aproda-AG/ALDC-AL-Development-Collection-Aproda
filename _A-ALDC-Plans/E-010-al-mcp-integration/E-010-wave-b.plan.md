@@ -492,7 +492,7 @@ engine); R-7 and R-11 rewritten/added for the revised start modes. *(decided 202
   value, no new control state; minor vs patch bump decided at release). CI-gated tag
   `vscode-ext/v0.4.0` per `tools/aproda-vscode-extension/README.md` release section; `CHANGELOG.md` entry; README
   start-mode line.
-- **Layer:** next free revision at release time (expect `1.2.0_aproda.19` or later). E-010 phases 2–4b
+- **Layer:** next free revision at release time (*revised 2026-12-14:* `1.2.0_aproda.20`; `.19` is E-013). E-010 phases 2–4b
   (`skill-aproda-al-mcp`, DRV `altool` routes, extension provider ≥ `0.3.0`) ship with `1.2.0_aproda.18`
   (go-live 2026-12-09). *(revised 2026-12-11)* Wave B and Wave C ship **together** in this one layer release
   (Wave C §9 step 5, §11); extension 0.4.0 also carries the Wave C *Apply Toolkit* preview (Wave C W-15).

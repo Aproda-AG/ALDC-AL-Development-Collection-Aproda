@@ -368,7 +368,7 @@ function Set-AprodaAlLocalSelection {
 }
 
 function Get-AprodaAlLocalDrv {
-    # Developer choices of the DRV engine from aldc.local.json -> drv (E-010 Wave C, D-56). Defaults: no company, syncMode Add.
+    # Developer choices of the DRV engine from aldc.local.json -> drv (E-010 Wave C, D-57). Defaults: no company, syncMode Add.
     # A missing or unreadable file yields the defaults (the target check belongs to Get-AprodaAlLocalSelection); an invalid syncMode is an error.
     param([Parameter(Mandatory)][string]$RepositoryRoot)
     Set-StrictMode -Version Latest

@@ -32,7 +32,7 @@ The client-driven runner has `GuiAllowed() = true`. Therefore:
 `Microsoft.Dynamics.Framework.UI.Client.dll` (and its 3 sibling DLLs) are **pinned to the BC platform version** of the target server. A runner built for BC 27 will not reliably drive a BC 28 service. Therefore:
 
 - **Convention**: `<test app>/PowerShell/_runner/<major.minor>/` (constant) — e.g. `Test/PowerShell/_runner/28.0/`. Multiple BC versions coexist side by side.
-- The **target** version is derived (D-56): ASINST live from the server via the management module(s) (`Get-NAVServerInstance … .Version`), Fkh from the image tag of `fkh listcontainers`; failure → `DRV_BCVERSION_UNKNOWN`.
+- The **target** version is derived (D-57): ASINST live from the server via the management module(s) (`Get-NAVServerInstance … .Version`), Fkh from the image tag of `fkh listcontainers`; failure → `DRV_BCVERSION_UNKNOWN`.
 - It then **validates**: the runner client DLL **major** MUST equal the target major. On mismatch it **throws** (never silently drives the wrong client). The minor is not compared: the client DLL keeps minor `0` for a whole major (e.g. `28.0.53322.0` in a BC 28.3 container), so a `28.3` folder legitimately holds `28.0.*` DLLs. Both full versions are logged (D-15 addendum).
 
 ## Runner DLLs — materialized from the BC product DVD (K:) ✅
@@ -51,7 +51,7 @@ The 4 version-pinned client DLLs are **materialized on demand** by `Initialize-D
 - It globs `<bcCountry>.<major>.*`, picks the **highest minor** that actually carries the client DLL, and resolves the canonical MS `…\TestRunner\Internal` folder.
 - Validated: `K:\59 Environments\_ms\28\CH.28.2\…\Internal` → BC client `28.0.50938.0`.
 
-There are no overrides: the former `runnerClientSource` and `runnerClientFromServer` options were removed (D-56). If K: is unreachable the run stops; fix the share, not a key.
+There are no overrides: the former `runnerClientSource` and `runnerClientFromServer` options were removed (D-57). If K: is unreachable the run stops; fix the share, not a key.
 
 ### The 4 version-pinned DLLs
 

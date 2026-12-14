@@ -21,7 +21,7 @@
                                      BCQuality workspace root, BCQUALITY_HOME in the workspace
                                      file) is migrated onto the current layout on every pull.
                                      Idempotent; no-op on an already-migrated project.
-      6. DRV-config migration      — chains Migrate-AprodaDrvConfig.ps1 (E-010 Wave C, D-56) after Init 5:
+      6. DRV-config migration      — chains Migrate-AprodaDrvConfig.ps1 (E-010 Wave C, D-57) after Init 5:
                                      untracks + deletes the retired deploy-run-verify.config.jsonc /
                                      testloop.config.jsonc, carries a ForceSync preference over to
                                      aldc.local.json, reports leftover .vscode/tasks.json references.
@@ -315,7 +315,7 @@ else {
     & ([ScriptBlock]::Create($migrateSrc))
 }
 
-# ── Init 6: migrate away from the retired Deploy-Run-Verify config files (E-010 Wave C, D-56) ──
+# ── Init 6: migrate away from the retired Deploy-Run-Verify config files (E-010 Wave C, D-57) ──
 # Chained after Init 5. Own script (like Init 5) so it carries its own -WhatIf; destructive, so the
 # VS Code extension previews it (`Migrate-AprodaDrvConfig.ps1 -WhatIf`) before Apply Toolkit confirms.
 $migrateDrvPath = Join-Path $scriptDir 'Migrate-AprodaDrvConfig.ps1'

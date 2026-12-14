@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Aproda ALDC — one-time migration away from the retired Deploy-Run-Verify config files (E-010 Wave C, D-56).
+    Aproda ALDC — one-time migration away from the retired Deploy-Run-Verify config files (E-010 Wave C, D-57).
 
 .DESCRIPTION
     The Deploy-Run-Verify engine no longer reads `deploy-run-verify.config.jsonc` / `testloop.config.jsonc`;
@@ -44,7 +44,7 @@
     Dry-run: print every file that would be deleted/untracked (with its class), change nothing.
 
 .NOTES
-    Decision: D-56 (decisions.aproda.md); plan E-010-wave-c.plan.md §7. Sibling of
+    Decision: D-57 (decisions.aproda.md); plan E-010-wave-c.plan.md §7. Sibling of
     Migrate-AprodaProjectLayout.ps1; chained by Initialize-AprodaProject.ps1 as Init 6.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]

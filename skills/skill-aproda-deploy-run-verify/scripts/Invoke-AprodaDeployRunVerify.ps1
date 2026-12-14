@@ -2,7 +2,7 @@
 .SYNOPSIS
   Thin entry point for the Aproda Deploy-Run-Verify Cycle. IMMUTABLE — do not edit per project.
 .DESCRIPTION
-  Imports the engine module and runs the full Build -> Deploy -> Run loop. There is no config file (D-56):
+  Imports the engine module and runs the full Build -> Deploy -> Run loop. There is no config file (D-57):
   the context is derived from the repository containing the current directory (app.json, aldc.yaml
   aproda.site, aldc.local.json target + drv). Designed to be invoked via:  Get-Content <this> -Raw | Invoke-Expression
 .PARAMETER (env)

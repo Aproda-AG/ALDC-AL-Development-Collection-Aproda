@@ -2,7 +2,7 @@
 .SYNOPSIS
   Aproda Deploy-Run-Verify engine — Build -> Deploy -> Run for AL BC (OnPrem NST via ASINST,
   or an AKS container via Fkh). IMMUTABLE TEMPLATE. Do NOT edit per project; there is no config file
-  (D-56): everything is derived from the repository (app.json, launch.json, aldc.yaml, aldc.local.json).
+  (D-57): everything is derived from the repository (app.json, launch.json, aldc.yaml, aldc.local.json).
   Derived from the proven Test/PowerShell/_Cycle.ps1 + _RunTests.ps1 (Audit Trail 26/26).
 .NOTES
     E-010 (D-53): one route chain per step for both adapters - altool CLI first, legacy route second
@@ -324,7 +324,7 @@ function Get-DeployRunVerifyTestApps {
 }
 
 function Get-DeployRunVerifySite {
-    # Aproda-wide site facts from aldc.yaml (aproda.site, D-56). Missing values stay empty; the consumer
+    # Aproda-wide site facts from aldc.yaml (aproda.site, D-57). Missing values stay empty; the consumer
     # raises DRV_SITE_MISSING only when it really needs them (runner / MS test-library provisioning).
     param([Parameter(Mandatory)][string]$RepositoryRoot)
     $site = [pscustomobject]@{ BcDvdRoot = ''; BcCountry = '' }
@@ -355,7 +355,7 @@ function Assert-DeployRunVerifySite {
 }
 
 # ---------------------------------------------------------------------------
-# Context resolution (E-010 Wave C, D-56): there is no config file. Every value is derived from the
+# Context resolution (E-010 Wave C, D-57): there is no config file. Every value is derived from the
 # repository (app.json, launch.json), read from its single owner (aldc.yaml aproda.site, aldc.local.json
 # target + drv) or is an engine constant. Expensive derivations (bcVersion, management modules, remote
 # session) are lazy and memoized per run (see Get-DeployRunVerifyBcVersion / Get-DeployRunVerifyMgmtModules);
@@ -376,7 +376,7 @@ function Resolve-DeployRunVerifyContext {
     $BuildOnly = ($Mode -eq 'buildonly')
     $needsTests = ($Mode -ne 'buildonly')
 
-    # Project facts: apps (dependency order) from app.json; nothing is read from a config file (D-56).
+    # Project facts: apps (dependency order) from app.json; nothing is read from a config file (D-57).
     $apps = @(Get-DeployRunVerifyApps -RepositoryRoot $repoRoot)
     $cfg = [pscustomobject]@{
         repositoryRoot             = $repoRoot
@@ -546,7 +546,7 @@ function Get-DeployRunVerifyRunnerVersion {
 }
 
 # ---------------------------------------------------------------------------
-# ASINST remote access (D-56, Q-29): ONE session per server and run; the management modules are derived
+# ASINST remote access (D-57, Q-29): ONE session per server and run; the management modules are derived
 # inside that session from the BC service (never configured). Every remote block imports the whole list.
 # ---------------------------------------------------------------------------
 function Get-DeployRunVerifySession {
@@ -1377,7 +1377,7 @@ function Resolve-DeployRunVerifyFkhContainer {
 # ---------------------------------------------------------------------------
 # Publish route (E-010 spec 6.4): one chain for both adapters, per app in dependency order:
 #   a. altool publishapp  ->  b. direct Dev Endpoint POST (only on InvocationFailure)  ->  verify state.
-# ForceSync and forceUpgrade are never implied: schema mode comes from the developer choice drv.syncMode (D-39, D-56),
+# ForceSync and forceUpgrade are never implied: schema mode comes from the developer choice drv.syncMode (D-39, D-57),
 # --forceupgrade only from an explicit per-run request.
 # ---------------------------------------------------------------------------
 function Get-DeployRunVerifySchemaMode {
@@ -2354,7 +2354,7 @@ function Get-DeployRunVerifyRouteReport {
 }
 
 function Invoke-AprodaDeployRunVerify {
-    # Entry point (D-56): no config file. The context is derived from the repository root (default: the
+    # Entry point (D-57): no config file. The context is derived from the repository root (default: the
     # repository containing the current directory); the mode comes from the switches.
     [CmdletBinding()]
     param(

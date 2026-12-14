@@ -71,6 +71,6 @@ For the recovery order, including duplicate packages, `NotSynced` leftovers and 
 
 ## TODO
 
-- Parameterize server/instance/tenant/DLL path from `launch.json` (done: target from `aldc.local.json` + `launch.json`; the management module is derived inside the remote session, D-56; no config file).
+- Parameterize server/instance/tenant/DLL path from `launch.json` (done: target from `aldc.local.json` + `launch.json`; the management module is derived inside the remote session, D-57; no config file).
 
 > Hygiene (resolved): the whole `_runner/` folder is git-ignored (DLLs materialized from the K: BC DVD, glue central) and scratch work lives in `Test/PowerShell/_temp/`; the `_runner` `TestResults.xml` AL1025 warning is harmless. See [`runner.md`](runner.md) → *Hygiene* + *versioned subfolders*.

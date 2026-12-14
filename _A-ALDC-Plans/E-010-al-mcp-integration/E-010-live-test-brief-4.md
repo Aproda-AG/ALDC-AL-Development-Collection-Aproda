@@ -8,7 +8,7 @@ workstation, VS Code; for L-5.3 a second AL project.
 - **Gate A** — Wave B live cases `L-4c.1`–`L-4c.9` (without `L-4c.6`, obsolete) on the **migrated** Gustav copy.
 - **Gate B** — phase 5 = live acceptance of Wave C: `L-4d.1`–`L-4d.10` and `L-5.1`–`L-5.3`.
 
-Both gates green → release extension `0.4.0` first, then the layer tag (next revision after `1.2.0_aproda.18`).
+Both gates green → release extension `0.4.0` first, then the layer tag `1.2.0_aproda.20` (next revision after E-013's `1.2.0_aproda.19`).
 A red case → fix on the branch, new candidate, rerun the affected cases of **both** gates.
 
 **Source of truth:** [`E-010-wave-c.plan.md`](E-010-wave-c.plan.md) (§4 value map, §4.1 derivations, §5 error
@@ -38,7 +38,7 @@ Brief 3 *Safety rules* 1–8 apply, with these changes:
 - **Rule 5 replaced:** there is no DRV config file any more. Scratch agent copies (L-4c.01 only, if repeated) are
   not committed. The only allowed DRV state edits are `aldc.local.json → drv.*` written by the helper
   `Set-AprodaAlLocalDrv` (L-4d.5) and the deliberate scratch configs of L-4d.3 (untracked, deleted afterwards).
-- **Rule 7 adjusted:** the MS test-library auto-install is always on (D-56); every `AUTO-INSTALL (MS test library)`
+- **Rule 7 adjusted:** the MS test-library auto-install is always on (D-57); every `AUTO-INSTALL (MS test library)`
   line is recorded.
 - **Migration commit:** the staged deletions from *Apply Toolkit* (Init 6) are **not committed** in Gustav during the
   test unless Florian says so; after the test either commit them (Florian) or restore with `git restore --staged`

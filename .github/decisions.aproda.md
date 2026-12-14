@@ -80,7 +80,7 @@ Upgrade pipeline:
 
 ### D-8 — Reusable scripts: immutable engine in the skill + project-local config
 
-> **Superseded in part by D-56 (2026-12-11):** the project-local config and its template no longer exist; the engine derives every value or reads it from its single owner. Text below is kept as history.
+> **Superseded in part by D-57 (2026-12-11):** the project-local config and its template no longer exist; the engine derives every value or reads it from its single owner. Text below is kept as history.
 
 The Deploy-Run-Verify Cycle scripts are packaged as a **parameter-driven engine** under `skills/skill-aproda-deploy-run-verify/scripts/` (`AprodaDeployRunVerify.psm1` + thin entry + `deploy-run-verify.config.template.jsonc`). The **engine is immutable** — the agent never edits it per project; it copies the config template and fills the few non-derivable values (apps in dependency order, runner dir, server-side Mgmt DLL). Everything else auto-derives from `launch.json` + each `app.json`. This is the reusable-across-projects goal: new project = a ~3-line config, not a rebuilt script.
 **Origin:** generalized from the proven project-local `Test/PowerShell/_Cycle.ps1` + `_RunTests.ps1` (Audit Trail 26/26), which stay in place as the validated reference (single-source-of-truth; the engine is their parameterized form, not a duplicate). Environment-specific scripts are **not** put under `.github/` — only the generic engine is; concrete instances stay project-local.
@@ -722,7 +722,7 @@ The global .NET tool installation was chosen over a repository-local tool manife
 
 ### D-39 — FKH defaults to Business Central Dev Endpoint deployment
 
-> **See D-56 (2026-12-11):** the sync-mode key `fkhSyncMode` below is now `aldc.local.json → drv.syncMode` (`Add` | `ForceSync`, absent = `Add`); `ForceSync` stays allowed for dev targets.
+> **See D-57 (2026-12-11):** the sync-mode key `fkhSyncMode` below is now `aldc.local.json → drv.syncMode` (`Add` | `ForceSync`, absent = `Add`); `ForceSync` stays allowed for dev targets.
 
 FKH targets are Aproda development or test containers. FKH deployments therefore use the Business Central Dev Endpoint (`fkh publishapp --devScope`) by default, without scope confirmation. Global-scope publishing is allowed only when the user explicitly requests it.
 
@@ -917,7 +917,7 @@ Placement follows the existing split: the fileshare locations are a site/environ
 
 ### D-52 — Missing-target-dependency detection is an adapter-agnostic engine preflight; resolution stays HITL with a confirmed-file-only install helper
 
-> **See D-56 (2026-12-11):** the `autoInstallMsTestLibraries` switch is superseded — the MS test-library install is always on; `bcDvdRoot` + `bcCountry` come from `aldc.yaml → aproda.site`.
+> **See D-57 (2026-12-11):** the `autoInstallMsTestLibraries` switch is superseded — the MS test-library install is always on; `bcDvdRoot` + `bcCountry` come from `aldc.yaml → aproda.site`.
 
 **Context.** D-51 documented the HITL policy in skill prose only. Live use on a second project (`flobi-wan-kenobi-gustavgerig-dev-deployment`) showed prose alone does not reach the path that actually matters: `Invoke-DeployRunVerifyDeployFkh`/`…Asinst` published straight from `appsInOrder` (the project's own Base/Test apps) with no dependency check at all, so a missing ASFL/ASPS surfaced only as an opaque `fkh`/NAV publish error deep inside the adapter — not as a recognizable, actionable signal. The gap was in the engine, not in the documentation, and it applies identically to both adapters: ASINST publishes straight to an NST server just as blindly as FKH publishes to a container.
 
@@ -937,7 +937,7 @@ Placement follows the existing split: the fileshare locations are a site/environ
 
 ### D-53 — AL MCP integration (E-010): one local target selection, `al-mcp` first, `altool` inside the engine, every publish through the Dev Endpoint
 
-> **See D-56 (2026-12-11):** point 1 is completed — the DRV config file disappears entirely (not only its target keys); `fkhSyncMode` in point 6 is `aldc.local.json → drv.syncMode`.
+> **See D-57 (2026-12-11):** point 1 is completed — the DRV config file disappears entirely (not only its target keys); `fkhSyncMode` in point 6 is `aldc.local.json → drv.syncMode`.
 
 **Status.** Adopted 2026-10-15 (Florian, D-16 confirmed). Implementation: E-010 phases 2, 3, 4a, 4b, 4c, 5 — see `_A-ALDC-Plans/E-010-al-mcp-integration/` (`E-010-plan.md` = architecture and review, `E-010.spec.md`, `E-010.test-plan.md`, `E-010.rollout.md`).
 
@@ -1012,18 +1012,6 @@ Placement follows the existing split: the fileshare locations are a site/environ
 
 **Touches (planned).** New: `skills/skill-aproda-bc-data-access/**`, `tools/aproda-bc-data-access/**` (fork-only), `tests/powershell/BcDataAccess.Tests.ps1`. Changed: `agents/al-triage.agent.md` (D-7 register row); catalogs per D-46 (`skills/index.md`, `.github/copilot-instructions.md`, `.github/readme.aproda.md`, `aldc.yaml → aproda.primitives`, `docs/copilot-reference.md`); `tools/aproda-sync/aproda-sync.json` (`neverTouch`), `tools/aproda-sync/templates/gitignore-block.txt`; `CHANGELOG.aproda.md`. Exact deliverables: `E-012.spec.md`.
 
-### D-56 — DRV has no config file: every value is derived or stored once by its owner (E-010 Wave C; extends D-53 point 1)
-
-**Decision.** The DRV engine reads no per-project config file. Project facts come from `app.json` / `launch.json`, Aproda site facts from `aldc.yaml → aproda.site`, developer choices from `aldc.local.json` (`target`, `drv`), per-run choices from the `APRODA_DEPLOY_RUN_VERIFY_*` environment variables; everything else is derived at run time (lazily per mode, at most once per run, never cached to disk) or is an engine constant. There are no override keys. A failed derivation stops with a stable code and a recommendation for the human and the agent; the derivation is fixed, no key is added. Existing configs are removed by *Apply Toolkit* (Init 6); only the sync mode is carried over, target and company never (they may belong to another developer). A leftover config still stops with `CONFIG_MIGRATION_REQUIRED`. D-39's `fkhSyncMode` becomes `aldc.local.json → drv.syncMode`.
-
-**Supersedes.** D-8 (the agent copies the config template into the test project) — there is no template. The D-52 switch `autoInstallMsTestLibraries` — the install is always on. D-39, D-52 and D-53 get a "see D-56" note.
-
-**Why.** A tracked config carried user- and server-specific paths of one developer into every working copy (*Gustav Gerig AG Base*, 2026-12-11) and duplicated values that `app.json`, `launch.json` and the server already know. One source per value removes both failure classes.
-
-**Relaxes.** Only the D-52 opt-out (a developer can no longer switch the MS test-library install off). D-53 point 1 is completed, not loosened; the engine stays strict.
-
-**Status.** Adopted 2026-12-11 (Florian, D-16 confirmed). Implementation: E-010 Wave C — `_A-ALDC-Plans/E-010-al-mcp-integration/E-010-wave-c.plan.md`; ships together with Wave B in one release.
-
 ### D-56 — Private repositories: releases by manual dispatch, sign-in instead of anonymous access, layer tags trusted only on `aproda` (revises D-25)
 
 **Status.** Adopted 2026-12-14 (Florian, D-16 confirmed: relaxes D-25's Environment approval knowingly). Implementation: E-013 — `_A-ALDC-Plans/E-013-private-repository/E-013-plan.md`. The visibility switch itself (leave the fork network, then private) is a separate, manual step after this change is released.
@@ -1042,5 +1030,14 @@ Placement follows the existing split: the fileshare locations are a site/environ
 
 **Touches.** `tools/aproda-vscode-extension/**` (0.3.4: `src/source/gitAuth.ts`, `src/source/releaseTags.ts` new; `layerSource.ts`, `version/service.ts`, `startup/check.ts`, `extensionUpdate/service.ts`, `commands/extensionUpdate.ts`, `bcquality/install.ts`, `setup/doctor.ts`, `commands/validate.ts`, `source/authenticate.ts`; tests); `.github/workflows/aproda-layer-version.yaml`, `.github/workflows/aproda-vscode-extension-release.yaml` (Aproda net-new, no register row); `skills/skill-aproda-aldc-release/SKILL.md`; `.github/readme.aproda.md`, `.github/onboarding.aproda.md`, `tools/aproda-vscode-extension/README.md`, `tools/aproda-sync/README.aproda.md`, `docs/bcquality.md` (Upstream-owned, already in the register via `required.catalog`, see D-49 row); `aldc.yaml` (`1.2.0_aproda.19`); `CHANGELOG.aproda.md`.
 
+### D-57 — DRV has no config file: every value is derived or stored once by its owner (E-010 Wave C; extends D-53 point 1)
 
+**Decision.** The DRV engine reads no per-project config file. Project facts come from `app.json` / `launch.json`, Aproda site facts from `aldc.yaml → aproda.site`, developer choices from `aldc.local.json` (`target`, `drv`), per-run choices from the `APRODA_DEPLOY_RUN_VERIFY_*` environment variables; everything else is derived at run time (lazily per mode, at most once per run, never cached to disk) or is an engine constant. There are no override keys. A failed derivation stops with a stable code and a recommendation for the human and the agent; the derivation is fixed, no key is added. Existing configs are removed by *Apply Toolkit* (Init 6); only the sync mode is carried over, target and company never (they may belong to another developer). A leftover config still stops with `CONFIG_MIGRATION_REQUIRED`. D-39's `fkhSyncMode` becomes `aldc.local.json → drv.syncMode`.
 
+**Supersedes.** D-8 (the agent copies the config template into the test project) — there is no template. The D-52 switch `autoInstallMsTestLibraries` — the install is always on. D-39, D-52 and D-53 get a "see D-57" note.
+
+**Why.** A tracked config carried user- and server-specific paths of one developer into every working copy (*Gustav Gerig AG Base*, 2026-12-11) and duplicated values that `app.json`, `launch.json` and the server already know. One source per value removes both failure classes.
+
+**Relaxes.** Only the D-52 opt-out (a developer can no longer switch the MS test-library install off). D-53 point 1 is completed, not loosened; the engine stays strict.
+
+**Status.** Adopted 2026-12-11 (Florian, D-16 confirmed). Implementation: E-010 Wave C — `_A-ALDC-Plans/E-010-al-mcp-integration/E-010-wave-c.plan.md`; ships together with Wave B in one release. *Renumbered 2026-12-14 from D-56 (number clash with E-013's D-56 after merging `aproda`; content unchanged).*

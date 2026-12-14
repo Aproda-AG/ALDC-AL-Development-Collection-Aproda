@@ -1,7 +1,7 @@
 # Aproda Test-Loop — Reusable Scripts
 
 > Part of `skill-aproda-deploy-run-verify`. **Immutable templates** — copy/run, never edit the engine.
-> The engine is parameter-driven and needs **no per-project config file** (D-56): every value is derived, stored once by its owner, a per-run environment variable, or an engine constant.
+> The engine is parameter-driven and needs **no per-project config file** (D-57): every value is derived, stored once by its owner, a per-run environment variable, or an engine constant.
 
 ## Files
 
@@ -75,7 +75,7 @@ A brand-new project needs **no DRV file**. Steps:
 
 **Existing project with a `deploy-run-verify.config.jsonc` / `testloop.config.jsonc`:** run *Aproda ALDC: Apply Toolkit to Project*. Init 6 (`Migrate-AprodaDrvConfig.ps1`) untracks and deletes the old files (commit the staged deletion), carries over only a deterministic `ForceSync` as `drv.syncMode`, and reports (never edits) project `.vscode/tasks.json` entries that still call the engine. `launchConfig` and `companyName` are never carried over. Until then the engine stops with `CONFIG_MIGRATION_REQUIRED`.
 
-## Where every value comes from (D-56)
+## Where every value comes from (D-57)
 
 | Kind | Value | Source |
 |---|---|---|
