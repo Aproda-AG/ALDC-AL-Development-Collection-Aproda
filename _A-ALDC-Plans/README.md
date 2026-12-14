@@ -37,6 +37,8 @@ It is deliberately not a content store; it points at the real sources.
 | [`E-010-al-mcp-integration/`](E-010-al-mcp-integration/) | E-010 | Phases 2–4b implemented, live runs 1+2 done (extension 0.2.2); phase 4c next |
 | [`E-011-bcquality-virtual-mount/`](E-011-bcquality-virtual-mount/) | E-011 | Phase 1 done — D-54, spec and test plan written; phase 2 (extension) next |
 | [`E-012-bc-data-access-skill/`](E-012-bc-data-access-skill/) | E-012 | Accepted — skill live-validated (run 4); polish done; open: release, Relesta note |
+| [`E-013-private-repository/`](E-013-private-repository/) | E-013 | Repository changes done (D-56, extension 0.3.4, manual release dispatch); open: release, leave fork network, switch to private |
+| [`E-015-al-mcp-headless-and-copilot-cli/`](E-015-al-mcp-headless-and-copilot-cli/) | E-015 (not in backlog yet) | Analysis — al-mcp headless gaps after E-010 Wave B + Copilot CLI portability; prerequisite: merge upstream `main` |
 | [`dev-day-2026-09-16/`](dev-day-2026-09-16/) | — | Session notes, not a backlog item |
 | [`releases/`](releases/) | — | Per release: developer-facing "what's new" + an M365 Copilot presentation brief (German, fork-only) |
 
