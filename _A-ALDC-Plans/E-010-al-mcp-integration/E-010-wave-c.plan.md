@@ -329,7 +329,7 @@ Step 5  One release candidate (B+C) from feature/e010-wave-b:
                   DRV on ASINST and Fkh via engine and altool routes, derivations checked, error blocks provoked
                   (stopped instance, missing company, invalid mode), buildonly without server access,
                   second-project smoke
-        Both gates green → release extension 0.4.0 first, then the layer tag 1.2.0_aproda.20 (.19 = E-013).
+        Both gates green → release extension 0.4.0 first, then the layer tag 1.2.0_aproda.20 (together with E-013; .19 never released).
         A red gate → fix on the branch, new candidate, both gates' affected cases rerun.
 ```
 

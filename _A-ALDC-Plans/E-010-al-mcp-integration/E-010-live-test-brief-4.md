@@ -8,7 +8,7 @@ workstation, VS Code; for L-5.3 a second AL project.
 - **Gate A** — Wave B live cases `L-4c.1`–`L-4c.9` (without `L-4c.6`, obsolete) on the **migrated** Gustav copy.
 - **Gate B** — phase 5 = live acceptance of Wave C: `L-4d.1`–`L-4d.10` and `L-5.1`–`L-5.3`.
 
-Both gates green → release extension `0.4.0` first, then the layer tag `1.2.0_aproda.20` (next revision after E-013's `1.2.0_aproda.19`).
+Both gates green → release extension `0.4.0` first, then the layer tag `1.2.0_aproda.20` (one release together with E-013; `.19` was never released).
 A red case → fix on the branch, new candidate, rerun the affected cases of **both** gates.
 
 **Source of truth:** [`E-010-wave-c.plan.md`](E-010-wave-c.plan.md) (§4 value map, §4.1 derivations, §5 error

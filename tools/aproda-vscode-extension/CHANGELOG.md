@@ -7,9 +7,7 @@
 - *Apply Toolkit to Project* previews the new Init 6 (`Migrate-AprodaDrvConfig.ps1 -WhatIf`, retired Deploy-Run-Verify config files) next to the layout migration: the confirmation lists every file to be deleted or untracked, flags untracked / locally modified configs as not recoverable from git, and names manual `.vscode/tasks.json` follow-ups.
 - Install this version before the matching Aproda ALDC layer: an older extension omits `local.alMcp`, and agents then treat the mode as `manual` and never start `al-mcp`.
 
-## 0.3.4
-
-Prepares the toolkit and BCQuality repositories for private visibility (E-013).
+Prepares the toolkit and BCQuality repositories for private visibility (E-013; developed as 0.3.4, never released separately):
 
 - A missing or insufficient GitHub credential is now told apart from other Git errors. Refreshing the toolkit cache (*Apply* / *Preview*), *Install / Update BCQuality* and the automatic toolkit update check show **Sign In** instead of a generic Git error or silence; the automatic check shows it at most once a day. The sign-in terminal starts with `git credential-manager github login`, so an account without access can be replaced by the Aproda account.
 - The extension self-update reads its release tags through the VS Code GitHub session when one exists, the same credential the VSIX download uses, so **Sign In / Retry** fixes both. Without a session it falls back to the stored Git credential as before.

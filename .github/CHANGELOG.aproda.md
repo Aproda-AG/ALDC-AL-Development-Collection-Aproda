@@ -2,9 +2,9 @@
 
 > Curated release notes for the Aproda layer (`aldc.yaml` → `aproda.layerVersion`). The technical, per-commit record stays in the [Version / pin changelog](decisions.aproda.md#version--pin-changelog); this file is the human-readable summary maintained alongside each release, mirroring the style of [`tools/aproda-vscode-extension/CHANGELOG.md`](../tools/aproda-vscode-extension/CHANGELOG.md). See `skill-aproda-aldc-release` for when this file is updated.
 
-## Unreleased — E-010 Wave B + Wave C (next layer revision)
+## 1.2.0_aproda.20
 
-> **Upgrade order:** install the Aproda ALDC extension **0.4.0 or newer** before applying this layer. Agents read `local.alMcp.startMode` from `#aldcConfiguration`; an older extension does not report it and agents then behave as in `manual` (they never start `al-mcp` themselves). Then run *Apply Toolkit* in every project (see the Wave C migration bullet).
+> **Upgrade order:** install the Aproda ALDC extension **0.4.0 or newer** before applying this layer, and before the toolkit and BCQuality repositories are switched to private (it carries the sign-in paths). Agents read `local.alMcp.startMode` from `#aldcConfiguration`; an older extension does not report it and agents then behave as in `manual` (they never start `al-mcp` themselves). Then run *Apply Toolkit* in every project (see the Wave C migration bullet).
 
 - **Deploy-Run-Verify without a config file (E-010 Wave C, D-57).** `deploy-run-verify.config.jsonc` (and `APRODA_DEPLOY_RUN_VERIFY_CONFIG`) are gone: every value is derived (apps and dependency order, test app, BC version, compiler, management module), read from `aldc.yaml → aproda.site` (DVD), stored once in `aldc.local.json → drv` (company, sync mode), set per run by environment variable, or an engine constant. No override keys.
 - **Migration through *Apply Toolkit* (Init 6).** Old `deploy-run-verify.config.jsonc` / `testloop.config.jsonc` files are untracked and deleted (commit the staged deletions); only a deterministic `ForceSync` is carried over as `drv.syncMode`, never target or company; `Start-Pull.ps1` / `Start-Push.ps1` are untracked if tracked; project `tasks.json` entries calling the engine are only reported. The preview flags untracked or modified configs as not recoverable from git. A leftover config still stops the engine with `CONFIG_MIGRATION_REQUIRED`.
@@ -18,13 +18,9 @@
 - **Qualified tool names everywhere** (`al-mcp/…`, `ms-dynamics-smb.al/…`, `aprodaag.aproda-aldc/…`); new `aldc-validate` rule `agentToolNames` (warn) checks agent frontmatter against `validation.alToolReferenceNames` / `validation.alMcpToolNames` in `aldc.yaml`.
 - **Tiers unchanged:** ad-hoc `al-mcp/al_publish` / `al_run_tests` keep the VS Code confirmation per call (*Allow Once* — VS Code approves per tool and session, not per target); `forceUpgrade` and foreign targets only through the engine with explicit approval.
 
-## 1.2.0_aproda.19
-
-> **Upgrade order:** install the Aproda ALDC extension **0.3.4** before the toolkit and BCQuality repositories are switched to private, so every machine already has the sign-in paths.
-
 - **Preparing for private repositories (E-013, D-56).** Onboarding and the readme name the new prerequisite: an Aproda-AG GitHub account signed in through Git Credential Manager (`git credential-manager github login`) for the toolkit cache, update checks and BCQuality, plus the VS Code GitHub session for the VSIX download.
 - **Releases are started by hand.** Merging a version bump to `aproda` no longer starts a release. A person with write access runs *Release Aproda Layer* / *Release Aproda ALDC VSIX* from `aproda` and types the exact version; the GitHub Environment approval is gone. `skill-aproda-aldc-release` describes the new flow.
-- **Extension 0.3.4** (released separately): **Sign In** instead of a generic Git error or silence when the toolkit or BCQuality repository cannot be read; self-update tag check through the VS Code GitHub session; repository-access checks in diagnostics; a toolkit tag is applied only if its commit is on `aproda`.
+- **Extension 0.4.0** (released first): **Sign In** instead of a generic Git error or silence when the toolkit or BCQuality repository cannot be read; self-update tag check through the VS Code GitHub session; repository-access checks in diagnostics; a toolkit tag is applied only if its commit is on `aproda`.
 
 ## 1.2.0_aproda.18
 

@@ -1,6 +1,6 @@
 # Aproda ALDC Layer — README
 
-> **Version:** `1.2.0_aproda.19` &nbsp;·&nbsp; **ALDC base:** `4f3371f` (upstream merge-base 2026-08-18; not in sync — see `aldc.yaml → aproda.basePin`) &nbsp;·&nbsp; **Release:** CI-validated, started manually — scheme `<ALDC core.version>_aproda.<n>` ([`decisions.aproda.md`](decisions.aproda.md) D-17, D-25, D-56).
+> **Version:** `1.2.0_aproda.20` &nbsp;·&nbsp; **ALDC base:** `4f3371f` (upstream merge-base 2026-08-18; not in sync — see `aldc.yaml → aproda.basePin`) &nbsp;·&nbsp; **Release:** CI-validated, started manually — scheme `<ALDC core.version>_aproda.<n>` ([`decisions.aproda.md`](decisions.aproda.md) D-17, D-25, D-56).
 > Aproda's customization layer on top of **ALDC** (AL Development Collection).
 > Fork: <https://github.com/Aproda-AG/ALDC-AL-Development-Collection-Aproda>
 > Upstream: ALDC Core (tracked via `upstream` remote).
