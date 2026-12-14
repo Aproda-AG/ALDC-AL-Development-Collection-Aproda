@@ -5,7 +5,7 @@ Internal Visual Studio Code toolkit for Aproda ALDC projects. The extension guid
 ## Commands
 
 - **Open Get Started** opens the native VS Code walkthrough for first-time setup.
-- **Configure Settings** configures the developer root, toolkit source, channel, BCQuality location, and toolkit update checks.
+- **Configure Settings** configures the developer root, toolkit source, channel (plus the branch name for the `branch` channel), BCQuality location, and toolkit update checks.
 - **Preview Update Changes** calculates toolkit changes without modifying the project.
 - **Apply Toolkit to Project** initializes or updates the current repository.
 - **Install / Update BCQuality** maintains the central external BCQuality-Aproda clone.

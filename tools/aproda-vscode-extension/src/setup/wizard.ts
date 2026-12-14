@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import * as path from "path";
-import { bcqualityPath, Channel, channel, devRoot, forkPath, hasConfiguredValue, pinnedVersion, sourceMode, startupCheckIntervalHours, startupChecksEnabled, updateGlobal } from "../config";
+import { bcqualityPath, branchName, Channel, channel, devRoot, forkPath, hasConfiguredValue, isValidBranchName, pinnedVersion, sourceMode, startupCheckIntervalHours, startupChecksEnabled, updateGlobal } from "../config";
 import { directoryExists, proposeDevRoot } from "../env/devRoot";
 import { resolveTargetRepo } from "../env/gitRoot";
 import { Logger } from "../log";
@@ -70,7 +70,8 @@ export async function runSetupWizard(context: vscode.ExtensionContext, logger: L
     const selectedChannel = await vscode.window.showQuickPick([
         quickPickItem("Release", "release", channel(), "release", configuredChannel, "Latest tagged, approved toolkit release."),
         quickPickItem("Edge", "edge", channel(), "release", configuredChannel, "Current aproda branch. May contain unreleased changes."),
-        quickPickItem("Pinned", "pinned", channel(), "release", configuredChannel, "A specific tagged toolkit version.")
+        quickPickItem("Pinned", "pinned", channel(), "release",         configuredChannel, "A specific tagged toolkit version."),
+                quickPickItem("Branch", "branch", channel(), "release", configuredChannel, "A specific toolkit branch, e.g. feature/pilot. Unvalidated by the release CI gate; use only for a pilot.")
     ], { title: "Aproda ALDC: Toolkit Channel", ignoreFocusOut: true });
     if (!selectedChannel) {
         return false;
@@ -88,6 +89,19 @@ export async function runSetupWizard(context: vscode.ExtensionContext, logger: L
             return false;
         }
         await updateGlobal("pinnedVersion", version.trim());
+    }
+    if (selectedChannel.value === "branch") {
+        const branch = await vscode.window.showInputBox({
+            title: "Aproda ALDC: Toolkit Branch",
+            prompt: "Enter the toolkit branch to track (remote branch name without origin/).",
+            value: branchName(),
+            validateInput: (value) => isValidBranchName(value) ? undefined : "Enter a valid Git branch name such as feature/pilot.",
+            ignoreFocusOut: true
+        });
+        if (branch === undefined) {
+            return false;
+        }
+        await updateGlobal("branchName", branch.trim());
     }
 
     const defaultBcqualityPath = normalizedRoot ? path.join(normalizedRoot, "BCQuality-Aproda") : "";

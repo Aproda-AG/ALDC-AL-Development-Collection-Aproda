@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 
+export { isValidBranchName } from "./setup/branchName";
+
 export type SourceMode = "managed" | "localFork";
 export type Channel = "release" | "edge" | "pinned" | "branch";
 
