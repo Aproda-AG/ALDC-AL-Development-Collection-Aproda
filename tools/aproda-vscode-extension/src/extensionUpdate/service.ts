@@ -20,8 +20,35 @@ interface GitHubRelease {
     readonly assets: ReadonlyArray<{ name: string; url: string }>;
 }
 
-export async function findExtensionUpdate(logger: Logger): Promise<ExtensionUpdate | undefined> {
+export async function findExtensionUpdate(logger: Logger, interactive = false): Promise<ExtensionUpdate | undefined> {
     const current = currentExtensionVersion();
+    const available = pickLatestExtensionTag(await readReleaseTags(logger, interactive));
+    if (!available || compareExtensionVersions(current, available.version) >= 0) {
+        return undefined;
+    }
+    return { current, available: available.version, tag: available.tag };
+}
+
+export function pickLatestExtensionTag(tags: readonly string[]): { tag: string; version: string } | undefined {
+    return tags
+        .filter((tag) => tag.startsWith(tagPrefix) && versionPattern.test(tag.slice(tagPrefix.length)))
+        .map((tag) => ({ tag, version: tag.slice(tagPrefix.length) }))
+        .sort((left, right) => compareExtensionVersions(left.version, right.version))
+        .at(-1);
+}
+
+// One credential for the whole self-update (E-013 G-3): with a VS Code GitHub session the tags come from
+// the same REST API the download uses, so "Sign In / Retry" fixes both. Without a session (the silent
+// startup check before the first download) it falls back to git + the stored Git credential, as before.
+async function readReleaseTags(logger: Logger, interactive: boolean): Promise<string[]> {
+    const session = await vscode.authentication.getSession("github", ["repo"], interactive ? { createIfNone: true } : { silent: true });
+    const repository = githubRepository(extensionRepositoryUrl);
+    if (session && repository) {
+        const url = `https://api.github.com/repos/${repository.owner}/${repository.name}/git/matching-refs/tags/${tagPrefix}`;
+        const refs = JSON.parse((await request(url, session.accessToken)).toString("utf8")) as ReadonlyArray<{ ref: string }>;
+        return refs.map((entry) => entry.ref.replace("refs/tags/", ""));
+    }
+
     const result = await run("git", ["ls-remote", "--tags", extensionRepositoryUrl, "refs/tags/vscode-ext/v*"], {
         env: { GIT_TERMINAL_PROMPT: "0" }
     });
@@ -29,19 +56,9 @@ export async function findExtensionUpdate(logger: Logger): Promise<ExtensionUpda
         logger.error(result.stderr.trim() || result.stdout.trim());
         throw new Error("Could not query Aproda ALDC extension release tags.");
     }
-
-    const available = result.stdout.split(/\r?\n/)
+    return result.stdout.split(/\r?\n/)
         .map((line) => line.trim().split(/\s+/).at(-1) ?? "")
-        .map((reference) => reference.replace("refs/tags/", ""))
-        .filter((tag) => tag.startsWith(tagPrefix) && versionPattern.test(tag.slice(tagPrefix.length)))
-        .map((tag) => ({ tag, version: tag.slice(tagPrefix.length) }))
-        .sort((left, right) => compareExtensionVersions(left.version, right.version))
-        .at(-1);
-
-    if (!available || compareExtensionVersions(current, available.version) >= 0) {
-        return undefined;
-    }
-    return { current, available: available.version, tag: available.tag };
+        .map((reference) => reference.replace("refs/tags/", ""));
 }
 
 export async function installExtensionUpdate(context: vscode.ExtensionContext, update: ExtensionUpdate, logger: Logger): Promise<void> {

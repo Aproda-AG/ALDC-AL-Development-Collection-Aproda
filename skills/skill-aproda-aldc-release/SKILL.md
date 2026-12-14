@@ -1,6 +1,6 @@
 ---
 name: skill-aproda-aldc-release
-description: "Prepare and release the Aproda ALDC layer or internal VS Code extension. Triggers on: Aproda release, layer version bump, vscode-ext tag, VSIX release, GitHub release, release approval, release notes, or release workflow. Fork-maintainer only; never sync to consumer projects."
+description: "Prepare and release the Aproda ALDC layer or internal VS Code extension. Triggers on: Aproda release, layer version bump, vscode-ext tag, VSIX release, GitHub release, release workflow dispatch, release notes, or release workflow. Fork-maintainer only; never sync to consumer projects."
 ---
 
 # Skill: Aproda ALDC Release
@@ -9,7 +9,7 @@ description: "Prepare and release the Aproda ALDC layer or internal VS Code exte
 
 ## Purpose
 
-Prepare a reviewed release locally, then let GitHub Actions validate, tag, and publish it. A release tag is created only after the relevant checks pass and a maintainer approves the configured GitHub Environment.
+Prepare a reviewed release locally, merge it, then start the release workflow by hand. GitHub Actions validates, tags, and publishes. A release tag is created only after the relevant checks pass and a person with write access has dispatched the release with the exact version (D-25 as revised by D-56).
 
 ## Release streams
 
@@ -70,22 +70,26 @@ Before bumping the layer version:
    aspirational "in sync" placeholder — verify that first if the script reports the pin unreachable.
 5. Record the run's outcome in the release candidate notes, same as the catalog consistency check.
 
-## Automated release flow
+## Release flow (manual dispatch)
 
-1. A push to `aproda` with a new stream version starts the matching validation workflow.
-2. The workflow checks that the candidate version is valid, has no existing tag, and is newer than the latest published version.
-3. The workflow runs its validation suite. A failed suite never creates a tag.
-4. The final job waits at its GitHub Environment approval gate.
-5. After approval, the workflow creates and pushes the tag, then creates the GitHub Release with generated release notes.
+1. Merge the reviewed candidate to `aproda`. A merge alone never releases.
+2. Start the matching workflow from `aproda` with the exact version:
+   - Layer: **Actions → Release Aproda Layer → Run workflow**, branch `aproda`, `version` = `aldc.yaml` → `aproda.layerVersion` (e.g. `1.2.0_aproda.19`), or `gh workflow run aproda-layer-version.yaml --ref aproda -f version=1.2.0_aproda.19`.
+   - Extension: **Actions → Release Aproda ALDC VSIX → Run workflow**, branch `aproda`, `version` = `package.json` version (e.g. `0.3.4`), or `gh workflow run aproda-vscode-extension-release.yaml --ref aproda -f version=0.3.4`.
+3. The `validate` job checks that the candidate version is valid, has no existing tag, and is newer than the latest published version, then runs its validation suite. A failed suite never creates a tag. If the tag already exists, the run ends without a release.
+4. The `release` job's first step stops the run unless it is on `aproda` and the typed version equals the validated candidate.
+5. The job creates and pushes the tag, then creates the GitHub Release with generated release notes.
 
-Never create or push `v<layerVersion>` or `vscode-ext/v<semver>` manually. A tag means the candidate was validated and released by CI.
+Who can release: everyone who can run workflows, i.e. write access to the repository (today `BC-TechBoard`, `Dev-Platform-Admins`, org owners). Keep write access to that circle; all other org members read.
+
+Never create or push `v<layerVersion>` or `vscode-ext/v<semver>` manually. A tag means the candidate was validated and released by CI. The extension additionally applies a layer tag only if its commit is on `aproda` (D-56), so a tag on an unmerged commit is ignored.
 
 ## Layer release checks
 
 - The version matches `^<core>_aproda.<revision>$`.
 - It is greater than the highest existing `v*_aproda.*` tag.
 - `tools/aldc-validate` succeeds against the fork `aldc.yaml`.
-- The tag points to the approved `aproda` commit.
+- The tag points to the dispatched `aproda` commit.
 
 The layer update mechanism consumes the Git tag. The GitHub Release has no required binary asset; it records the published version and release notes for maintainers.
 
@@ -96,20 +100,15 @@ The layer update mechanism consumes the Git tag. The GitHub Release has no requi
 - `npm ci`, `npm test`, and `npm run package` succeed in `tools/aproda-vscode-extension`.
 - The release attaches `aproda-aldc-<semver>.vsix`.
 
-The extension's self-update check resolves the tag, then downloads that VSIX asset from the matching GitHub Release. Do not approve the release if the asset upload is absent or failed.
+The extension's self-update check resolves the tag, then downloads that VSIX asset from the matching GitHub Release. Check that the asset was uploaded before announcing the release.
 
-## GitHub Environment setup
+## Access (private repositories)
 
-Repository administrators configure the approval policies outside Git:
-
-- `aproda-layer-release`
-- `aproda-vscode-extension-release`
-
-In **Repository Settings → Environments**, configure the required reviewers for each environment. Without required reviewers, the final release job proceeds automatically.
+The repositories are reached by every developer machine with the developer's own GitHub account: Git Credential Manager for the toolkit cache, update checks and BCQuality, and the VS Code GitHub session for the VSIX download. Release workflows need no extra secret; they use the workflow token (default permissions: read; the release job requests `contents: write`).
 
 ## Constraints
 
 - This is a release procedure, not a version-bumping tool. It never chooses a version or changes files without explicit maintainer intent.
 - Keep releases on the `aproda` branch. Do not release an unmerged feature branch.
 - This skill is fork-only and must remain excluded from `tools/aproda-sync/aproda-sync.json`.
-- Do not publish, push tags, approve an Environment, or create a GitHub Release on behalf of the user without explicit confirmation.
+- Do not publish, push tags, dispatch a release workflow, or create a GitHub Release on behalf of the user without explicit confirmation.

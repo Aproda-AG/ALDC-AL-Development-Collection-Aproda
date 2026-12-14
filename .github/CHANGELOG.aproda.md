@@ -2,6 +2,14 @@
 
 > Curated release notes for the Aproda layer (`aldc.yaml` → `aproda.layerVersion`). The technical, per-commit record stays in the [Version / pin changelog](decisions.aproda.md#version--pin-changelog); this file is the human-readable summary maintained alongside each release, mirroring the style of [`tools/aproda-vscode-extension/CHANGELOG.md`](../tools/aproda-vscode-extension/CHANGELOG.md). See `skill-aproda-aldc-release` for when this file is updated.
 
+## 1.2.0_aproda.19
+
+> **Upgrade order:** install the Aproda ALDC extension **0.3.4** before the toolkit and BCQuality repositories are switched to private, so every machine already has the sign-in paths.
+
+- **Preparing for private repositories (E-013, D-56).** Onboarding and the readme name the new prerequisite: an Aproda-AG GitHub account signed in through Git Credential Manager (`git credential-manager github login`) for the toolkit cache, update checks and BCQuality, plus the VS Code GitHub session for the VSIX download.
+- **Releases are started by hand.** Merging a version bump to `aproda` no longer starts a release. A person with write access runs *Release Aproda Layer* / *Release Aproda ALDC VSIX* from `aproda` and types the exact version; the GitHub Environment approval is gone. `skill-aproda-aldc-release` describes the new flow.
+- **Extension 0.3.4** (released separately): **Sign In** instead of a generic Git error or silence when the toolkit or BCQuality repository cannot be read; self-update tag check through the VS Code GitHub session; repository-access checks in diagnostics; a toolkit tag is applied only if its commit is on `aproda`.
+
 ## 1.2.0_aproda.18
 
 > **Upgrade order:** install the Aproda ALDC extension **0.3.0 or newer** (released together: 0.3.2) before applying this layer. The workspace seed now mounts the virtual root `aldc-external:/`, which older extensions cannot serve.

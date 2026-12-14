@@ -21,8 +21,10 @@ point for a human or an AI agent that needs to understand or extend it.
 
 ### Onboard a new project (run from the aproda-aldc fork clone)
 
-1. **Clone the fork** once (your machine-local source of the layer + the engine):
+1. **Clone the fork** once (your machine-local source of the layer + the engine).
+   The repository is private: sign in with your Aproda GitHub account first.
    ```powershell
+   git credential-manager github login
    git clone https://github.com/Aproda-AG/ALDC-AL-Development-Collection-Aproda
    ```
 2. **Commit everything in the target repo first** — safety net. The bootstrap

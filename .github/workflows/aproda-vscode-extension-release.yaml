@@ -1,12 +1,14 @@
 name: Release Aproda ALDC VSIX
 
+# Releases are a deliberate manual act (E-013, D-56): run this workflow from `aproda` and type the exact
+# extension version. A merge alone never releases. Who can run it = who has write access to this repository.
 on:
-  push:
-    branches:
-      - aproda
-    paths:
-      - tools/aproda-vscode-extension/package.json
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Extension version to release; must equal tools/aproda-vscode-extension/package.json version (e.g. 0.3.4)"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -90,10 +92,26 @@ jobs:
     needs: validate
     if: needs.validate.outputs.release_required == 'true'
     runs-on: ubuntu-latest
-    environment: aproda-vscode-extension-release
     permissions:
       contents: write
     steps:
+      - name: Authorize release
+        shell: bash
+        env:
+          REQUESTED: vscode-ext/v${{ inputs.version }}
+          CANDIDATE: ${{ needs.validate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/aproda" ]]; then
+            echo "Releases run from aproda only; this run is on $GITHUB_REF." >&2
+            exit 1
+          fi
+          if [[ "$REQUESTED" != "$CANDIDATE" ]]; then
+            echo "Typed version $REQUESTED does not match the validated candidate $CANDIDATE." >&2
+            exit 1
+          fi
+          echo "Release $CANDIDATE authorized by $GITHUB_TRIGGERING_ACTOR." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Checkout approved candidate
         uses: actions/checkout@v4
 
