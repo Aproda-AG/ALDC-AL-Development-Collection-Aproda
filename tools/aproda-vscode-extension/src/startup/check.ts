@@ -2,12 +2,15 @@ import * as vscode from "vscode";
 import { resolveTargetRepo } from "../env/gitRoot";
 import { Logger } from "../log";
 import { repositoryUrl } from "../config";
-import { openGitAuthenticationTerminal } from "../source/authenticate";
+import { offerGitSignIn, openGitAuthenticationTerminal } from "../source/authenticate";
+import { isGitAuthenticationError } from "../source/gitAuth";
 import { LayerUpdateResult, VersionService } from "../version/service";
 
 const lastCheckKeyPrefix = "lastLayerUpdateCheck";
 const skipKey = "skippedLayerVersion";
 const disabledKey = "layerUpdateChecksDisabled";
+const signInHintKey = "lastGitSignInHint";
+const signInHintIntervalMs = 24 * 60 * 60 * 1000;
 
 export async function checkForLayerUpdates(context: vscode.ExtensionContext, logger: Logger, manual: boolean): Promise<void> {
     if (!manual && context.workspaceState.get<boolean>(disabledKey)) {
@@ -36,8 +39,21 @@ export async function checkForLayerUpdates(context: vscode.ExtensionContext, log
                     logger.show();
                 }
             });
+            return;
+        }
+        // The automatic check used to fail silently; against a private repository that means a machine
+        // without a credential never hears about an update again (E-013 G-2). Network errors stay silent.
+        if (isGitAuthenticationError(error) && shouldShowSignInHint(context, Date.now())) {
+            await context.globalState.update(signInHintKey, Date.now());
+            offerGitSignIn(error.repository, "Aproda ALDC cannot check for toolkit updates. Sign in to GitHub with an account that can read the toolkit repository.", logger);
         }
     }
+}
+
+// At most once a day: the startup check runs in every window, and a sign-in nag per window is noise.
+export function shouldShowSignInHint(context: vscode.ExtensionContext, now: number): boolean {
+    const last = context.globalState.get<number>(signInHintKey, 0);
+    return now - last >= signInHintIntervalMs;
 }
 
 export function shouldRunStartupCheck(context: vscode.ExtensionContext, repoRoot: string, intervalHours: number): boolean {
@@ -55,6 +71,7 @@ export async function resetUpdateCheckState(context: vscode.ExtensionContext): P
     const perRepositoryKeys = keys.filter((key) => key.startsWith(`${lastCheckKeyPrefix}:`));
     await Promise.all([
         ...perRepositoryKeys.map((key) => context.globalState.update(key, undefined)),
+        context.globalState.update(signInHintKey, undefined),
         context.workspaceState.update(skipKey, undefined),
         context.workspaceState.update(disabledKey, undefined)
     ]);

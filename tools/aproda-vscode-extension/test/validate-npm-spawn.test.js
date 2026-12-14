@@ -17,7 +17,9 @@ function makeHarness(repositoryRoot) {
             showWarningMessage: async () => undefined,
             showInformationMessage: async () => undefined
         },
-        ProgressLocation: { Notification: 15 }
+        ProgressLocation: { Notification: 15 },
+        // localFork: the toolkit-access check (E-013 G-4) has nothing to reach, so the test stays offline.
+        workspace: { getConfiguration: () => ({ get: (key, fallback) => (key === "source.mode" ? "localFork" : fallback) }) }
     };
     const gitRootMock = {
         resolveTargetRepo: async () => repositoryRoot

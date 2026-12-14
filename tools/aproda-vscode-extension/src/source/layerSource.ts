@@ -4,6 +4,9 @@ import * as vscode from "vscode";
 import { channel, forkPath, pinnedVersion, branchName, repositoryUrl, sourceMode } from "../config";
 import { Logger } from "../log";
 import { run } from "../process";
+import { offerGitSignIn } from "./authenticate";
+import { GitAuthenticationError, isGitAuthFailure } from "./gitAuth";
+import { isTagOnReleaseBranch, latestTrustedLayerTag, releaseBranchRef } from "./releaseTags";
 
 export interface SourceStatus {
     readonly mode: "managed" | "localFork";
@@ -79,7 +82,15 @@ export class LayerSource {
             await this.cloneManagedCache(repository);
         }
 
-        await this.git(["fetch", "--tags", "--prune"], this.cachePath, false);
+        const fetch = await this.git(["fetch", "--tags", "--prune"], this.cachePath, true);
+        if (fetch.code !== 0) {
+            const output = fetch.stderr.trim() || fetch.stdout.trim();
+            if (isGitAuthFailure(output)) {
+                offerGitSignIn(repository, "Aproda ALDC cannot read the toolkit repository. Sign in to GitHub with an account that has access, then retry.", this.logger);
+                throw new GitAuthenticationError("Updating the toolkit cache requires GitHub sign-in with access to the toolkit repository.", repository);
+            }
+            throw new Error("Git command failed: git fetch --tags --prune");
+        }
         const reference = await this.resolveReference(this.cachePath);
         await this.git(["checkout", "--detach", reference], this.cachePath, false);
         await this.git(["reset", "--hard", reference], this.cachePath, false);
@@ -188,13 +199,17 @@ export class LayerSource {
             if (!version) {
                 throw new Error("Set Aproda ALDC: Pinned Version before using the pinned channel.");
             }
-            return `v${version}`;
+            const pinned = `v${version}`;
+            if (!await isTagOnReleaseBranch(cwd, pinned)) {
+                throw new Error(`Pinned toolkit version ${pinned} is not a release on ${releaseBranchRef} (missing tag, or its commit is not on the release branch).`);
+            }
+            return pinned;
         }
 
         const tags = await this.git(["tag", "--list", "v*_aproda.*"], cwd, false);
-        const latest = tags.stdout.trim().split(/\r?\n/).filter(Boolean).sort(compareLayerTags).at(-1);
+        const latest = await latestTrustedLayerTag(cwd, tags.stdout.trim().split(/\r?\n/).filter(Boolean), this.logger);
         if (!latest) {
-            throw new Error("No Aproda toolkit release tags were found in the managed cache.");
+            throw new Error(`No Aproda toolkit release tag on ${releaseBranchRef} was found in the managed cache.`);
         }
         return latest;
     }
@@ -227,19 +242,4 @@ async function pathExists(candidate: string): Promise<boolean> {
     } catch {
         return false;
     }
-}
-
-function compareLayerTags(left: string, right: string): number {
-    const toParts = (tag: string): number[] => {
-        const match = /^v(\d+)\.(\d+)\.(\d+)_aproda\.(\d+)$/.exec(tag);
-        return match ? match.slice(1).map(Number) : [0, 0, 0, 0];
-    };
-    const leftParts = toParts(left);
-    const rightParts = toParts(right);
-    for (let index = 0; index < leftParts.length; index += 1) {
-        if (leftParts[index] !== rightParts[index]) {
-            return leftParts[index] - rightParts[index];
-        }
-    }
-    return 0;
 }

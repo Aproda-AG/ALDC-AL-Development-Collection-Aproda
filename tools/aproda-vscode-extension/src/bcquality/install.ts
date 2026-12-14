@@ -6,9 +6,12 @@ import { directoryExists } from "../env/devRoot";
 import { AldcRepositoryResolution, findGitRoot } from "../env/gitRoot";
 import { Logger } from "../log";
 import { run } from "../process";
+import { offerGitSignIn } from "../source/authenticate";
+import { GitAuthenticationError, isGitAuthFailure } from "../source/gitAuth";
 import { resolveBcquality } from "./resolve";
 
-const repository = "https://github.com/Aproda-AG/BCQuality-Aproda.git";
+export const bcqualityRepositoryUrl = "https://github.com/Aproda-AG/BCQuality-Aproda.git";
+const repository = bcqualityRepositoryUrl;
 
 export async function installOrUpdateBcquality(logger: Logger): Promise<string | undefined> {
     const target = await resolveBcqualityPath();
@@ -115,6 +118,10 @@ async function runGit(args: string[], logger: Logger, cwd?: string): Promise<voi
         logger.info(result.stderr.trim());
     }
     if (result.code !== 0) {
+        if (isGitAuthFailure(`${result.stderr}\n${result.stdout}`)) {
+            offerGitSignIn(repository, "Aproda ALDC cannot read the BCQuality repository. Sign in to GitHub with an account that has access, then retry.", logger);
+            throw new GitAuthenticationError("Installing or updating BCQuality requires GitHub sign-in with access to the BCQuality repository.", repository);
+        }
         throw new Error(`Git command failed: git ${args.join(" ")}`);
     }
 }

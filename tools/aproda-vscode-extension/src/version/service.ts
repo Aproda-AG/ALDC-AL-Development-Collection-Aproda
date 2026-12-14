@@ -4,6 +4,7 @@ import { branchName, channel, Channel, repositoryUrl, sourceMode } from "../conf
 import { resolveConfigurationPath } from "../env/gitRoot";
 import { Logger } from "../log";
 import { run } from "../process";
+import { GitAuthenticationError, isGitAuthFailure } from "../source/gitAuth";
 import { compareLayerVersions, isLayerVersion, VersionComparison } from "./compare";
 
 export type LayerUpdateStatus = "notInstalled" | "current" | "outdated" | "ahead" | "invalid" | "unavailable" | "unknown";
@@ -150,7 +151,11 @@ export class VersionService {
             env: { GIT_TERMINAL_PROMPT: "0" }
         });
         if (result.code !== 0) {
-            this.logger.error(result.stderr.trim() || result.stdout.trim());
+            const output = result.stderr.trim() || result.stdout.trim();
+            this.logger.error(output);
+            if (isGitAuthFailure(output)) {
+                throw new GitAuthenticationError("Checking for Aproda ALDC updates requires GitHub sign-in with access to the toolkit repository.", repository);
+            }
             throw new Error("Could not query Aproda ALDC release tags.");
         }
 
@@ -178,7 +183,13 @@ export class VersionService {
             return undefined;
         }
         if (result.code !== 0) {
-            this.logger.error(result.stderr.trim() || result.stdout.trim());
+            const output = result.stderr.trim() || result.stdout.trim();
+            this.logger.error(output);
+            // A missing credential is not "branch deleted": it must surface as a sign-in prompt, never
+            // as the silent `unavailable` status (E-013 G-2).
+            if (isGitAuthFailure(output)) {
+                throw new GitAuthenticationError("Checking for Aproda ALDC updates requires GitHub sign-in with access to the toolkit repository.", repository);
+            }
             return undefined;
         }
         const line = result.stdout.split(/\r?\n/).find((entry) => entry.trim().length > 0);

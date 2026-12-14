@@ -7,7 +7,7 @@ const skipKey = "skippedExtensionVersion";
 
 export async function checkForExtensionUpdates(context: vscode.ExtensionContext, logger: Logger, manual: boolean): Promise<void> {
     try {
-        const update = await findExtensionUpdate(logger);
+        const update = await findExtensionUpdate(logger, manual);
         if (!update) {
             if (manual) {
                 void vscode.window.showInformationMessage("Aproda ALDC extension is up to date.");

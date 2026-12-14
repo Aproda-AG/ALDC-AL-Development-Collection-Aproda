@@ -109,9 +109,68 @@ async function testRetryUsesSingleAuthOption() {
     assert.deepStrictEqual(getSessionCalls[0], { forceNewSession: true }, "Sign In / Retry must not combine createIfNone with forceNewSession.");
 }
 
+// E-013 G-3: with a VS Code GitHub session the release tags come from the REST API -- the same credential
+// the download uses -- so the private repository needs no second (Git) credential for self-update.
+async function testTagsComeFromRestWithSession() {
+    const sessionOptions = [];
+    const requestedUrls = [];
+    const vscodeMock = {
+        authentication: {
+            getSession: async (_providerId, scopes, options) => {
+                sessionOptions.push({ scopes, options });
+                return { accessToken: "token" };
+            }
+        },
+        extensions: { getExtension: () => ({ packageJSON: { version: "0.3.3" } }) }
+    };
+
+    const originalHttpsGet = https.get;
+    https.get = (url, options, callback) => {
+        requestedUrls.push({ url, authorization: options.headers.Authorization });
+        callback(fakeHttpsResponse(JSON.stringify([
+            { ref: "refs/tags/vscode-ext/v0.3.2" },
+            { ref: "refs/tags/vscode-ext/v0.3.10" },
+            { ref: "refs/tags/vscode-ext/vnot-a-version" }
+        ])));
+        return { on: () => undefined };
+    };
+    const processMock = { run: async () => { throw new Error("git must not be used when a session exists"); } };
+
+    const originalLoad = Module._load;
+    Module._load = function (request, parent, isMain) {
+        if (request === "vscode") {
+            return vscodeMock;
+        }
+        if (request === "../process") {
+            return processMock;
+        }
+        return originalLoad.call(this, request, parent, isMain);
+    };
+    const servicePath = require.resolve("../dist/extensionUpdate/service");
+    delete require.cache[servicePath];
+    const { findExtensionUpdate } = require(servicePath);
+    Module._load = originalLoad;
+
+    try {
+        const logger = { info: () => undefined, error: () => undefined };
+        const update = await findExtensionUpdate(logger, false);
+        assert.deepStrictEqual(update, { current: "0.3.3", available: "0.3.10", tag: "vscode-ext/v0.3.10" });
+        assert.deepStrictEqual(sessionOptions[0], { scopes: ["repo"], options: { silent: true } }, "the startup check must not prompt for sign-in");
+        assert.ok(requestedUrls[0].url.endsWith("/repos/Aproda-AG/ALDC-AL-Development-Collection-Aproda/git/matching-refs/tags/vscode-ext/v"));
+        assert.strictEqual(requestedUrls[0].authorization, "Bearer token");
+
+        await findExtensionUpdate(logger, true);
+        assert.deepStrictEqual(sessionOptions[1].options, { createIfNone: true }, "a manual check may ask for sign-in");
+    } finally {
+        https.get = originalHttpsGet;
+        delete require.cache[servicePath];
+    }
+}
+
 async function main() {
     await testInstallUsesFileSchemeUri();
     await testRetryUsesSingleAuthOption();
+    await testTagsComeFromRestWithSession();
 }
 
 main().then(() => console.log("Extension update tests passed."));

@@ -1,6 +1,6 @@
 # Aproda ALDC Layer — README
 
-> **Version:** `1.2.0_aproda.18` &nbsp;·&nbsp; **ALDC base:** `4f3371f` (upstream merge-base 2026-08-18; not in sync — see `aldc.yaml → aproda.basePin`) &nbsp;·&nbsp; **Release:** CI-gated — scheme `<ALDC core.version>_aproda.<n>` ([`decisions.aproda.md`](decisions.aproda.md) D-17, D-25).
+> **Version:** `1.2.0_aproda.19` &nbsp;·&nbsp; **ALDC base:** `4f3371f` (upstream merge-base 2026-08-18; not in sync — see `aldc.yaml → aproda.basePin`) &nbsp;·&nbsp; **Release:** CI-validated, started manually — scheme `<ALDC core.version>_aproda.<n>` ([`decisions.aproda.md`](decisions.aproda.md) D-17, D-25, D-56).
 > Aproda's customization layer on top of **ALDC** (AL Development Collection).
 > Fork: <https://github.com/Aproda-AG/ALDC-AL-Development-Collection-Aproda>
 > Upstream: ALDC Core (tracked via `upstream` remote).
@@ -53,9 +53,11 @@ flowchart TB
 
 The internal **Aproda ALDC** extension is the standard path for initializing and updating an open project repository. It owns a managed local cache of this fork, so project developers do not clone the fork themselves. Every workstation that opens an initialized project needs the extension: the project's `.external` workspace root is served by it.
 
+**Prerequisite (private repositories, D-56).** The fork and `BCQuality-Aproda` are readable only by members of the Aproda-AG GitHub organization. The extension uses two credentials of your own GitHub account: the stored Git credential (toolkit cache, update checks, BCQuality) and the VS Code GitHub session (VSIX download). Set up the first once with `git credential-manager github login`; VS Code asks for the second on the first extension update. Without access the extension shows **Sign In** instead of failing silently; **Environment Diagnostics** reports which repository is not reachable.
+
 1. Install the internal VSIX as described in [the extension README](../tools/aproda-vscode-extension/README.md#internal-installation).
 2. Open the target Git repository in VS Code.
-3. On first activation, select **Open Get Started** in the notification, then run **Configure Settings** in the native walkthrough (developer root, toolkit source, channel, BCQuality location, toolkit update checks).
+3. On first activation, select **Open Get Started** in the notification, then run **Configure Settings** in the native walkthrough (developer root, toolkit source, channel (plus the branch name for `branch`), BCQuality location, toolkit update checks).
 4. Run **Apply Toolkit to Project (per Repo)**. Run **Preview Update Changes** first to see the pending changes without writing anything. On a project with an older layout, Apply shows a migration preflight and asks before migrating.
 5. Run **Install / Update BCQuality** (one-time per workstation). It reuses a clone the resolver already verifies; otherwise it proposes `<developer root>/BCQuality-Aproda` and asks before cloning.
 6. Follow **Set up recommended MCP servers** (one-time per workstation) so `skill-aproda-ado` can use the Azure DevOps MCP Server — see [Recommended MCP servers](#recommended-mcp-servers-one-time-per-workstation).
@@ -74,7 +76,7 @@ All commands are available via the Command Palette (`Aproda ALDC: …`). Source 
 | Command | Function |
 |---------|----------|
 | **Open Get Started** | Opens the native VS Code walkthrough (configure → apply toolkit → install BCQuality → set up recommended MCP servers → Azure CLI setup → validate installation → read onboarding). |
-| **Configure Settings** | Configures developer root, toolkit source (managed cache or local fork), channel (`release` / `edge` / `pinned`), BCQuality location, and toolkit update checks. |
+| **Configure Settings** | Configures developer root, toolkit source (managed cache or local fork), channel (`release` / `edge` / `pinned` / `branch`; for `branch` the wizard also asks for the branch name), BCQuality location, and toolkit update checks. |
 | **Apply Toolkit to Project (per Repo)** | Initializes or updates the current repository from the managed toolkit cache (overlay-only, never deletes project files); migrates an older project layout after confirmation. |
 | **Preview Update Changes** | Calculates pending toolkit changes for the project without modifying anything. |
 | **Check for Updates** | Checks the project's toolkit against the configured channel: `release` compares `aldc.yaml → aproda.layerVersion` with the latest tagged release; `edge` / `branch` compare the applied commit (`aproda.appliedRef`) with the tip of `aproda` / `aprodaAldc.branchName`; `pinned` and a local-fork source report no updates. |
@@ -116,7 +118,7 @@ User settings (`aprodaAldc.*`), all per workstation:
 
 Use this path only when the target repository cannot be opened in VS Code, or when an administrator needs the external repository-picker workflow. It requires a local clone of this fork.
 
-1. Clone the fork once: `git clone https://github.com/Aproda-AG/ALDC-AL-Development-Collection-Aproda`.
+1. Clone the fork once: `git clone https://github.com/Aproda-AG/ALDC-AL-Development-Collection-Aproda`. The repository is private (D-56): sign in with your Aproda GitHub account first (`git credential-manager github login`).
 2. Open `tools/aproda-sync/Start-InitNewProject-SRP-Safe.ps1` from the fork.
 3. Select all content and run it with **PowerShell: Run Selection** in the PowerShell Extension terminal.
 4. Select or enter the target repository path. To bypass the selector, pre-fill `$targetRepo` in the launcher.
@@ -164,7 +166,7 @@ BCQuality defines three layers: **MS** (official Microsoft guidelines), **Commun
 
 The mount mode is the user setting `aprodaAldc.external.mount`: `virtual` (default, no link on disk), `junction` (additionally the link `.external/bcquality` — delete the link only, never recursively), or `none`. `external.bcquality.enabled: false` in `aldc.yaml` switches BCQuality off for a project.
 
-Without the extension (PowerShell fallback), clone it once anywhere outside the repositories and point `$BCQUALITY_HOME` at it, or create the optional junction by hand per `docs/bcquality.md` (fork) / `.github/docs/bcquality.md` (project):
+Without the extension (PowerShell fallback), clone it once anywhere outside the repositories and point `$BCQUALITY_HOME` at it, or create the optional junction by hand per `docs/bcquality.md` (fork) / `.github/docs/bcquality.md` (project). The repository is private; the clone needs a signed-in Git credential (`git credential-manager github login`):
 
 ```
 git clone https://github.com/Aproda-AG/BCQuality-Aproda BCQuality-Aproda
@@ -454,7 +456,7 @@ flowchart TD
 
 The ALDC base is **pinned** in `aldc.yaml → aproda.basePin` (analogous to the BCQuality SHA pin in `aldc.yaml → external.bcquality`) so upgrades are intentional and reproducible. Current pin: `4f3371f69c3013edb508540673f60e5e8a0b64b6`, the real upstream merge-base of the fork (upstream `main` is ahead of it). On each adopted upgrade, bump `aproda.layerVersion`, add a row to the [Version / pin changelog](decisions.aproda.md), and add a curated entry to [`CHANGELOG.aproda.md`](CHANGELOG.aproda.md) (D-27). Scheme: `<ALDC core.version>_aproda.<n>` (D-17).
 
-On every version bump (Upstream upgrade **or** Aproda-layer change), merge the validated candidate to `aproda`. The layer release workflow validates it, waits for the `aproda-layer-release` Environment approval, then creates the matching Git tag and GitHub Release. Do not create or push the tag manually. The tag name matches the composite version string exactly; this makes the exact fork state reproducible and lets projects record which layer version they pulled.
+On every version bump (Upstream upgrade **or** Aproda-layer change), merge the validated candidate to `aproda`. A merge alone does not release: a person with write access then starts **Release Aproda Layer** from `aproda` and types the exact version (D-56). The workflow validates the candidate, then creates the matching Git tag and GitHub Release. Do not create or push the tag manually. The tag name matches the composite version string exactly; this makes the exact fork state reproducible and lets projects record which layer version they pulled. The extension applies a layer tag only if its commit is on `aproda`.
 
 ---
 
