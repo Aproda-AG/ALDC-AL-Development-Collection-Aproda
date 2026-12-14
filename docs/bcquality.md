@@ -107,6 +107,10 @@ scripts below:
    instead — accepting a wrongly derived path writes that path to your **Global**
    settings, where it then outranks every other rung in *every* Aproda project
    on the machine.
+   The Aproda repository `Aproda-AG/BCQuality-Aproda` is private: clone and
+   update need a stored Git credential of an Aproda-AG account
+   (`git credential-manager github login`). Without one, the command offers
+   **Sign In** instead of failing with a generic Git error.
 3. If `aprodaAldc.bcquality.autoReconcile` is enabled (default: on), the
    extension also maintains the Global `BCQUALITY_HOME` setting and the
    `.external` mount (per `aprodaAldc.external.mount`) once a clone is verified.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.4
+
+Prepares the toolkit and BCQuality repositories for private visibility (E-013).
+
+- A missing or insufficient GitHub credential is now told apart from other Git errors. Refreshing the toolkit cache (*Apply* / *Preview*), *Install / Update BCQuality* and the automatic toolkit update check show **Sign In** instead of a generic Git error or silence; the automatic check shows it at most once a day. The sign-in terminal starts with `git credential-manager github login`, so an account without access can be replaced by the Aproda account.
+- The extension self-update reads its release tags through the VS Code GitHub session when one exists, the same credential the VSIX download uses, so **Sign In / Retry** fixes both. Without a session it falls back to the stored Git credential as before.
+- *Environment Diagnostics* reports whether the toolkit and BCQuality repositories are reachable and whether a VS Code GitHub session exists; *Validate Installation* additionally checks the toolkit repository and offers sign-in.
+- A toolkit release tag is only applied when its commit is on `aproda` (`release` and `pinned` channels). A tag pushed onto an unreviewed commit is ignored and logged.
+
 ## 0.3.3
 
 - *Configure Settings* offers the `branch` channel; selecting it asks for the branch name (`aprodaAldc.branchName`, validated against Git ref-name rules) and stores both at User scope.

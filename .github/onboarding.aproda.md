@@ -93,7 +93,10 @@ ADO Work Item/Spez      → Anforderung, Akzeptanzkriterien
 
 ### 1 — Installation und Projekt einrichten
 
-1. Die interne `aproda-aldc-<version>.vsix` aus dem GitHub Release installieren: VS Code Command Palette → **Extensions: Install from VSIX...**.
+> [!IMPORTANT]
+> **Voraussetzung: GitHub-Zugang.** Das Toolkit-Repository und `BCQuality-Aproda` sind privat und nur für Mitglieder der GitHub-Organisation Aproda-AG lesbar. Einmalig pro Rechner mit dem eigenen Aproda-GitHub-Konto anmelden: `git credential-manager github login` (prüfen mit `git credential-manager github list`). Die VS-Code-Anmeldung bei GitHub fragt die Extension beim ersten Extension-Update selbst an. Fehlt der Zugriff, zeigt die Extension **Sign In**; **Environment Diagnostics** zeigt, welches Repository nicht erreichbar ist.
+
+1. Die interne `aproda-aldc-<version>.vsix` aus dem GitHub Release herunterladen (im Browser bei GitHub angemeldet) und installieren: VS Code Command Palette → **Extensions: Install from VSIX...**.
 2. VS Code bei Aufforderung neu laden und das Ziel-Git-Repository öffnen.
 3. Beim ersten Hinweis **Open Get Started** wählen, oder Command Palette (`Strg+Shift+P`) → **Aproda ALDC: Open Get Started** ausführen. Dadurch öffnet sich der native VS Code Walkthrough.
 4. Im Walkthrough **Configure Settings** ausführen. Der Wizard konfiguriert Developer Root, Toolkit-Quelle, Channel (`release` / `edge` / `pinned` / `branch`; bei `branch` fragt der Wizard den Branch-Namen ab), BCQuality-Standort und Toolkit-Update-Checks.

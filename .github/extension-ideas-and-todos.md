@@ -28,6 +28,7 @@
 | E-008 | Use BCQuality for **implementation**, not only for review (shift-left) | Session note (Aproda), 2026-09-25 | High | Proposed |
 | E-010 | AL MCP integration (`altool launchmcpserver`) as a reusable skill | Prototype in Gustav Gerig AG Base, 2026-10-15 | High | Approved |
 | E-012 | BC Data Access skill — agents read live BC sandbox data via a signed API | Colleague prototype in Relesta AG, 2026-11-13 | High | Approved |
+| E-013 | Private repositories: toolkit fork + BCQuality-Aproda | Maintainer request, 2026-11-17 | High | In Progress |
 
 ## Status Values
 
@@ -139,3 +140,14 @@
 - **Constraints:** Read-only, also on production; personal customer data never persisted in `plans/`, `documentation/` or git; identity guard (app id + name + publisher + PTE) before every uninstall/unpublish; Automation API `extensionUpload` is deprecated (removal planned 2027 wave 1); BC MCP Data Query Tools re-evaluated with BC 29.
 - **Acceptance Criteria:** See `E-012.test-plan.md` → *Acceptance*.
 - **Approval Gate:** Passed 2026-11-13. Implementation per `E-012.spec.md` (phase 3), live validation per the test plan (phase 5).
+
+## E-013 - Private Repositories (Toolkit Fork and BCQuality-Aproda)
+
+- **Status:** In Progress (approved 2026-11-18/2026-12-14, Florian; decision record D-56, D-16 confirmed)
+- **Source:** Maintainer request, 2026-11-17
+- **Plans folder:** `_A-ALDC-Plans/E-013-private-repository/` — `E-013-plan.md` (analysis, decisions, runbook, security and sensitive-data review)
+- **Problem:** The fork and `BCQuality-Aproda` are public forks of public repositories. Going private needs leaving the fork network, a replacement for the Environment release approval (not available for private repositories on GitHub Team), and an extension that handles a missing GitHub credential instead of failing silently.
+- **Proposal:** Release workflows by manual dispatch with a typed version; extension 0.3.4 with sign-in paths, REST tag check for self-update, access diagnostics, and layer tags trusted only on `aproda`; then leave the fork network and switch both repositories to private (manual runbook steps).
+- **Constraints:** Everything pushed before the switch stays publicly retrievable through the former fork network; the URL stays unchanged (managed cache, extension, `aldc.yaml`); no tag ruleset (accepted residual risk on the VSIX path).
+- **Acceptance Criteria:** See `E-013-plan.md` → *Acceptance criteria*.
+- **Approval Gate:** Repository changes merged and extension 0.3.4 released before the visibility switch.

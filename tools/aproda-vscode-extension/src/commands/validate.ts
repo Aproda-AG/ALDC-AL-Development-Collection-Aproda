@@ -1,9 +1,12 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as vscode from "vscode";
+import { repositoryUrl, sourceMode } from "../config";
 import { resolveTargetRepo } from "../env/gitRoot";
 import { Logger } from "../log";
 import { run } from "../process";
+import { offerGitSignIn } from "../source/authenticate";
+import { checkRepositoryAccess, describeRepositoryAccess } from "../source/gitAuth";
 
 // npm has no .exe on Windows, and since Node 18.20 spawning a .cmd shim without a shell fails outright
 // with EINVAL (CVE-2024-27980). Hence a shell -- safe here only because this string is a constant:
@@ -21,6 +24,9 @@ export async function validateInstallation(logger: Logger): Promise<void> {
         void vscode.window.showErrorMessage("Aproda ALDC validator was not found. Apply the toolkit to this project first.");
         return;
     }
+    // Updates of this project depend on reading the toolkit repository; check it alongside, without
+    // holding back the validation result (E-013 G-4).
+    void reportToolkitAccess(logger);
 
     try {
         const result = await vscode.window.withProgress(
@@ -69,6 +75,22 @@ function logResult(logger: Logger, stdout: string, stderr: string): void {
         if (output.trim()) {
             logger.info(output.trim());
         }
+    }
+}
+
+async function reportToolkitAccess(logger: Logger): Promise<void> {
+    try {
+        const repository = repositoryUrl();
+        if (sourceMode() !== "managed" || !repository) {
+            return;
+        }
+        const result = await checkRepositoryAccess(repository);
+        logger.info(describeRepositoryAccess("Toolkit repository", repository, result));
+        if (result.access === "authentication") {
+            offerGitSignIn(repository, "Aproda ALDC cannot read the toolkit repository, so this project will not receive updates. Sign in to GitHub with an account that has access.", logger);
+        }
+    } catch (error) {
+        logger.error(`Toolkit repository access check failed: ${error instanceof Error ? error.message : String(error)}`);
     }
 }
 

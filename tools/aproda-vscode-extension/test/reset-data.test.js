@@ -43,6 +43,7 @@ async function main() {
     assert.deepStrictEqual(updates, [
         { scope: "global", key: "lastLayerUpdateCheck:c:\\repoa", value: undefined },
         { scope: "global", key: "lastLayerUpdateCheck:c:\\repob", value: undefined },
+        { scope: "global", key: "lastGitSignInHint", value: undefined },
         { scope: "workspace", key: "skippedLayerVersion", value: undefined },
         { scope: "workspace", key: "layerUpdateChecksDisabled", value: undefined },
         { scope: "global", key: "dismissedRepositoryInitialization", value: undefined }
