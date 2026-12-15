@@ -102,10 +102,14 @@ function Format-DeployRunVerifyErrorBlock {
         [string]$Agent = '',
         [string]$Diagnosis = ''
     )
+    # Error contract (wave-c §5, DEC-C4): every block carries all three lines, even when a caller omits one.
+    if (-not $Human) { $Human = 'see the summary line.' }
+    if (-not $Agent) { $Agent = 'stop and ask the user.' }
+    if (-not $Diagnosis) { $Diagnosis = 'no further probe.' }
     $lines = @("${Code}: $Summary")
-    if ($Human) { $lines += "  Human:     $Human" }
-    if ($Agent) { $lines += "  Agent:     $Agent" }
-    if ($Diagnosis) { $lines += "  Diagnosis: $Diagnosis" }
+    $lines += "  Human:     $Human"
+    $lines += "  Agent:     $Agent"
+    $lines += "  Diagnosis: $Diagnosis"
     return ($lines -join [Environment]::NewLine)
 }
 
@@ -226,14 +230,39 @@ function Get-DeployRunVerifyApps {
     param([Parameter(Mandatory)][string]$RepositoryRoot)
     $scan = Find-DeployRunVerifyFiles -Root $RepositoryRoot -Patterns @('app.json')
     $unreadableText = if ($scan.Unreadable.Count -gt 0) { "; unreadable folders: " + ($scan.Unreadable -join ', ') } else { '' }
-    if ($scan.Files.Count -eq 0) {
+    # App discovery ignores git-ignored app.json files (scratch/probe projects, e.g. **/PowerShell/_temp/);
+    # the retired-config scan deliberately keeps finding ignored files. No git / no repo: nothing is filtered.
+    $appFiles = @($scan.Files)
+    if ($appFiles.Count -gt 0 -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        $rootFull = [IO.Path]::GetFullPath($RepositoryRoot).TrimEnd('\', '/')
+        $relative = @($appFiles | ForEach-Object { $_.Substring($rootFull.Length).TrimStart('\', '/') -replace '\\', '/' })
+        # Without --no-index: a tracked app.json is never reported as ignored. Paths go as arguments, not
+        # via --stdin: PowerShell pipes CRLF, git would keep the CR and C-quote the echoed path.
+        # Windows PowerShell 5.1 turns git stderr into error records that throw under ErrorAction Stop
+        # (not a repo, dubious ownership on a share): any failure means "no filtering".
+        $ignored = @(); $gitExit = 1
+        $previousPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $ignored = @(& git -C $rootFull -c core.quotepath=false check-ignore -- @relative 2>$null | ForEach-Object { [string]$_ })
+            $gitExit = $LASTEXITCODE
+        }
+        catch { $ignored = @(); $gitExit = 1 }
+        finally { $ErrorActionPreference = $previousPreference }
+        if ($gitExit -eq 0 -and $ignored.Count -gt 0) {
+            $ignoredSet = @($ignored | ForEach-Object { $_.Trim().ToLowerInvariant() })
+            $appFiles = @(for ($i = 0; $i -lt $appFiles.Count; $i++) { if ($relative[$i].ToLowerInvariant() -notin $ignoredSet) { $appFiles[$i] } })
+            Write-Host ("App discovery: skipped git-ignored app.json: " + ($ignored -join '; '))
+        }
+    }
+    if ($appFiles.Count -eq 0) {
         Stop-DeployRunVerifyError -Code 'DRV_APPS_NONE' -Summary 'no app.json found under the repository root.' `
             -Human 'Open the repository root that contains the AL project(s).' `
             -Agent 'report; check that the working directory is inside the AL repository.' `
             -Diagnosis "repository root: $RepositoryRoot$unreadableText"
     }
     $apps = [System.Collections.Generic.List[object]]::new()
-    foreach ($file in $scan.Files) {
+    foreach ($file in $appFiles) {
         $json = $null
         try { $json = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json }
         catch {
@@ -261,7 +290,7 @@ function Get-DeployRunVerifyApps {
                 Version      = [string]$json.version
                 Publisher    = [string]$json.publisher
                 Id           = [string]$json.id
-                IdRanges     = $json.idRanges
+                IdRanges     = if ($json.PSObject.Properties['idRanges']) { $json.idRanges } else { $null }
                 Dependencies = @($dependencyIds)
                 AppFile      = Select-DeployRunVerifyAppFile -ProjectDir $projectDir -Id ([string]$json.id) -Version ([string]$json.version) -DefaultFile $defaultFile
             })
@@ -610,6 +639,8 @@ function Get-DeployRunVerifyMgmtModules {
             -Agent 'report; do not look for the module elsewhere or install one.' `
             -Diagnosis ("probed: " + (@($probe.Probed) -join '; '))
     }
+    $rule = if ($modules.Count -eq 1 -and $modules[0] -like '*\Management\Microsoft.Dynamics.Nav.Management.dll') { 1 } else { 2 }
+    Write-Host ("Mgmt module: " + ($modules -join '; ') + " (rule $rule)")
     $Script:DeployRunVerifyMgmtModules[$key] = $modules
     return $modules
 }
@@ -776,6 +807,16 @@ function Resolve-DeployRunVerifyClientSource {
 # version-pinned client DLLs; materialize from the BC DVD or the server if missing/mismatched.
 # Safe to call before every run (survives an ephemeral/wiped workspace).
 # ---------------------------------------------------------------------------
+function Remove-DeployRunVerifyLegacyRunnerOutput {
+    # Pre-O-3 runner output (TestResults.xml per version folder, _altool\runtests.out.txt) makes the AL compiler
+    # report AL1025; delete it in every version folder, whichever test route runs.
+    param([string]$RunnerBase)
+    if (-not $RunnerBase -or -not (Test-Path -LiteralPath $RunnerBase)) { return }
+    $legacy = @(Get-ChildItem -LiteralPath $RunnerBase -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'TestResults.xml' })
+    $legacy += Join-Path $RunnerBase '_altool\runtests.out.txt'
+    foreach ($f in $legacy) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } }
+}
+
 function Initialize-DeployRunVerifyRunner {
     [CmdletBinding()]
     param([Parameter(Mandatory)]$Cfg)
@@ -1935,6 +1976,7 @@ function Invoke-DeployRunVerifyRunOnce {
     $runnerDir = Initialize-DeployRunVerifyRunner -Cfg $Cfg
     $log = Join-Path $runnerDir 'progress.log'
     $resultJson = Join-Path $runnerDir '_result.json'
+    Remove-DeployRunVerifyLegacyRunnerOutput -RunnerBase $Cfg.runnerDirFull
     foreach ($f in @($log, $resultJson)) { if (Test-Path $f) { Remove-Item $f -Force } }
     $credential = $Credential
 
@@ -1973,7 +2015,7 @@ try {
     . ([ScriptBlock]::Create($ccSrc)) -clientDllPath $clientDll
     . ([ScriptBlock]::Create($pstfSrc)) -clientDllPath $clientDll -newtonSoftDllPath $newtonDll -clientContextScriptPath (Join-Path $glue 'ClientContext.ps1')
     . ([ScriptBlock]::Create($arSrc))
-    $resultPath = Join-Path $dir 'TestResults.xml'
+    $resultPath = Join-Path $dir 'TestResults.xunit.log'
     if (Test-Path $resultPath) { Remove-Item $resultPath -Force }
     Note ("running Run-AlTests ({0}, auth={1})..." -f $cfg.range, $cfg.auth)
     $childCredential = $null
@@ -2085,7 +2127,7 @@ function Invoke-DeployRunVerifyRun {
 }
 
 # ---------------------------------------------------------------------------
-# Summary: parse XUnit-style TestResults.xml into pass/fail counts + failures
+# Summary: parse XUnit-style TestResults.xunit.log into pass/fail counts + failures
 # ---------------------------------------------------------------------------
 function Get-DeployRunVerifySummary {
     param([Parameter(Mandatory)]$ResultObject)
@@ -2275,7 +2317,8 @@ function Invoke-DeployRunVerifyAlToolTestRun {
     $splat = @{}
     if ($null -ne $Credential) { $splat.Credential = $Credential }
     $call = Invoke-DeployRunVerifyAlTool -AlTool $Decision.AlTool -Arguments $arguments -TimeoutMs ([int]$Cfg.runTimeoutMs) @splat
-    [System.IO.File]::WriteAllText((Join-Path $workDir 'runtests.out.txt'), [string]$call.StdOut, [System.Text.UTF8Encoding]::new($false))
+    Remove-DeployRunVerifyLegacyRunnerOutput -RunnerBase $Cfg.runnerDirFull
+    [System.IO.File]::WriteAllText((Join-Path $workDir 'runtests.out.log'), [string]$call.StdOut, [System.Text.UTF8Encoding]::new($false))
     $launchError = [string](Get-DeployRunVerifyProperty -Object $call -Name 'LaunchError' -Default '')
     return Get-DeployRunVerifyTestOutcome -Output ([string]$call.StdOut) -ExitCode ([int]$call.ExitCode) -TimedOut:([bool]$call.TimedOut) -LaunchError $launchError -RequestedCodeunits $Decision.Codeunits
 }
@@ -2370,13 +2413,13 @@ function Invoke-AprodaDeployRunVerify {
     try {
         $modes = @(@{ N = 'buildonly'; V = [bool]$BuildOnly }, @{ N = 'skipbuild'; V = [bool]$SkipBuild }, @{ N = 'runonly'; V = [bool]$RunOnly } | Where-Object { $_.V } | ForEach-Object { $_.N })
         if ($modes.Count -gt 1) {
-            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "conflicting modes: $($modes -join ', ')." -Human 'Use exactly one mode.' -Agent 'rerun with a single mode.'
+            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "conflicting modes: $($modes -join ', ')." -Human 'Use exactly one mode.' -Agent 'rerun with a single mode.' -Diagnosis "modes set: $($modes -join ', ')"
         }
         if ($DeployRoute -cnotin @('auto', 'altool', 'devEndpoint')) {
-            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "DEPLOY_ROUTE '$DeployRoute' is not valid." -Human 'Use auto, altool or devEndpoint.' -Agent 'rerun with a valid value; never guess.'
+            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "DEPLOY_ROUTE '$DeployRoute' is not valid." -Human 'Use auto, altool or devEndpoint.' -Agent 'rerun with a valid value; never guess.' -Diagnosis "APRODA_DEPLOY_RUN_VERIFY_DEPLOY_ROUTE = '$DeployRoute'; allowed (case-sensitive): auto, altool, devEndpoint"
         }
         if ($TestRoute -cnotin @('auto', 'altool', 'webClient')) {
-            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "TEST_ROUTE '$TestRoute' is not valid." -Human 'Use auto, altool or webClient.' -Agent 'rerun with a valid value; never guess.'
+            Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "TEST_ROUTE '$TestRoute' is not valid." -Human 'Use auto, altool or webClient.' -Agent 'rerun with a valid value; never guess.' -Diagnosis "APRODA_DEPLOY_RUN_VERIFY_TEST_ROUTE = '$TestRoute'; allowed (case-sensitive): auto, altool, webClient"
         }
         $mode = if ($modes.Count -eq 1) { $modes[0] } else { 'full' }
         if (-not $RepositoryRoot) {
@@ -2418,9 +2461,15 @@ function Invoke-DeployRunVerifyPipeline {
     if ($hasTarget) {
         $pf = Test-DeployRunVerifyPreflight -Cfg $cfg
         if (-not $pf.Reachable) {
+            if (-not $BuildOnly) {
+                # Only buildonly may degrade (warn-buildonly); every other mode would otherwise end green without verifying anything.
+                Stop-DeployRunVerifyError -Code 'DRV_SERVICE_UNREACHABLE' -Summary "the BC service of the selected target is not reachable ($($cfg.server)/$($cfg.serverInstance))." `
+                    -Human 'Choose: 1) start the BC environment (Fkh container or ASINST service) and rerun, 2) compile check only (buildonly), 3) stop.' `
+                    -Agent "ask the user once with exactly these options: 1) start the DRV environment (Fkh or ASINST), then rerun $Mode once; 2) compile check only, rerun once with buildonly; 3) stop. Never start or stop the environment yourself and never switch the target." `
+                    -Diagnosis "mode: $Mode; adapter: $($cfg.adapter); server: $($cfg.server)/$($cfg.serverInstance) tenant=$($cfg.tenant); HEAD probe of the service URL got no HTTP answer within 10 s"
+            }
             Write-Warning "BC service '$($cfg.server)' not reachable. Quality is higher with a Cronus BC environment incl. Test Toolkit. Without a service only static validation (build) is possible — no runtime verification."
             if ($cfg.onServiceUnavailable -eq 'abort') { throw "Service unavailable and onServiceUnavailable=abort." }
-            $BuildOnly = $true
         }
     }
 

@@ -26,7 +26,7 @@
 
 **Level-1 single step (outside the loop).** An agent that holds `al-mcp/al_build` builds the same three steps interactively: `al-mcp/al_build {"projectPath": "Base", "onlyErrors": true}` → `Update-AprodaAlPackageCache` (step 2; `al_build` never refreshes the cache itself) → `al-mcp/al_build {"projectPath": "Test", "onlyErrors": true}`. `al-mcp/al_compile` has no `projectPath` and is not a build route. The DRV loop always builds through the engine, never through `al-mcp`. Order of routes: [`../SKILL.md`](../SKILL.md) → *Build route — order of preference*.
 
-✅ `alc.exe` **exit code 0 = success** (warnings tolerated). Pre-existing warnings (AA0074, AA0210, Text→Code overflow, AL1025 from the `_runner` `TestResults.xml`) do **not** block.
+✅ `alc.exe` **exit code 0 = success** (warnings tolerated). Pre-existing warnings (AA0074, AA0210, Text→Code overflow) do **not** block. The engine writes its runner output as `.log` files, so it no longer causes AL1025.
 
 ## Deploy (dependency order: Base before Test)
 
@@ -73,4 +73,4 @@ For the recovery order, including duplicate packages, `NotSynced` leftovers and 
 
 - Parameterize server/instance/tenant/DLL path from `launch.json` (done: target from `aldc.local.json` + `launch.json`; the management module is derived inside the remote session, D-57; no config file).
 
-> Hygiene (resolved): the whole `_runner/` folder is git-ignored (DLLs materialized from the K: BC DVD, glue central) and scratch work lives in `Test/PowerShell/_temp/`; the `_runner` `TestResults.xml` AL1025 warning is harmless. See [`runner.md`](runner.md) → *Hygiene* + *versioned subfolders*.
+> Hygiene (resolved): the whole `_runner/` folder is git-ignored (DLLs materialized from the K: BC DVD, glue central) and scratch work lives in `Test/PowerShell/_temp/`; runner output is written as `.log` (no AL1025). See [`runner.md`](runner.md) → *Hygiene* + *versioned subfolders*.

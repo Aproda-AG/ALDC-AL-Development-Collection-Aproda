@@ -156,6 +156,7 @@ DRV_<CODE>: <one-line summary>
 | `DRV_MGMTDLL_NOT_FOUND` | no management module found for the instance | Check the instance on the server (running? installed?). | stop and ask; quote the diagnosis |
 | `DRV_REMOTE_DENIED` | `New-PSSession` to the server fails | Check WinRM access to `<server>`. | stop and ask |
 | `DRV_BCVERSION_UNKNOWN` | no platform version from the target | Check that the instance/container is running. | stop and ask |
+| `DRV_SERVICE_UNREACHABLE` | `full` / `skipbuild` / `runonly` and the selected target's service gives no HTTP answer (`buildonly` only warns and builds) | Choose: start the environment, compile check only, or stop. | ask the user **once**: 1) start the DRV environment (Fkh or ASINST), then rerun the same mode once; 2) compile check only → rerun once with `buildonly`; 3) stop. Never start/stop the environment or switch the target yourself |
 | `DRV_SITE_MISSING` | `aproda.site.*` absent in `aldc.yaml` | Run *Apply Toolkit* (updates `aldc.yaml`). | stop and ask |
 | `DRV_COMPANY_MISSING` | test mode, no `drv.companyName` | Answer the agent's company question. | company flow below |
 | `DRV_COMPANY_NOT_FOUND` | the target's company list was read and has no company of that name | Choose the company again. | company flow below |
@@ -206,7 +207,7 @@ The skill ships an **immutable, parameter-driven engine** so the agent never reb
 
 **First run in a NEW project/repo** → follow [`scripts/README.md` → *New project / repo bootstrap*](scripts/README.md): (1) ensure `.vscode/launch.json` has a `server` config and select it in `.github/aldc.local.json` (*Select AL Target* or `Set-AprodaAlLocalSelection`), (2) run the entry point — the agent asks for the company once on the first test run, and the **first run materializes** `_runner/<ver>/` from the DVD (later runs reuse it). **Subsequent runs** are just the entry point. An existing project with an old config file is migrated by *Apply Toolkit*.
 
-The 4 version-pinned client DLLs are **materialized on demand** from the K: BC DVD (`<bcDvdRoot>\<major>\<bcCountry>.<major>.<minor>\Applications\TestFramework\TestRunner\Internal`); the whole `_runner/` folder is git-ignored. Results: `<test app>/PowerShell/_runner/<version>/TestResults.xml` (XUnit-style) → `Get-DeployRunVerifySummary` returns pass/fail counts + failed names.
+The 4 version-pinned client DLLs are **materialized on demand** from the K: BC DVD (`<bcDvdRoot>\<major>\<bcCountry>.<major>.<minor>\Applications\TestFramework\TestRunner\Internal`); the whole `_runner/` folder is git-ignored. Results: `<test app>/PowerShell/_runner/<version>/TestResults.xunit.log` (XUnit-style XML; the altool route keeps its raw output in `_runner/_altool/runtests.out.log`; `.log` because the AL compiler reports `.xml`/`.txt` files in the project as AL1025) → `Get-DeployRunVerifySummary` returns pass/fail counts + failed names.
 
 > **SRP**: this estate blocks path-based PowerShell execution (Group Policy) — engine and glue are always loaded **content-based** via `[ScriptBlock]::Create((Get-Content -Raw))`. See `references/runner.md`. Canonical infra facts (SRP, K: DVD, NST servers, remote-PS): [`../../site-profile.aproda.md`](../../site-profile.aproda.md).
 

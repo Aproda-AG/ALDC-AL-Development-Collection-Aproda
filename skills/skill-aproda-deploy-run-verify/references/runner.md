@@ -91,7 +91,7 @@ Consequences baked into the engine:
 
 ## Result parsing ✅
 
-`_runner/<version>/TestResults.xml` is XUnit-style:
+`_runner/<version>/TestResults.xunit.log` is XUnit-style (`.log`, not `.xml`: the AL compiler reports `.xml`/`.txt` files inside the project folder as AL1025; a leftover `TestResults.xml` / `_altool/runtests.out.txt` from an older engine is deleted on the next run):
 `<assemblies>/<assembly>/<collection>/<test result="Pass|Fail">`.
 
 Review must confirm: target tests pass **and** previously-green tests didn't regress (especially after shared-code fixes).

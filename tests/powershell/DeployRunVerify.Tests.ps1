@@ -182,13 +182,20 @@ try {
         $lines = @($message -split "\r?\n")
         Assert-Equal $lines.Count 4 'Block has four lines.'
         Assert-True ($lines[1] -match '^\s+Human:\s+h$' -and $lines[2] -match '^\s+Agent:\s+a$' -and $lines[3] -match '^\s+Diagnosis:\s+d$') 'Line order and labels.'
+        # D-1: the Diagnosis line is never omitted; empty fields get a fallback.
+        $message = Assert-Throws { Stop-DeployRunVerifyError -Code 'DRV_TEST' -Summary 'sum' -Human '' -Agent '' } 'DRV_TEST: sum' 'Block without diagnosis.'
+        $lines = @($message -split "\r?\n")
+        Assert-Equal $lines.Count 4 'Block without diagnosis still has four lines.'
+        Assert-True ($lines[3] -match '^\s+Diagnosis:\s+\S') 'Diagnosis fallback text.'
+        Assert-True ($lines[1] -match '^\s+Human:\s+\S' -and $lines[2] -match '^\s+Agent:\s+\S') 'Human / Agent fallback text.'
     }
 
     Invoke-TestCase 'S-4a.2b invalid mode / routes stop with DRV_INPUT_INVALID, never fall through to full' {
         function Resolve-DeployRunVerifyContext { throw 'CONTEXT_WAS_RESOLVED' }
         Assert-Throws { Invoke-AprodaDeployRunVerify -DeployRoute 'bogus' } 'DRV_INPUT_INVALID:' 'Deploy route.' | Out-Null
         Assert-Throws { Invoke-AprodaDeployRunVerify -TestRoute 'AlTool' } 'DRV_INPUT_INVALID:' 'Test route is case sensitive.' | Out-Null
-        Assert-Throws { Invoke-AprodaDeployRunVerify -BuildOnly -RunOnly } 'DRV_INPUT_INVALID:' 'Conflicting modes.' | Out-Null
+        $conflict = Assert-Throws { Invoke-AprodaDeployRunVerify -BuildOnly -RunOnly } 'DRV_INPUT_INVALID:' 'Conflicting modes.'
+        Assert-True ($conflict -match '(?m)^\s+Diagnosis:\s+\S') 'Conflicting modes carry a Diagnosis line.'
         Assert-Throws { Invoke-AprodaDeployRunVerify -RepositoryRoot 'C:\x' } 'CONTEXT_WAS_RESOLVED' 'A valid input reaches the resolver.' | Out-Null
     }
 
@@ -224,6 +231,40 @@ try {
         New-Item -ItemType Directory -Path (Join-Path $empty '.git') -Force | Out-Null
         Reset-DeployRunVerifyRunState
         Assert-Throws { Get-DeployRunVerifyApps -RepositoryRoot $empty } 'DRV_APPS_NONE:' 'No apps.' | Out-Null
+    }
+
+    Invoke-TestCase 'S-4a.2c2 app discovery skips git-ignored app.json; a missing idRanges does not crash (D-2)' {
+        $git = Get-Command git -ErrorAction SilentlyContinue
+        if (-not $git) { Write-Host 'git not available - case skipped.'; return }
+        $repo = Join-Path $drvTempRoot ('gi-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-Item -ItemType Directory -Path $repo -Force | Out-Null
+        & git -C $repo init -q 2>$null
+        [System.IO.File]::WriteAllText((Join-Path $repo '.gitignore'), "**/PowerShell/_temp/`n")
+        New-DrvApp -Repo $repo -Folder 'App' -Id 'aaaaaaaa-0000-0000-0000-00000000000a' -Name 'App'
+        $scratch = Join-Path $repo 'Test\PowerShell\_temp\scratch'
+        New-Item -ItemType Directory -Path $scratch -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $scratch 'app.json'), '{ "id": "bbbbbbbb-0000-0000-0000-00000000000b", "name": "Scratch", "publisher": "Fixture", "version": "1.0.0.0" }')
+        Reset-DeployRunVerifyRunState
+        $run = Invoke-Captured { Get-DeployRunVerifyApps -RepositoryRoot $repo }
+        Assert-Equal (@($run.Result | ForEach-Object { $_.Name }) -join '>') 'App' 'The ignored scratch app is not discovered.'
+        Assert-True (@($run.Info | Where-Object { $_ -like 'App discovery: skipped git-ignored app.json:*' }).Count -eq 1) 'Skipped app.json is reported.'
+
+        # A non-ignored app.json without idRanges is discovered without a crash.
+        $plain = Join-Path $repo 'NoRanges'
+        New-Item -ItemType Directory -Path $plain -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $plain 'app.json'), '{ "id": "cccccccc-0000-0000-0000-00000000000c", "name": "NoRanges", "publisher": "Fixture", "version": "1.0.0.0" }')
+        Reset-DeployRunVerifyRunState
+        $apps = @(Invoke-Captured { Get-DeployRunVerifyApps -RepositoryRoot $repo }).Result
+        Assert-Equal (@($apps | ForEach-Object { $_.Name } | Sort-Object) -join ',') 'App,NoRanges' 'App without idRanges is discovered.'
+
+        # Not a git repository (git writes to stderr): no filtering, no exception even under ErrorAction Stop.
+        $noRepo = Join-Path $drvTempRoot ('ng-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-DrvApp -Repo $noRepo -Folder 'App' -Id 'dddddddd-0000-0000-0000-00000000000d' -Name 'Solo'
+        Reset-DeployRunVerifyRunState
+        $previous = $ErrorActionPreference
+        try { $ErrorActionPreference = 'Stop'; $solo = @(Invoke-Captured { Get-DeployRunVerifyApps -RepositoryRoot $noRepo }).Result }
+        finally { $ErrorActionPreference = $previous }
+        Assert-Equal (@($solo | ForEach-Object { $_.Name }) -join ',') 'Solo' 'Outside a repository nothing is filtered.'
     }
 
     Invoke-TestCase 'S-4a.2d several test apps: the last in dependency order is run, DRV_TESTAPP_MULTIPLE is only a hint' {
@@ -281,6 +322,17 @@ try {
         $r3 = & $run @($m1)
         Assert-Equal @($r3.Modules).Count 0 'One psd1 is not enough.'
         Assert-True (@($r3.Probed).Count -ge 3) 'Probed paths are reported.'
+
+        # O-2: the resolved module list is logged once per server|instance with its rule.
+        function Get-DeployRunVerifySession { 'session' }
+        function Invoke-Command { param($Session, $ScriptBlock, $ArgumentList, $ErrorAction) [pscustomobject]@{ Modules = @($m1, $m2); Probed = @($dll, $m1, $m2) } }
+        Reset-DeployRunVerifyRunState
+        $Script:DeployRunVerifyMgmtModules = @{}
+        $cfgM = [pscustomobject]@{ server = 'srv'; serverInstance = 'BC' }
+        $first = Invoke-Captured { Get-DeployRunVerifyMgmtModules -Cfg $cfgM }
+        Assert-Contains $first.Info "Mgmt module: $m1; $m2 (rule 2)" 'Rule 2 log line.'
+        $second = Invoke-Captured { Get-DeployRunVerifyMgmtModules -Cfg $cfgM }
+        Assert-Equal @($second.Info | Where-Object { $_ -like 'Mgmt module:*' }).Count 0 'Cached result is not logged again.'
     }
 
     Invoke-TestCase 'S-4a.3 absent / invalid / stale / noToolkit selection stops with TARGET_SELECTION_<STATE> and the configuration list' {
@@ -382,6 +434,21 @@ try {
         $warned = Invoke-Captured { Invoke-AprodaDeployRunVerify -RepositoryRoot $withTarget -BuildOnly }
         Assert-True ($warned.Result[0].BuildOnly -eq $true) 'Build-only with an unreachable service must still finish.'
         Assert-True (@($warned.Warnings | Where-Object { $_ -like "*not reachable*" }).Count -ge 1) 'The failed probe must warn.'
+    }
+
+    Invoke-TestCase 'S-4a.6c an unreachable service stops every mode except buildonly with DRV_SERVICE_UNREACHABLE (D-3)' {
+        $repo = New-DrvTestRepo -Fixture 'case-configured-windows' -TestCodeunit -Drv @{ companyName = 'CRONUS' }
+        function Test-DeployRunVerifyPreflight { [pscustomobject]@{ Reachable = $false; ServiceUrl = 'x' } }
+        function Invoke-DeployRunVerifyBuild { throw 'BUILD_WAS_CALLED' }
+        function Invoke-DeployRunVerifyPublish { throw 'PUBLISH_WAS_CALLED' }
+        function Invoke-DeployRunVerifyRun { throw 'RUN_WAS_CALLED' }
+        function Select-DeployRunVerifyTestRoute { throw 'ROUTE_SELECTION_WAS_CALLED' }
+        foreach ($mode in @(@{ Name = 'full'; Args = @{} }, @{ Name = 'skipbuild'; Args = @{ SkipBuild = $true } }, @{ Name = 'runonly'; Args = @{ RunOnly = $true } })) {
+            $a = $mode.Args
+            $message = Assert-Throws { Invoke-AprodaDeployRunVerify -RepositoryRoot $repo @a } 'DRV_SERVICE_UNREACHABLE:' "$($mode.Name) stops."
+            Assert-True ($message -match '(?m)^\s+Diagnosis:\s+\S') "$($mode.Name) carries a Diagnosis line."
+            Assert-True ($message -like "*$($mode.Name)*") "$($mode.Name) names the mode."
+        }
     }
 
     Invoke-TestCase 'S-4a.6b test modes need a company (DRV_COMPANY_MISSING) and a test app (DRV_TESTAPP_NONE); drv.syncMode flows into the context' {
@@ -1085,10 +1152,15 @@ try { Resolve-DeployRunVerifyContext -RepositoryRoot $env:DRV_TEST_CONFIG | Out-
         Assert-Equal (@($groups | ForEach-Object { $_.codeunitId }) -join ',') '59010,59013' 'Groups file lists the codeunits.'
         $groupFile = Join-Path $runnerDir '_altool\testgroups.json'
         Assert-Equal ($script:capturedArguments -join ' ') "runtests --testgroups $groupFile --project C:\repo\Test --company CRONUS CH --server http://nst-test.example.com --serverinstance BC --port 7049 --authentication Windows --tenant default --environmenttype OnPrem" 'Arguments: complete bundle, test project, company.'
-        Assert-True ((Get-Content -LiteralPath (Join-Path $runnerDir '_altool\runtests.out.txt') -Raw) -like '*"succeeded"*') 'Raw stdout saved.'
+        Assert-True ((Get-Content -LiteralPath (Join-Path $runnerDir '_altool\runtests.out.log') -Raw) -like '*"succeeded"*') 'Raw stdout saved as .log (no AL1025).'
         $single = [pscustomobject]@{ Route = 'altool'; Reason = ''; Codeunits = [int[]]@(59010); AlTool = $decision.AlTool }
         Invoke-Captured { Invoke-DeployRunVerifyAlToolTestRun -Cfg $cfg -Decision $single } | Out-Null
         Assert-True ((Get-Content -LiteralPath $groupFile -Raw).TrimStart().StartsWith('[')) 'A single codeunit is still a JSON array.'
+        # O-3: legacy .xml/.txt output is removed in every version folder (AL1025).
+        foreach ($v in '28.0', '28.3') { New-Item -ItemType Directory -Path (Join-Path $runnerDir $v) -Force | Out-Null; Set-Content -LiteralPath (Join-Path $runnerDir "$v\TestResults.xml") -Value '<x/>' }
+        Set-Content -LiteralPath (Join-Path $runnerDir '_altool\runtests.out.txt') -Value 'old'
+        Invoke-Captured { Invoke-DeployRunVerifyAlToolTestRun -Cfg $cfg -Decision $single } | Out-Null
+        Assert-Equal @(Get-ChildItem -LiteralPath $runnerDir -Recurse -File | Where-Object { $_.Extension -in '.xml', '.txt' }).Count 0 'No .xml/.txt left in the runner folder.'
     }
 
     Invoke-TestCase 'S-4b.12d test route selection' {

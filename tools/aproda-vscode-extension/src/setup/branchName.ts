@@ -15,3 +15,9 @@ export function isValidBranchName(value: string): boolean {
     }
     return name.split("/").every((component) => !component.startsWith(".") && !component.endsWith(".lock"));
 }
+
+// Branch a local fork is expected to be on: the configured branch for the branch channel, "aproda" otherwise.
+export function expectedLocalForkBranch(channel: string, configuredBranch: string): string {
+    const branch = configuredBranch.trim();
+    return channel === "branch" && branch ? branch : "aproda";
+}

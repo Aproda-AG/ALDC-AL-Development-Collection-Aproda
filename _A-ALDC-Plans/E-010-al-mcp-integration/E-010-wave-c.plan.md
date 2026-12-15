@@ -4,7 +4,9 @@
 **implemented 2026-12-11** (W-1…W-15 in `feature/e010-wave-b`; code review of the combined diff: 4 findings fixed —
 layout/DRV preview failures no longer hide each other, staged configs count as not recoverable, `drv.syncMode`
 stored in canonical case, unconfirmed (`Start-Pull`) runs keep unrecoverable configs as manual). **Awaiting Gate A
-(L-4c) and Gate B (phase 5) per [`E-010-live-test-brief-4.md`](E-010-live-test-brief-4.md).** Decisions DEC-C1…DEC-C14 by Florian (2026-12-11, chat). **D-57 text (§8) confirmed by Florian
+(L-4c) and Gate B (phase 5) per [`E-010-live-test-brief-4.md`](E-010-live-test-brief-4.md).** **Gate B run 2026-12-15 on Gustav:**
+green after the fixes F-1/F-2/F-3 and observations O-1…O-4 were ported into the fork (D-57 addendum 2026-12-15);
+L-4d.7 accepted as an environment exception (German test user); L-5.3 and the Gate A agent-dialog run (L-4c.2…L-4c.9) still open. Decisions DEC-C1…DEC-C14 by Florian (2026-12-11, chat). **D-57 text (§8) confirmed by Florian
 2026-12-11 (D-16)** — W-1 may be written. **Q-29 and Q-30 measured 2026-12-11** (§3, [`live-evidence/E010WaveCMeasurements.md`](live-evidence/E010WaveCMeasurements.md)) — no gate open.
 **Delivery (DEC-C11):** Wave C is implemented **in the Wave B branch `feature/e010-wave-b`** and ships **together
 with Wave B in one release** (extension 0.4.0 + one layer tag). Release gates: L-4c (Wave B live) **and** phase 5
@@ -81,11 +83,11 @@ DRV stays an agent tool. Developers build with the AL extension (Ctrl+Shift+B / 
 | P-4 | Company scope | One `drv.companyName` per working copy (not per target). After a target switch a wrong company surfaces as `DRV_COMPANY_NOT_FOUND` with the recommendation to ask and store again. |
 | P-5 | Sync-mode key | `drv.syncMode` (`Add` \| `ForceSync`), replaces the historical `fkhSyncMode` name; absent = `Add`. |
 | P-6 | Runner folder | Constant `<test app>/PowerShell/_runner/<major.minor>` of the test app that is run (DEC-C7), already covered by the gitignore block. Used by the web-client route **and** by the altool route (engine ~1969–1984). |
-| P-7 | Constants | `runTimeoutMs` = 900000 (Gustav needed it), `onServiceUnavailable` = `warn-buildonly`, `autoInstallMsTestLibraries` = true (DEC-C14), `testSuite` = `DEFAULT`. |
+| P-7 | Constants | `runTimeoutMs` = 900000 (Gustav needed it), `onServiceUnavailable` = `warn-buildonly` (applies to `buildonly` only; `full`/`skipbuild`/`runonly` stop with `DRV_SERVICE_UNREACHABLE` — D-57 addendum 2026-12-15), `autoInstallMsTestLibraries` = true (DEC-C14), `testSuite` = `DEFAULT`. |
 | P-8 | Compiler search | The engine keeps its **own** compiler search (psm1 ~754–781: dotnet shim, both bin layouts); `Find-AprodaAlTool` is one more candidate source, not the replacement (finding 15). |
 | P-9 | Run mode validation | An unknown `APRODA_DEPLOY_RUN_VERIFY_MODE` (or `…_TEST_ROUTE`, `…_DEPLOY_ROUTE`) stops with `DRV_INPUT_INVALID` instead of falling through to a full run (today `Invoke-AprodaDeployRunVerify.ps1` ~61–65, verified). Same for an invalid `drv.syncMode`. |
 | P-10 | Company retry | After `DRV_COMPANY_*` the agent reruns **`runonly`** (the publish already happened), never `full`. `DRV_COMPANY_NOT_FOUND` only on positive evidence (company list read successfully and the name is absent); a failed read is `DRV_BCVERSION_UNKNOWN`/`DRV_REMOTE_DENIED` class, not a company error. |
-| P-11 | Repository scan | One shared, bounded scan helper for app discovery (W-4), leftover-config detection (W-4) and migration (W-9): skips `.git`, `.github/skills`, `.github/tools`, `.external`, `.alpackages`, `node_modules`, reparse points (junctions/symlinks) and nested git repositories; an unreadable folder is reported in the diagnosis, never treated as absent. Tested on a UNC path (Gustav lives on `I:`/share). |
+| P-11 | Repository scan | One shared, bounded scan helper for app discovery (W-4), leftover-config detection (W-4) and migration (W-9): skips `.git`, `.github/skills`, `.github/tools`, `.external`, `.alpackages`, `node_modules`, reparse points (junctions/symlinks) and nested git repositories; app discovery additionally drops `app.json` files that git ignores (e.g. `PowerShell/_temp/` scratch, D-57 addendum 2026-12-15); an unreadable folder is reported in the diagnosis, never treated as absent. Tested on a UNC path (Gustav lives on `I:`/share). |
 
 ---
 

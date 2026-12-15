@@ -43,7 +43,7 @@ $routeArguments = @{}
 $forceUpgradeValue = $env:APRODA_DEPLOY_RUN_VERIFY_FORCE_UPGRADE
 if (-not [string]::IsNullOrWhiteSpace($forceUpgradeValue)) {
     if ($forceUpgradeValue -ne '1') {
-        Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "APRODA_DEPLOY_RUN_VERIFY_FORCE_UPGRADE must be empty or '1' (got '$forceUpgradeValue')." -Human 'Use empty or 1.' -Agent 'rerun with a valid value; never guess.'
+        Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "APRODA_DEPLOY_RUN_VERIFY_FORCE_UPGRADE must be empty or '1' (got '$forceUpgradeValue')." -Human 'Use empty or 1.' -Agent 'rerun with a valid value; never guess.' -Diagnosis "APRODA_DEPLOY_RUN_VERIFY_FORCE_UPGRADE = '$forceUpgradeValue'; allowed: empty, 1"
     }
     $routeArguments.ForceUpgrade = $true
 }
@@ -57,6 +57,6 @@ switch -CaseSensitive ([string]$env:APRODA_DEPLOY_RUN_VERIFY_MODE) {
     'skipbuild' { Invoke-AprodaDeployRunVerify @routeArguments -SkipBuild }
     'runonly' { Invoke-AprodaDeployRunVerify @routeArguments -RunOnly }
     default {
-        Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "APRODA_DEPLOY_RUN_VERIFY_MODE '$($env:APRODA_DEPLOY_RUN_VERIFY_MODE)' is not valid." -Human 'Use full, buildonly, skipbuild or runonly.' -Agent 'rerun with a valid value; never fall back to full.'
+        Stop-DeployRunVerifyError -Code 'DRV_INPUT_INVALID' -Summary "APRODA_DEPLOY_RUN_VERIFY_MODE '$($env:APRODA_DEPLOY_RUN_VERIFY_MODE)' is not valid." -Human 'Use full, buildonly, skipbuild or runonly.' -Agent 'rerun with a valid value; never fall back to full.' -Diagnosis "APRODA_DEPLOY_RUN_VERIFY_MODE = '$($env:APRODA_DEPLOY_RUN_VERIFY_MODE)'; allowed: full, buildonly, skipbuild, runonly"
     }
 }

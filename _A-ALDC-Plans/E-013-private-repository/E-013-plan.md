@@ -10,7 +10,7 @@
 
 ## 0. Decision log
 
-> **Implemented 2026-12-14 on `feature/e013-private-repo` (not merged, not released):** D-56; extension 0.3.4 (ships as 0.4.0 together with E-010 Wave B + C)
+> **Implemented 2026-12-14:** merged to `aproda` via PR #8 and folded into `feature/e010-wave-b`; ships as extension 0.4.0 + layer `1.2.0_aproda.20` together with E-010 Wave B + C (open: PR `feature/e010-wave-b` → `aproda`, manual release dispatch). D-56; extension 0.3.4 (ships as 0.4.0 together with E-010 Wave B + C)
 > with G-1, G-2, G-3, G-4, G-6, G-7 (+ tests); W-1/W-2 (`workflow_dispatch` only, typed version, `environment:`
 > removed); release skill, readme, onboarding, extension/sync READMEs, `docs/bcquality.md`; `aldc.yaml`
 > `1.2.0_aproda.19` (ships as `1.2.0_aproda.20` together with E-010 Wave B + C); `CHANGELOG.aproda.md`; backlog E-013. Not done: G-8…G-10, W-6, S-9 on BCQ, the two Environments

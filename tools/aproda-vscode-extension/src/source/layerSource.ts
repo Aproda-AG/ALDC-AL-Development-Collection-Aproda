@@ -2,6 +2,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import * as vscode from "vscode";
 import { channel, forkPath, pinnedVersion, branchName, repositoryUrl, sourceMode } from "../config";
+import { expectedLocalForkBranch } from "../setup/branchName";
 import { Logger } from "../log";
 import { run } from "../process";
 import { offerGitSignIn } from "./authenticate";
@@ -166,8 +167,9 @@ export class LayerSource {
                 });
             }
             const branch = await this.git(["branch", "--show-current"], localPath, true);
-            if (branch.stdout.trim() !== "aproda") {
-                void vscode.window.showWarningMessage(`The local Aproda fork is on "${branch.stdout.trim() || "detached HEAD"}", not "aproda".`);
+            const expected = expectedLocalForkBranch(channel(), branchName());
+            if (branch.stdout.trim() !== expected) {
+                void vscode.window.showWarningMessage(`The local Aproda fork is on "${branch.stdout.trim() || "detached HEAD"}", not "${expected}".`);
             }
             const behind = await this.git(["rev-list", "--count", "HEAD..@{upstream}"], localPath, true);
             if (behind.code === 0 && Number(behind.stdout.trim()) > 0) {

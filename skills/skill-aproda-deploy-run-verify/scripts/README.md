@@ -91,7 +91,7 @@ A brand-new project needs **no DRV file**. Steps:
 | Stored once | sync mode | `aldc.local.json → drv.syncMode` (`Add` \| `ForceSync`, absent = `Add`) |
 | Per run | mode, routes, force upgrade | `APRODA_DEPLOY_RUN_VERIFY_MODE` / `_TEST_ROUTE` / `_DEPLOY_ROUTE` / `_FORCE_UPGRADE` |
 | Constant | runner folder | `<test app>/PowerShell/_runner/<major.minor>` (client DLL **major** must match the target; git-ignored, materialized on demand) |
-| Constant | `runTimeoutMs` 900000, `onServiceUnavailable` `warn-buildonly`, `testSuite` `DEFAULT`, MS test-library install always on | engine |
+| Constant | `runTimeoutMs` 900000, `onServiceUnavailable` `warn-buildonly` (applies to `buildonly` only; other modes stop with `DRV_SERVICE_UNREACHABLE`), `testSuite` `DEFAULT`, MS test-library install always on | engine |
 
 Scope note: only this repository's own apps are discovered — Aproda foundation/third-party dependencies are not repo artifacts; a missing one is caught by the engine's preflight (`Test-DeployRunVerifyTargetDependencies`) and resolved HITL (see [`../references/dependency-resolution.md`](../references/dependency-resolution.md)).
 
