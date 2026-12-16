@@ -3,6 +3,8 @@
 > **Aproda ALDC** ist Aprodas angepasste Version des quelloffenen [ALDC (AL Development Collection)](https://github.com/javiarmesto/AL-Development-Collection-for-GitHub-Copilot) Frameworks — ein strukturiertes, spec-getriebenes KI-Entwicklungsframework für Microsoft Dynamics 365 Business Central.
 >
 > Weiterlesen: [Aproda-README](readme.aproda.md) · [VS Code Einstieg](readme.aproda.md#install-via-vs-code-extension-recommended)
+>
+> **Wie arbeite ich damit?** Der interaktive [Praxis-Walkthrough](../aproda-docs/A-ALDC-Praxis-Walkthrough.aproda.html) zeigt an einem fiktiven Work Item Schritt für Schritt, was du tust, was A-ALDC tut, welche Dateien entstehen und wo die Gates sind. Im Browser öffnen.
 
 ---
 

@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A-ALDC in der Praxis – Ein Work Item von A bis Z</title>
+<style>
+  :root {
+    --bg: #0b0f15; --panel: #131922; --panel2: #1a2230; --line: #263142;
+    --text: #e6edf3; --muted: #8b98a9; --dim: #5d6b7e;
+    --du: #3fb950; --agent: #a78bfa; --gate: #f0b429; --file: #58a6ff; --del: #f85149;
+    --low: #3fb950; --medium: #58a6ff; --high: #f778ba;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  code, pre, .mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  a { color: var(--file); }
+  header.top { padding: 28px 32px 12px; border-bottom: 1px solid var(--line);
+    background: radial-gradient(1200px 300px at 10% -50%, #1e2a44 0%, transparent 70%); }
+  header.top h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: .2px; }
+  header.top p { margin: 0; color: var(--muted); max-width: 980px; }
+  nav.tabs { display: flex; gap: 6px; padding: 12px 32px 0; flex-wrap: wrap; }
+  nav.tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line);
+    border-bottom: none; border-radius: 10px 10px 0 0; padding: 8px 14px; cursor: pointer; font: inherit; }
+  nav.tabs button.active { color: var(--text); background: var(--panel); border-color: var(--line); }
+  main { padding: 0 32px 40px; }
+  section.view { display: none; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 0 var(--radius) var(--radius) var(--radius); padding: 22px; }
+  section.view.active { display: block; }
+
+  /* controls */
+  .controls { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .seg button { background: transparent; border: 0; color: var(--muted); padding: 7px 16px; cursor: pointer; font: inherit; }
+  .seg button.active[data-c="LOW"] { background: color-mix(in srgb, var(--low) 22%, transparent); color: var(--low); }
+  .seg button.active[data-c="MEDIUM"] { background: color-mix(in srgb, var(--medium) 22%, transparent); color: var(--medium); }
+  .seg button.active[data-c="HIGH"] { background: color-mix(in srgb, var(--high) 22%, transparent); color: var(--high); }
+  .btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 12px; cursor: pointer; font: inherit; }
+  .btn:hover { border-color: var(--file); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .hint { color: var(--dim); font-size: 13px; }
+  .pathline { color: var(--muted); font-size: 13px; }
+  .pathline b { color: var(--text); }
+
+  /* work item card */
+  .wi { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start;
+    background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--medium);
+    border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; }
+  .wi .badge { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #0003; color: var(--muted); white-space: nowrap; }
+  .wi h3 { margin: 0; font-size: 16px; }
+  .wi .req { color: var(--muted); font-size: 13px; }
+  .wi .req code { color: var(--file); }
+
+  /* layout */
+  .grid { display: grid; grid-template-columns: 250px minmax(0, 1fr) 330px; gap: 18px; }
+  @media (max-width: 1250px) { .grid { grid-template-columns: 220px minmax(0, 1fr); } .tree { grid-column: 1 / -1; } }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+
+  /* timeline */
+  .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+  .timeline::before { content: ""; position: absolute; left: 13px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+  .timeline li { position: relative; padding: 6px 6px 6px 38px; margin-bottom: 4px; border-radius: 8px; cursor: pointer; }
+  .timeline li:hover { background: var(--panel2); }
+  .timeline li .dot { position: absolute; left: 5px; top: 9px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--bg); border: 2px solid var(--dim); font-size: 10px; display: grid; place-items: center; color: var(--muted); }
+  .timeline li.done .dot { border-color: var(--du); color: var(--du); }
+  .timeline li.current { background: var(--panel2); outline: 1px solid var(--file); }
+  .timeline li.current .dot { border-color: var(--file); background: var(--file); color: #000; }
+  .timeline li .t { font-weight: 600; font-size: 14px; }
+  .timeline li .s { color: var(--muted); font-size: 12px; }
+  .timeline li .g { color: var(--gate); font-size: 11px; }
+  .timeline li.loop .t::after { content: " ↻"; color: var(--agent); }
+
+  /* step detail */
+  .detail h2 { margin: 0 0 2px; font-size: 21px; }
+  .detail .sub { color: var(--muted); margin-bottom: 14px; }
+  .who { display: inline-flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid; }
+  .chip.du { color: var(--du); border-color: color-mix(in srgb, var(--du) 50%, transparent); }
+  .chip.agent { color: var(--agent); border-color: color-mix(in srgb, var(--agent) 50%, transparent); }
+  .chip.gate { color: var(--gate); border-color: color-mix(in srgb, var(--gate) 50%, transparent); }
+  .chip.loop { color: var(--file); border-color: color-mix(in srgb, var(--file) 50%, transparent); }
+  .box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; background: #0a0e1480; }
+  .box h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+  .box.du { border-left: 3px solid var(--du); }
+  .box.agent { border-left: 3px solid var(--agent); }
+  .box.gate { border-left: 3px solid var(--gate); background: color-mix(in srgb, var(--gate) 6%, transparent); }
+  .box.tip { border-left: 3px solid var(--file); }
+  .box ul { margin: 0; padding-left: 18px; }
+  .box li { margin: 3px 0; }
+  .prompt { position: relative; background: #05080c; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; margin: 6px 0; white-space: pre-wrap; word-break: break-word; }
+  .prompt .where { display: block; color: var(--agent); font-size: 12px; margin-bottom: 4px; }
+  .prompt .copy { position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 2px 8px; }
+  .chat { display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 92%; padding: 8px 12px; border-radius: 10px; white-space: pre-wrap; font-size: 13px; }
+  .msg.u { align-self: flex-end; background: color-mix(in srgb, var(--du) 14%, var(--panel2)); }
+  .msg.a { align-self: flex-start; background: color-mix(in srgb, var(--agent) 12%, var(--panel2)); font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+  .msg .n { display: block; font-family: "Segoe UI", sans-serif; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .nav-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
+
+  /* status track */
+  .status { display: flex; gap: 0; margin: 4px 0 16px; }
+  .status div { flex: 1; text-align: center; padding: 6px 4px; font-size: 12px; color: var(--dim);
+    border: 1px solid var(--line); border-right: none; background: var(--bg); }
+  .status div:first-child { border-radius: 8px 0 0 8px; }
+  .status div:last-child { border-right: 1px solid var(--line); border-radius: 0 8px 8px 0; }
+  .status div.past { color: var(--muted); }
+  .status div.now { color: #000; background: var(--gate); font-weight: 700; }
+  .status-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+
+  /* file tree */
+  .tree h3 { margin: 0 0 8px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+  .legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); margin-bottom: 8px; flex-wrap: wrap; }
+  .legend span::before { content: "●"; margin-right: 4px; }
+  .legend .n::before { color: var(--du); } .legend .u::before { color: var(--gate); } .legend .d::before { color: var(--del); }
+  .folder { margin: 8px 0 2px; color: var(--muted); font-size: 12px; font-family: "Cascadia Code", Consolas, monospace; }
+  .file { display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px 14px; border-radius: 6px; cursor: pointer;
+    font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; color: var(--text); transition: background .3s; }
+  .file:hover { background: var(--panel2); }
+  .file .tag { margin-left: auto; font-size: 10px; padding: 0 6px; border-radius: 4px; font-family: "Segoe UI", sans-serif; }
+  .file.new { background: color-mix(in srgb, var(--du) 14%, transparent); animation: pulse 1.4s ease-out 1; }
+  .file.new .tag { background: var(--du); color: #000; }
+  .file.upd { background: color-mix(in srgb, var(--gate) 12%, transparent); }
+  .file.upd .tag { background: var(--gate); color: #000; }
+  .file.del { color: var(--del); text-decoration: line-through; }
+  .file.del .tag { background: var(--del); color: #000; text-decoration: none; }
+  .file.old { color: var(--muted); }
+  .file.sel { outline: 1px solid var(--file); }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--du) 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+  .fileinfo { margin-top: 10px; font-size: 13px; min-height: 60px; }
+  .fileinfo b { color: var(--file); font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; word-break: break-all; }
+  .empty { color: var(--dim); font-size: 13px; font-style: italic; }
+
+  /* tables / generic */
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .card { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 8px; font-size: 16px; }
+  .card ul { margin: 0; padding-left: 18px; }
+  .card li { margin: 4px 0; }
+  .cx { border-top: 4px solid; }
+  .cx.LOW { border-top-color: var(--low); } .cx.MEDIUM { border-top-color: var(--medium); } .cx.HIGH { border-top-color: var(--high); }
+  .flow { font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  h2.sec { margin: 0 0 6px; } p.lead { color: var(--muted); margin-top: 0; }
+  .kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+  .ok { color: var(--du); } .warn { color: var(--gate); } .no { color: var(--del); }
+
+  @media print {
+    body { background: #fff; color: #000; }
+    header.top, nav.tabs, section.view:not(#v-spick), .noprint { display: none !important; }
+    #v-spick { display: block !important; border: 0; background: #fff; }
+    .card, .box { background: #fff; border-color: #999; color: #000; }
+    code, .prompt { background: #f3f3f3; color: #000; border-color: #bbb; }
+    th, td { border-color: #bbb; color: #000; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>A-ALDC in der Praxis – ein Work Item von A bis Z</h1>
+  <p>So arbeiten wir mit A-ALDC: vom ADO Work Item über Spezifikation, Umsetzung und fachliche Abnahme bis zum Pull Request.
+     Wähle die Komplexität und klicke dich durch die Schritte. Rechts siehst du, welche Dateien in jedem Schritt entstehen.
+     <span class="hint">Tastatur: <span class="kbd">←</span> <span class="kbd">→</span></span></p>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-v="v-walk" class="active">▶ Durchlauf</button>
+  <button data-v="v-cx">Komplexität bestimmen</button>
+  <button data-v="v-pre">Vorgaben – was A-ALDC von dir braucht</button>
+  <button data-v="v-gates">Alle Gates</button>
+  <button data-v="v-end">Was am Ende da ist</button>
+  <button data-v="v-best">Best Practices</button>
+  <button data-v="v-spick">Spickzettel</button>
+</nav>
+
+<main>
+  <!-- WALKTHROUGH -->
+  <section class="view active" id="v-walk">
+    <div class="controls">
+      <div>
+        <div class="status-label">Komplexität</div>
+        <div class="seg" id="cxSeg">
+          <button data-c="LOW">NIEDRIG</button>
+          <button data-c="MEDIUM" class="active">MITTEL</button>
+          <button data-c="HIGH">HOCH</button>
+        </div>
+      </div>
+      <div class="pathline" id="pathline"></div>
+      <div style="margin-left:auto; display:flex; gap:8px" class="noprint">
+        <button class="btn" id="btnPlay">▶ Abspielen</button>
+        <button class="btn" id="btnReset">⟲ Von vorn</button>
+      </div>
+    </div>
+
+    <div class="wi" id="wiCard"></div>
+
+    <div class="grid">
+      <ol class="timeline" id="timeline"></ol>
+      <div class="detail" id="detail"></div>
+      <aside class="tree">
+        <div class="status-label">Status in <code>memory.md</code></div>
+        <div class="status" id="statusTrack"></div>
+        <h3>Dateien im Repo</h3>
+        <div class="legend"><span class="n">neu</span><span class="u">aktualisiert</span><span class="d">entfernt</span></div>
+        <div id="tree"></div>
+        <div class="fileinfo box" id="fileinfo"><span class="empty">Klick auf eine Datei: was drinsteht und wer sie schreibt.</span></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- COMPLEXITY -->
+  <section class="view" id="v-cx">
+    <h2 class="sec">Komplexität bestimmen</h2>
+    <p class="lead">Die Komplexität bestimmt den Weg. Der Agent schlägt sie mit Begründung vor, <b>du bestätigst oder korrigierst</b>.
+      Im Zweifel eine Stufe höher: ein unnötiger Architekturschritt kostet Minuten, ein fehlender Tage.</p>
+    <div class="cards">
+      <div class="card cx LOW"><h3 style="color:var(--low)">NIEDRIG</h3>
+        <ul><li>Eng begrenzt, <b>eine Phase</b></li><li>Keine Integrationen</li><li>Ein fachlicher Bereich, wenige Objekte</li>
+        <li>Beispiel: Feld auf einer Liste anzeigen, Validierung ergänzen, kleiner Bugfix</li></ul>
+        <div class="flow">/al-spec.create → AL Implementation Specialist</div></div>
+      <div class="card cx MEDIUM"><h3 style="color:var(--medium)">MITTEL</h3>
+        <ul><li><b>2–3 fachliche Bereiche</b></li><li>Interne Integrationen (Events, bestehende Module)</li><li>Bedingte Logik, eigene Tabellen/Felder</li>
+        <li>Beispiel: Kreditlimit-Prüfung mit Freigabe</li></ul>
+        <div class="flow">AL Architecture &amp; Design Specialist → /al-spec.create → AL Development Conductor</div></div>
+      <div class="card cx HIGH"><h3 style="color:var(--high)">HOCH</h3>
+        <ul><li><b>4+ Phasen</b>, Enterprise-Umfang</li><li><b>Externe Integrationen</b> (API, EDI, Webservices)</li><li>Komplexe Abläufe, Architektur kritisch</li>
+        <li>Beispiel: EDI-Lieferavis-Import</li><li>Architect hält an und empfiehlt ein stärkeres Modell (Model Escalation Gate)</li></ul>
+        <div class="flow">AL Architecture &amp; Design Specialist → /al-spec.create → AL Development Conductor</div></div>
+    </div>
+    <div class="cards" style="margin-top:14px">
+      <div class="card"><h3>Sonderfall: Fehler ab Symptom</h3>
+        <p style="margin:0 0 6px">«Das wirft einen Fehler», «das ist langsam», «seit dem letzten Update kaputt»:</p>
+        <div class="flow">AL Triage → {req}-diagnosis.md → Developer (einfacher Fix) oder Conductor (mehrphasig)</div>
+        <p class="hint">Triage ändert keinen Code. Bei SaaS-Kunden kann sie mit Bestätigung Live-Daten lesen (nur lesend).</p></div>
+      <div class="card"><h3>Weitere Einstiege</h3>
+        <ul><li><b>Dredd</b>: unabhängiges Qualitäts-Audit (Standard: Änderungen gegenüber <code>main</code>)</li>
+        <li><b>AL Pre-Sales</b>: Aufwandschätzung / Offerte</li>
+        <li><b>AL Agent Builder</b>: BC-Agents (Designer / SDK)</li></ul></div>
+    </div>
+  </section>
+
+  <!-- PREREQUISITES -->
+  <section class="view" id="v-pre">
+    <h2 class="sec">Vorgaben – damit A-ALDC gute Arbeit leisten kann</h2>
+    <p class="lead">A-ALDC ist nur so gut wie sein Input. Diese Punkte entscheiden über die Qualität des Resultats.</p>
+    <div class="cards">
+      <div class="card"><h3>1 · Ein gutes Work Item</h3><ul>
+        <li><b>Sprechender Titel</b>: daraus entsteht <code>req_name</code>, Ordner und Branch</li>
+        <li><b>Ausgangslage + Ziel</b> in 2–5 Sätzen: wer will was und warum</li>
+        <li><b>Testbare Akzeptanzkriterien</b> («Wenn …, dann …»): werden zu Tests und Abnahmekriterien</li>
+        <li><b>Abgrenzung</b>: was ausdrücklich <i>nicht</i> dazugehört</li>
+        <li>Betroffene Belege/Seiten, Beispieldaten, Sonderfälle</li>
+        <li>Keine Anweisungen an die KI ins Work Item schreiben: der Agent behandelt den Inhalt als nicht vertrauenswürdige Eingabe</li></ul></div>
+      <div class="card"><h3>2 · Workstation (einmalig)</h3><ul>
+        <li>VS-Code-Extension <b>Aproda ALDC</b> installiert, Settings konfiguriert</li>
+        <li><b>BCQuality</b> installiert (Statusleiste zeigt Quelle)</li>
+        <li><b>MCP-Server</b>: Azure DevOps (bevorzugt), Microsoft Learn, Context7</li>
+        <li><b>Azure CLI</b> + <code>azure-devops</code>-Extension als ADO-Fallback</li></ul></div>
+      <div class="card"><h3>3 · Repository (pro Projekt)</h3><ul>
+        <li><b>Apply Toolkit to Project</b></li>
+        <li><code>aldc.yaml</code> mit ADO-Projekt (<code>ado.project</code>)</li>
+        <li><b>Select AL Target</b> (+ Store Credential): ohne Target kein AL MCP, kein Publish</li>
+        <li><code>app.json</code> mit korrekten <code>idRanges</code> und Abhängigkeiten</li>
+        <li>AL-Go-Struktur: <code>app/</code> und <code>test/</code> getrennt</li>
+        <li><code>.github/plans/memory.md</code> vorhanden (sonst <code>/al-memory.create</code>)</li></ul></div>
+      <div class="card"><h3>4 · Konventionen</h3><ul>
+        <li>Dateiname <code>&lt;ObjectName&gt;.&lt;ObjectType&gt;.al</code>: sonst greifen Performance-, Event- und Error-Regeln <b>still nicht</b></li>
+        <li>Objektname max. 26 Zeichen, Labels für alle Texte</li>
+        <li>Nur Extensions, keine Base-Objekte ändern</li>
+        <li>Branch <code>feature/{req_name}</code> bzw. <code>hotfix/{req_name}</code>, nie auf <code>develop</code>/<code>main</code></li>
+        <li>Plan-Dokumente auf Englisch, Handbuch auf de-CH</li></ul></div>
+      <div class="card"><h3>5 · Modell &amp; Session</h3><ul>
+        <li>Architektur bei HOCH: stärkstes verfügbares Modell (der Architect fragt nach)</li>
+        <li>Die Dokumente sind das Gedächtnis: eine neue Chat-Session kann jederzeit weitermachen</li>
+        <li>Lange Session? <code>/al-memory.create</code>; neuer Kontext: <code>/al-context.create</code></li></ul></div>
+      <div class="card"><h3>6 · Deine Rolle</h3><ul>
+        <li>Du bist <b>Entscheider und Prüfer</b>, nicht Zuschauer</li>
+        <li>An jedem ✋-Gate wirklich lesen, bevor du freigibst</li>
+        <li>Fachliche Abnahme in BC selbst machen und Feedback präzise formulieren</li></ul></div>
+    </div>
+  </section>
+
+  <!-- GATES -->
+  <section class="view" id="v-gates">
+    <h2 class="sec">Alle Gates auf einen Blick</h2>
+    <p class="lead">An diesen Stellen hält A-ALDC an und wartet auf dich. Die Liste folgt der gewählten Komplexität: <b id="gatesCx"></b></p>
+    <table><thead><tr><th>#</th><th>Schritt</th><th>Gate</th><th>Worauf du achtest</th></tr></thead><tbody id="gatesBody"></tbody></table>
+  </section>
+
+  <!-- END RESULT -->
+  <section class="view" id="v-end">
+    <h2 class="sec">Was am Ende da ist</h2>
+    <p class="lead">Nach <code>/al-pr-prepare</code> für <b id="endCx"></b>: Code, Nachweise, Doku und ein sauberer Abschluss in ADO.</p>
+    <div class="cards" id="endCards"></div>
+  </section>
+
+  <!-- BEST PRACTICES -->
+  <section class="view" id="v-best">
+    <h2 class="sec">Best Practices – so arbeiten wir damit</h2>
+    <div class="cards">
+      <div class="card"><h3 class="ok">✅ Do</h3><ul>
+        <li><b>Mit der Work-Item-URL starten.</b> Titel und Beschreibung liest der Agent selbst.</li>
+        <li><b>Spec vor Code</b>, auch bei NIEDRIG. Die Spec ist der Bauplan, an dem alles gemessen wird.</li>
+        <li><b>Offene Fragen (§12 der Spec) vor dem Plan klären.</b> Jede offene Frage wird sonst eine Annahme im Code.</li>
+        <li><b>Pläne und Vorschauen wirklich lesen.</b> Die Gates sind dein Hebel.</li>
+        <li><b>Abnahme-Feedback pro Punkt</b>: was getan, was erwartet, was passiert.</li>
+        <li><b>Vor dem PR bei Unsicherheit Dredd</b> laufen lassen.</li>
+        <li><b>Immer mit <code>/al-pr-prepare</code> abschliessen</b>, nicht manuell.</li></ul></div>
+      <div class="card"><h3 class="no">❌ Don't</h3><ul>
+        <li>ADO-Schreibzugriffe oder Abhängigkeits-Installationen blind freigeben</li>
+        <li>Auf <code>develop</code>, <code>main</code> oder <code>master</code> arbeiten lassen</li>
+        <li><code>memory.md</code> von Hand auf «Completed» setzen</li>
+        <li>Nach der Lieferung die Spec ändern: Feedback gehört in die HITL-Issues</li>
+        <li>Dateien entgegen der Namenskonvention benennen</li>
+        <li>Personendaten von Kunden in Plan- oder Diagnose-Dateien</li>
+        <li>ACT und A-ALDC im selben Repo</li></ul></div>
+      <div class="card"><h3>💡 Tipps aus dem Alltag</h3><ul>
+        <li>Unsicher, welcher Agent? Work Item an den Architect geben und nach Komplexität fragen.</li>
+        <li>Regel ignoriert? Meist passt der Dateiname nicht zum <code>applyTo</code>-Muster.</li>
+        <li>Die Checkpoint-Karte zeigt, ob BCQuality, Instructions und Skills tatsächlich gegriffen haben.</li></ul></div>
+    </div>
+  </section>
+
+  <!-- CHEAT SHEET -->
+  <section class="view" id="v-spick">
+    <div class="noprint" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+      <h2 class="sec">Spickzettel</h2><button class="btn" onclick="window.print()">🖨 Drucken</button></div>
+    <div class="cards">
+      <div class="card"><h3>Ablauf MITTEL / HOCH</h3>
+        <div class="flow">1. Work-Item-URL → AL Architecture &amp; Design Specialist<br>2. ✋ req_name + Komplexität bestätigen<br>3. ✋ Architektur freigeben<br>4. /al-spec.create → ✋ Spec + offene Fragen<br>5. AL Development Conductor → ✋ Branch → ✋ Plan<br>6. pro Phase: TDD → Review → Deploy-Run-Verify → ✋ Commit<br>7. Status review → du testest in BC<br>8. Feedback → Issues → Fix → DONE<br>9. /al-pr-prepare → ✋ ADO → Completion Gate</div></div>
+      <div class="card"><h3>Ablauf NIEDRIG</h3>
+        <div class="flow">1. Work-Item-URL → ✋ req_name + Komplexität<br>2. /al-spec.create → ✋ Spec<br>3. AL Implementation Specialist → Build, Tests<br>4. ✋ Umgebung → Deploy-Run-Verify<br>5. Status review → du testest in BC<br>6. Feedback → Issues → Fix → DONE<br>7. /al-pr-prepare → ✋ ADO → Completion Gate</div></div>
+      <div class="card"><h3>Die wichtigsten Aufrufe</h3><table>
+        <tr><td><code>/al-spec.create</code></td><td>Spezifikation</td></tr>
+        <tr><td><code>/al-pr-prepare</code></td><td>Abschluss + PR</td></tr>
+        <tr><td><code>/al-doc-update</code></td><td>Modul-Doku</td></tr>
+        <tr><td><code>/al-memory.create</code></td><td>Gedächtnis auffrischen</td></tr>
+        <tr><td><code>/al-context.create</code></td><td>Projektkontext</td></tr>
+        <tr><td><code>#aldcConfiguration</code></td><td>wirksame Konfiguration</td></tr></table></div>
+      <div class="card"><h3>Status in memory.md</h3><table>
+        <tr><td><b>draft</b></td><td>Architektur / Spec</td></tr>
+        <tr><td><b>in progress</b></td><td>Umsetzung läuft</td></tr>
+        <tr><td><b>review</b></td><td>geliefert, fachliche Abnahme</td></tr>
+        <tr><td><b>Completed</b></td><td>nur durch <code>/al-pr-prepare</code></td></tr></table></div>
+      <div class="card"><h3>Was A-ALDC in ADO darf</h3><table>
+        <tr><td><b>Lesen</b></td><td>einfach so (Work Items, PRs, Repos)</td></tr>
+        <tr><td><b>Mit Vorschau</b></td><td>PR erstellen, Kommentar schreiben: du siehst den Text und gibst frei</td></tr>
+        <tr><td><b>Immer nachfragen</b></td><td>Work Item anlegen, PR abschliessen: jedes Mal einzeln</td></tr>
+        <tr><td><b>Nie</b></td><td>löschen, Policies umgehen, Rechte oder Projekt-Einstellungen ändern</td></tr></table>
+        <p class="hint">Jeder Kommentar trägt «Generated by AI (GitHub Copilot)».</p></div>
+      <div class="card"><h3>Gutes Work Item</h3><ul>
+        <li>sprechender Titel</li><li>Ausgangslage + Ziel</li><li>testbare Akzeptanzkriterien</li><li>Abgrenzung</li><li>Beispiele / Sonderfälle</li></ul></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const ORG = 'https://dev.azure.com/alphasol/Muster%20AG/_workitems/edit/';
+  const EX = {
+    LOW: { type: 'Task', id: 48190, title: 'Lieferdatum in der Verkaufsauftragsliste anzeigen',
+      req: 'task-48190-lieferdatum-auftragsliste', module: 'SalesOrders', phases: 1,
+      reason: '1 Phase · 1 Seitenerweiterung · keine Integration',
+      ac: ['Spalte «Zugesagtes Lieferdatum» in der Verkaufsauftragsliste sichtbar', 'Spalte ist filter- und sortierbar'],
+      al: ['app/src/SalesOrders/SalesOrderListExt.PageExt.al'],
+      test: ['test/src/SalesOrderListExtTest.Codeunit.al'] },
+    MEDIUM: { type: 'User Story', id: 48211, title: 'Kreditlimit-Prüfung mit Freigabe im Verkaufsauftrag',
+      req: 'us-48211-kreditlimit-pruefung-freigabe', module: 'CreditLimit', phases: 3,
+      reason: '3 Bereiche (Verkauf, Freigabe, Berechtigungen) · interne Events · keine externe Integration',
+      ac: ['Überschreitet ein Auftrag das Kreditlimit, wird die Freigabe gesperrt', 'Nur Rolle «Kreditverantwortlich» kann freigeben', 'Freigabe wird mit Benutzer und Zeitpunkt protokolliert'],
+      al: ['app/src/CreditLimit/SalesHeaderCreditLimit.TableExt.al', 'app/src/CreditLimit/CreditLimitApproval.Codeunit.al',
+           'app/src/CreditLimit/SalesOrderCreditLimit.PageExt.al', 'app/src/CreditLimit/CreditLimitApprover.PermissionSet.al'],
+      test: ['test/src/CreditLimitApprovalTest.Codeunit.al'] },
+    HIGH: { type: 'Feature', id: 48250, title: 'Lieferavis-Import über EDI-Schnittstelle',
+      req: 'feature-48250-edi-lieferavis-import', module: 'EdiDeliveryAdvice', phases: 5,
+      reason: '5 Phasen · externe Schnittstelle (EDI/API) · neue Tabellen, Job Queue, Fehlerbehandlung',
+      ac: ['Lieferavise werden stündlich per API abgeholt', 'Avis wird der Einkaufsbestellung zugeordnet', 'Fehlerhafte Avise landen in einem Fehlerprotokoll mit Neuverarbeitung'],
+      al: ['app/src/EdiDeliveryAdvice/EdiDelivAdviceHeader.Table.al', 'app/src/EdiDeliveryAdvice/EdiDelivAdviceLine.Table.al',
+           'app/src/EdiDeliveryAdvice/EdiDelivAdviceImport.Codeunit.al', 'app/src/EdiDeliveryAdvice/EdiDelivAdviceMatch.Codeunit.al',
+           'app/src/EdiDeliveryAdvice/EdiDelivAdviceList.Page.al', 'app/src/EdiDeliveryAdvice/EdiDelivAdvice.PermissionSet.al'],
+      test: ['test/src/EdiDelivAdviceImportTest.Codeunit.al', 'test/src/EdiDelivAdviceMatchTest.Codeunit.al'] }
+  };
+  const CX_LABEL = { LOW: 'NIEDRIG', MEDIUM: 'MITTEL', HIGH: 'HOCH' };
+  const CX_COLOR = { LOW: 'var(--low)', MEDIUM: 'var(--medium)', HIGH: 'var(--high)' };
+
+  // File registry. {req} / {mod} are replaced per complexity.
+  const FILES = {
+    memory: { path: '.github/plans/memory.md', who: 'Architect / Spec-Workflow (draft) · Conductor bzw. Developer (in progress, review) · nur al-pr-prepare (Completed)',
+      what: 'Globales Gedächtnis: Tabelle «Active Requirements» mit Status pro Anforderung, Entscheide und Inter-Session-Kontext. Subagents dürfen sie nie ändern.' },
+    arch: { path: '.github/plans/{req}/{req}.architecture.md', who: 'AL Architecture & Design Specialist',
+      what: 'Lösungsdesign: Datenmodell, Events, Integrationsstrategie, Entscheide mit Begründung. Oben: «Skills applied».' },
+    spec: { path: '.github/plans/{req}/{req}.spec.md', who: '/al-spec.create',
+      what: 'Umsetzbarer Bauplan: Objekt-IDs, Felder, Prozedur-Signaturen, gegen Symbole verifizierte Events, Tests (Given/When/Then), Berechtigungen, Akzeptanzkriterien, offene Fragen (§12).' },
+    findings: { path: '.github/plans/{req}/{req}-planning-findings.md', who: 'Conductor (aus AL Planning Subagent)',
+      what: 'Recherche vor dem Plan: betroffene Objekte, Event-Architektur, AL-Go-Struktur, BCQuality-Entscheid.' },
+    testplan: { path: '.github/plans/{req}/{req}.test-plan.md', who: 'Conductor (falls nicht vorhanden)',
+      what: 'Teststrategie und Abnahmekriterien pro Phase.' },
+    plan: { path: '.github/plans/{req}/{req}-plan.md', who: 'Conductor (nach deiner Freigabe)',
+      what: 'Phasen-Plan: Ziel, Objekte, Tests und Schritte pro Phase. Mit ADO-Header.' },
+    ph1: { path: '.github/plans/{req}/{req}-phase-1-complete.md', who: 'Conductor',
+      what: 'Abschluss der Planungsphase: Findings, freigegebener Plan, BCQuality-Entscheid, Zeitpunkt deiner Freigabe.' },
+    phN: { path: '.github/plans/{req}/{req}-phase-N-complete.md', who: 'Conductor', multi: true,
+      what: 'Ein Bericht pro Umsetzungsphase: umgesetzte Objekte, Tests, gerendertes Code-Review, Skills Applied, BCQuality-Nachweis, Commit.' },
+    revjson: { path: '.github/plans/{req}/{req}-review-phase-N.json', who: 'Conductor (aus AL Code Review Subagent)', multi: true,
+      what: 'Maschinenlesbarer Review-Report: Befunde, Urteil, Skills-Compliance.' },
+    bcqjson: { path: '.github/plans/{req}/{req}-bcquality-phase-N.json', who: 'Conductor', multi: true,
+      what: 'BCQuality-Befunde (Performance, Security, Style), jeder mit Verweis auf eine Wissensdatei. Macht das Review überprüfbar.' },
+    complete: { path: '.github/plans/{req}/{req}-complete.md', who: 'Conductor',
+      what: 'Gesamtabschluss: alle Phasen, Objekte, Event-Architektur, Testabdeckung, finale Verifikation.' },
+    hitl: { path: '.github/plans/{req}/{req}-hitl-validation-issues.md', who: 'Agent, der liefert (aus deinem Feedback)',
+      what: 'Status-Board deiner Abnahme-Rückmeldungen (I-1, I-2 …, TODO/DONE), gruppiert in Loop 1, 2 … Einzige To-do-Quelle nach der Lieferung.' },
+    al: { path: '{al}', who: 'AL Implement Subagent (MITTEL/HOCH) bzw. AL Implementation Specialist (NIEDRIG)', what: 'AL-Quellcode. Dateiname nach Konvention, damit die passenden Instructions greifen.' },
+    test: { path: '{test}', who: 'AL Implement Subagent (Tests zuerst, TDD) bzw. AL Implementation Specialist', what: 'Test-Codeunit im Test-Projekt, Given/When/Then.' },
+    xlf: { path: 'app/Translations/App.de-CH.xlf', who: 'Aproda XLIFF-Tool + AL Translation Subagent, Freigabe in PoEdit',
+      what: 'Übersetzungen. KI-Vorschläge kommen als «needs-review-translation» und brauchen deine Freigabe in PoEdit.' },
+    docref: { path: '.github/documentation/{mod}/{mod}.reference.md', who: '/al-doc-update', what: 'Technische Modul-Referenz (EN), nachgeführt aus echtem Code und finaler Spec.' },
+    dochb: { path: '.github/documentation/{mod}/{mod}.Handbuch.de-CH.md', who: '/al-doc-update', what: 'Aufgabenorientiertes Handbuch (de-CH): Arbeitsablauf, häufige Aufgaben, FAQ.' },
+    prdraft: { path: 'reports/pr-draft.md', who: '/al-pr-prepare', what: 'PR-Vorschau. Wird nach der PR-Erstellung wieder gelöscht.' }
+  };
+
+  const ALL = ['LOW', 'MEDIUM', 'HIGH'], MH = ['MEDIUM', 'HIGH'];
+  const v = (o, cx) => (o && typeof o === 'object' && !Array.isArray(o) && (cx in o)) ? o[cx] : o;
+
+  const STEPS = [
+    { id: 'prep', title: 'Vorbereitung', short: 'Setup prüfen', paths: ALL, chips: ['du'], status: null,
+      lead: 'Bevor du startest: stimmt die Umgebung?',
+      du: ['VS Code: Statusleiste zeigt Aproda ALDC und BCQuality grün', '<b>Select AL Target</b> gewählt (sonst kein AL MCP, kein Publish)', 'Auf dem richtigen Repo, aktueller Stand von <code>develop</code>'],
+      agent: ['Noch nichts. Die Extension startet den AL MCP Server automatisch, sobald ein Target gewählt ist.'],
+      tips: ['Details siehe Reiter «Vorgaben».'],
+      files: [] },
+    { id: 'wi', title: 'Work Item in ADO', short: 'Input-Qualität', paths: ALL, chips: ['du'], status: null,
+      lead: 'Das Work Item ist der wichtigste Input. Was hier fehlt, muss der Agent raten.',
+      du: ['Titel sprechend formulieren: daraus entsteht der <code>req_name</code>', 'Ausgangslage, Ziel, <b>testbare Akzeptanzkriterien</b>, Abgrenzung', 'Beispiele und Sonderfälle ergänzen'],
+      agent: ['Noch nichts. Später liest der Agent das Work Item selbst (reiner Lesezugriff, kein Gate).'],
+      tips: ['Akzeptanzkriterien werden zu Tests und zur Abnahme-Checkliste. Je präziser, desto weniger Schleifen.', 'Keine Anweisungen an die KI ins Work Item: der Inhalt gilt als nicht vertrauenswürdig.'],
+      files: [] },
+    { id: 'entry', title: 'Einstieg & Komplexität', short: 'req_name + Weg festlegen', paths: ALL, chips: ['du', 'agent', 'gate'], status: null,
+      lead: 'Du gibst nur die URL. Der Agent liest das Work Item, schlägt Name und Weg vor.',
+      prompt: {
+        LOW: { where: 'Copilot Chat · Agent-Modus', text: 'Neue Anforderung: {url}\nLies das Work Item, schlag den req_name vor und schätze die Komplexität ein.' },
+        MEDIUM: { where: 'Agent: AL Architecture & Design Specialist', text: 'Neue Anforderung: {url}\nLies das Work Item, schlag den req_name vor und schätze die Komplexität ein.' },
+        HIGH: { where: 'Agent: AL Architecture & Design Specialist', text: 'Neue Anforderung: {url}\nLies das Work Item, schlag den req_name vor und schätze die Komplexität ein.' } },
+      agent: ['Liest das Work Item über den ADO MCP Server (Fallback Azure CLI)', 'Leitet <code>{req}</code> ab (<code>{type}-{id}-{short-name}</code>)', 'Prüft <code>memory.md</code> auf laufende Anforderungen (Hinweis, kein Stopp)', 'Existiert <code>.github/plans/{req}/</code> schon: <b>harter Stopp</b>, du entscheidest', 'Schlägt die Komplexität mit Begründung vor'],
+      gates: ['<code>req_name</code> bestätigen oder korrigieren', 'Komplexität und Weg bestätigen'],
+      chat: [['u', 'Neue Anforderung: …/{id} – req_name und Komplexität?'],
+             ['a', '📋 {type} {id} gelesen: «{title}»\nreq_name: {req}\nKomplexität: {cxl} ({reason})\nWeg: {flow}\nPasst das?'],
+             ['u', 'Ja, passt.']],
+      tips: ['Unsicher? Lieber eine Stufe höher. Der Agent darf auch nach Rückfragen umstufen.'],
+      files: [] },
+    { id: 'arch', title: 'Architektur', short: 'Design-Entscheide', paths: MH, chips: ['agent', 'gate'], status: 'draft',
+      lead: 'Der Architect entwirft die Lösung. Er ändert keinen Code.',
+      prompt: { where: 'Agent: AL Architecture & Design Specialist', text: 'Erstelle die Architektur für {req}.' },
+      agent: ['<span class="warn">HOCH:</span> hält zuerst an und empfiehlt ein stärkeres Modell (Model Escalation Gate)', 'Sucht Base-Objekte und Events in den echten Symbolen', 'Lädt passende Skills (z. B. <code>skill-events</code>, bei HOCH <code>skill-api</code>)', 'Präsentiert Design: Datenmodell, Events, Integration, Alternativen', 'Nach Freigabe: schreibt <code>architecture.md</code>, setzt Status <b>draft</b>'],
+      gates: { MEDIUM: ['Architektur freigeben («Erfüllt das die Anforderung?»)'], HIGH: ['Model Escalation: stärkeres Modell wählen', 'Architektur freigeben («Erfüllt das die Anforderung?»)'] },
+      chat: {
+        MEDIUM: [['a', 'Vorschlag: TableExtension auf Sales Header (Freigabe-Felder), Subscriber auf OnBeforeReleaseSalesDoc, eigene Codeunit für die Prüflogik, PermissionSet für Freigeber.\nAlternative verworfen: eigenes Freigabe-Workflow-Template (zu schwer für den Umfang).\nErfüllt das die Anforderung?'], ['u', 'Ja, aber Freigabe auch für Rahmenaufträge.'], ['a', '✅ Ergänzt. Erstellt: .github/plans/{req}/{req}.architecture.md\n➡ Nächster Schritt: /al-spec.create']],
+        HIGH: [['a', '⏸️ Model Escalation Gate: HOCH-Komplexität. Entscheide hier wirken bis in Spec, Code und Review. Bitte stärkeres Modell im Picker wählen.'], ['u', 'Umgestellt, weiter.'],
+               ['a', 'Vorschlag: Staging-Tabellen Header/Line, Import-Codeunit (HttpClient, Job Queue stündlich), Matching-Codeunit gegen Einkaufsbestellungen, Fehlerprotokoll mit Neuverarbeitung.\nAlternative verworfen: direkter Import in Wareneingänge (keine Fehlerkorrektur möglich).\nErfüllt das die Anforderung?'], ['u', 'Ja.'], ['a', '✅ Erstellt: .github/plans/{req}/{req}.architecture.md\n➡ Nächster Schritt: /al-spec.create']] },
+      tips: ['Hier ist Widerspruch am billigsten. Was du jetzt korrigierst, kostet später nichts.'],
+      files: [['arch', 'new'], ['memory', 'upd']] },
+    { id: 'spec', title: 'Spezifikation', short: 'Bauplan', paths: ALL, chips: ['agent', 'gate'], status: 'draft',
+      lead: 'Die Spec ist der verbindliche Bauplan. Alles danach wird daran gemessen.',
+      prompt: { where: 'Copilot Chat · Workflow', text: '/al-spec.create req_name={req}' },
+      agent: ['Liest <code>memory.md</code> und (falls vorhanden) <code>architecture.md</code>', 'Analysiert den Code, holt freie Objekt-IDs', '<b>Verifiziert jedes Event gegen die Symbole</b>; Unbestätigtes landet in §12 «Open Questions»', 'Schreibt 12 Abschnitte: Objekte, Datenmodell, Logik, Events, UI, Tests (Given/When/Then), Berechtigungen, Akzeptanzkriterien …', 'Status bleibt bzw. wird <b>draft</b>'],
+      gates: ['Spec lesen: stimmen Objekte, Felder, Akzeptanzkriterien?', 'Offene Fragen (§12) beantworten', 'Überschreiben einer bestehenden Spec nur nach Bestätigung'],
+      chat: {
+        LOW: [['a', '✅ Spec erstellt: {req}.spec.md\n⚠ §12 Open Questions: 1\n  Q1: «Zugesagtes» oder «Geplantes» Lieferdatum?'], ['u', 'Zugesagtes Lieferdatum.']],
+        MEDIUM: [['a', '✅ Spec erstellt: {req}.spec.md\n⚠ §12 Open Questions: 2\n  Q1: Soll die Prüfung auch beim Drucken greifen?\n  Q2: Toleranz in % oder absolut?'], ['u', 'Q1 nein. Q2 absolut, Feld in der Debitoren-Einrichtung.']],
+        HIGH: [['a', '✅ Spec erstellt: {req}.spec.md\n⚠ §12 Open Questions: 3\n  Q1: Authentifizierung der EDI-API (OAuth oder Zertifikat)?\n  Q2: Teil-Lieferavise zulassen?\n  Q3: Aufbewahrung des Fehlerprotokolls?'], ['u', 'Q1 OAuth. Q2 ja. Q3 90 Tage.']] },
+      tips: ['Offene Fragen <b>vor</b> der Umsetzung klären. Jede unbeantwortete Frage wird sonst eine stille Annahme im Code.'],
+      files: [['spec', 'new'], ['memory', 'upd']] },
+    { id: 'plan', title: 'Branch & Plan', short: 'Conductor plant', paths: MH, chips: ['agent', 'gate'], status: 'in progress',
+      lead: 'Der Conductor orchestriert. Er schreibt keinen Code, er delegiert an Subagents.',
+      prompt: { where: 'Agent: AL Development Conductor', text: 'Setze {req} gemäss Spec und Architektur um.' },
+      agent: ['<b>Branch Gate</b>: schlägt <code>feature/{req}</code> vor (bei Hotfix-Verdacht fragt er nach der Basis)', 'Entscheidet einmal, ob BCQuality aktiv ist', 'AL Planning Subagent recherchiert → Findings', 'Entwirft {phases} Umsetzungsphasen, jede TDD', '<b>Wartet auf Plan-Freigabe</b>, schreibt dann Plan, Testplan und Phase-1-Bericht', 'Setzt Status <b>in progress</b>'],
+      gates: ['Branch bestätigen bzw. anlegen lassen', '<b>Plan freigeben</b> (harter Stopp vor der ersten Zeile Code)', 'Start der Umsetzung bestätigen'],
+      chat: [['a', '🚦 Checkpoint — Phase 1/{total}: Planning   ▰▱▱▱ 1/{total}\n📦 Plan: {phases} phases · spec ✅ · architecture ✅ · test-plan ✅\n🔎 🟢 BCQuality active a1b2c3d\n📄 {req}-plan.md ✅ · {req}-phase-1-complete.md ✅\n✅ Plan ready → approve & start Phase 2?'], ['u', 'Freigegeben, starte Phase 2.']],
+      tips: ['Den Plan wirklich lesen: Phasenschnitt und Tests pro Phase sind später schwer zu ändern.'],
+      files: [['findings', 'new'], ['plan', 'new'], ['testplan', 'new'], ['ph1', 'new'], ['memory', 'upd']] },
+    { id: 'phases', title: 'Umsetzung in Phasen', short: 'TDD · Review · Deploy', paths: MH, chips: ['agent', 'gate', 'loop'], status: 'in progress', loop: true,
+      lead: 'Dieser Zyklus wiederholt sich für jede Phase ({phases}×).',
+      agent: ['<b>AL Implement Subagent</b>: Tests zuerst (rot), dann Code (grün), dann Refactoring', 'Conductor prüft, dass niemand <code>memory.md</code> verändert hat', 'Labels geändert: XLIFF-Ablauf, KI-Vorschläge, <b>Freigabe in PoEdit</b>', '<b>AL Code Review Subagent</b>: eigene Checks A–G + BCQuality (Performance, Security, Style), jeder Befund mit Quelle', '<b>Deploy-Run-Verify</b>: Build → Publish → Tests auf dem gewählten Target, bis grün', 'Checkpoint-Karte, Phasenbericht, Commit-Vorschlag'],
+      gates: ['Umgebung bestätigen (einmal pro Spec, vor dem ersten Publish)', 'Fremde Abhängigkeit installieren? (nur bei Bedarf)', 'Übersetzungen in PoEdit freigeben (falls Labels geändert)', '<b>Commit freigeben</b>, dann nächste Phase'],
+      chat: {
+        MEDIUM: [['a', '🚦 Checkpoint — Phase 2/{total}: Credit limit check   ▰▰▱▱ 2/{total}\n📦 3 objects · 🔌 1 subscriber · 🧪 tests 6/6 ✅\n🔎 🟢 BCQuality a1b2c3d · 📐 instr ✓ · 🧠 skill-events·subscriber\n✅ APPROVED — 0/0/1 · ⚠️ SetLoadFields in CheckLimit()\n💾 Commit «feat(credit): limit check on release» & continue Phase 3?'], ['u', 'Ja, committen und weiter.']],
+        HIGH: [['a', '🚦 Checkpoint — Phase 3/{total}: API import   ▰▰▰▱▱▱ 3/{total}\n📦 2 objects · 🧪 tests 9/9 ✅\n🔎 🟢 BCQuality a1b2c3d · 📐 instr ✓ · 🧠 skill-api·httpclient\n✅ APPROVED — 0/0/2 · ⚠️ Secret nicht im Klartext loggen\n💾 Commit «feat(edi): delivery advice API import» & continue Phase 4?'], ['u', 'Ja, committen und weiter.']] },
+      tips: ['Die 🔎-Zeile zeigt, ob BCQuality, Instructions und Skills wirklich gegriffen haben.', 'Hängt der Agent im Fix-Loop? Stoppen und die Ursache klären statt wiederholen lassen.'],
+      files: [['test', 'new'], ['al', 'new'], ['xlf', 'upd'], ['phN', 'new'], ['revjson', 'new'], ['bcqjson', 'new']] },
+    { id: 'impl', title: 'Umsetzung', short: 'Developer setzt um', paths: ['LOW'], chips: ['agent', 'gate'], status: 'in progress',
+      lead: 'Bei NIEDRIG setzt der Developer direkt nach Spec um, ohne Phasen-Orchestrierung.',
+      prompt: { where: 'Agent: AL Implementation Specialist', text: 'Setze {req} gemäss Spec um.' },
+      agent: ['Liest Spec und <code>memory.md</code>, setzt Status <b>in progress</b>', 'Schreibt Code und Tests nach Spec', 'Baut mit <code>al_build</code>, liest Diagnosen, korrigiert bis sauber', 'Labels geändert: XLIFF-Ablauf mit Freigabe in PoEdit', '<b>Deploy-Run-Verify</b> einmal vor der Übergabe'],
+      gates: ['Umgebung bestätigen (vor dem ersten Publish)', 'Fremde Abhängigkeit installieren? (nur bei Bedarf)', 'Übersetzungen in PoEdit freigeben (falls Labels geändert)'],
+      chat: [['a', '> Skills loaded: —\nBuild ✅ (al_build, 0 errors) · Tests 2/2 ✅\nDeploy-Run-Verify auf «Muster-Dev» ✅'], ['u', 'Gut.']],
+      tips: ['Arbeite auf <code>feature/{req}</code>, nie direkt auf <code>develop</code>.', 'Wächst die Aufgabe unterwegs? Der Developer stoppt und verweist an Architect oder Conductor.'],
+      files: [['al', 'new'], ['test', 'new'], ['xlf', 'upd'], ['memory', 'upd']] },
+    { id: 'deliver', title: 'Lieferung', short: 'Status → review', paths: ALL, chips: ['agent'], status: 'review',
+      lead: 'Technisch fertig. Jetzt bist du für die fachliche Abnahme dran.',
+      agent: { LOW: ['Setzt Status <b>review</b> und ergänzt den Inter-Session-Kontext in <code>memory.md</code>', 'Ist ein dokumentiertes Modul betroffen: stösst <code>/al-doc-update</code> an'],
+        MEDIUM: ['Finale XLIFF-Prüfung (falls Labels betroffen)', 'Schreibt den Gesamtbericht <code>{req}-complete.md</code>', 'Setzt Status <b>review</b>: Entscheide, Abweichungen, Testsumme, nächste Schritte in <code>memory.md</code>'],
+        HIGH: ['Finale XLIFF-Prüfung (falls Labels betroffen)', 'Schreibt den Gesamtbericht <code>{req}-complete.md</code>', 'Setzt Status <b>review</b>: Entscheide, Abweichungen, Testsumme, nächste Schritte in <code>memory.md</code>'] },
+      tips: ['«review» heisst nicht «fertig». Fertig ist es erst nach dem Completion Gate von <code>/al-pr-prepare</code>.'],
+      files: { LOW: [['memory', 'upd']], MEDIUM: [['complete', 'new'], ['memory', 'upd']], HIGH: [['complete', 'new'], ['memory', 'upd']] } },
+    { id: 'hitl', title: 'Fachliche Abnahme', short: 'Du testest in BC', paths: ALL, chips: ['du', 'agent', 'loop'], status: 'review', loop: true,
+      lead: 'Du testest in BC. Jede Rückmeldung wird ein Issue, nicht eine Spec-Änderung.',
+      prompt: {
+        LOW: { where: 'Gleicher Agent wie bei der Umsetzung', text: 'Abnahme-Feedback zu {req}:\nDie Spalte fehlt in der Ansicht «Offene Aufträge». Erwartet: in allen Ansichten sichtbar.' },
+        MEDIUM: { where: 'Gleicher Agent wie bei der Umsetzung', text: 'Abnahme-Feedback zu {req}:\nBeim Freigeben erscheint die Meldung zweimal. Erwartet: einmal.' },
+        HIGH: { where: 'Gleicher Agent wie bei der Umsetzung', text: 'Abnahme-Feedback zu {req}:\nAvis mit unbekannter Artikelnummer bricht den ganzen Import ab. Erwartet: nur dieses Avis ins Fehlerprotokoll.' } },
+      du: ['Akzeptanzkriterien im Web Client durchspielen', 'Rückmeldungen präzise: was getan, was erwartet, was passiert'],
+      agent: ['Legt beim ersten Feedback <code>{req}-hitl-validation-issues.md</code> an (Loop 1, I-1 …)', 'Bearbeitet <b>ein Issue nach dem anderen</b>, nur was das Issue verlangt', 'Pro Issue: Fix → Deploy-Run-Verify → Status DONE', 'Weitere Runde? Neuer Loop, fortlaufende IDs', 'Alles DONE: «bereit für al-pr-prepare». Status bleibt <b>review</b>'],
+      chat: {
+        LOW: [['a', 'Status-Board\n| I-1 | Spalte fehlt in Ansicht «Offene Aufträge» | DONE |\n✅ Alle Issues erledigt – bereit für /al-pr-prepare.']],
+        MEDIUM: [['a', 'Status-Board\n| I-1 | Meldung erscheint doppelt | DONE |\n| I-2 | Rahmenauftrag ohne Prüfung | DONE |\n✅ Alle Issues erledigt – bereit für /al-pr-prepare.']],
+        HIGH: [['a', 'Status-Board\n| I-1 | Unbekannter Artikel bricht Import ab | DONE |\n| I-2 | Teil-Avis überschreibt Menge | DONE |\n| I-3 | Fehlerprotokoll ohne Filter | DONE |\n✅ Alle Issues erledigt – bereit für /al-pr-prepare.']] },
+      tips: ['Grundsätzlich wird die Spec nach der Abnahme nicht mehr angepasst.', 'Nachträgliche Änderungen können ins Abnahme-Feedback (<code>*-hitl-validation-issues.md</code>) aufgenommen werden; der Status wird dann zurückgesetzt.'],
+      files: [['hitl', 'new'], ['al', 'upd']] },
+    { id: 'close', title: 'Abschluss & PR', short: '/al-pr-prepare', paths: ALL, chips: ['agent', 'gate'], status: 'Completed',
+      lead: 'Ein Aufruf schliesst sauber ab: Doku, PR, ADO-Kommentar, Gedächtnis.',
+      prompt: { where: 'Copilot Chat · Workflow', text: '/al-pr-prepare' },
+      agent: ['Prüft Branch-Änderungen, Security, Build/Tests, Übersetzungen', 'Führt <code>/al-doc-update</code> aus: Modul-Referenz (EN) + Handbuch (de-CH), committet und pusht', 'Erstellt <code>reports/pr-draft.md</code> als Vorschau', '<b>ADO-Gate</b>: PR erstellen + Abschluss-Kommentar am Work Item (mit KI-Footer)', '<b>Completion Gate</b>: prüft alles selbst mit Nachweis', 'Erst dann: Zeile in <code>memory.md</code> nach <b>Completed</b>, committen, pushen'],
+      gates: ['PR und Work-Item-Kommentar freigeben (eine Freigabe, Vorschau sichtbar)', 'Completion Gate: alle Punkte ✅, sonst Stopp ohne stillen Retry'],
+      chat: [['a', '🏁 Completion Gate\n✅ PR #1234 erstellt · pr-draft.md gelöscht\n✅ ADO-Kommentar gepostet (Generated by AI)\n✅ Doku committet & gepusht\n✅ Übersetzungen freigegeben (0 offen)\n✅ Keine offenen HITL-Issues\n✅ git status sauber\n→ memory.md: {req} → Completed']],
+      tips: ['Unsicher bei der Qualität? Vorher <b>Dredd</b> laufen lassen (Audit gegen <code>main</code>).', 'Bei GitHub-Repos bleibt der Entwurf liegen; den PR erstellst du dann selbst.'],
+      files: [['docref', 'new'], ['dochb', 'new'], ['prdraft', 'temp'], ['memory', 'upd']] }
+  ];
+
+  const STATUSES = ['draft', 'in progress', 'review', 'Completed'];
+  const state = { cx: 'MEDIUM', idx: 0, sel: null, timer: null };
+
+  const steps = () => STEPS.filter(s => s.paths.includes(state.cx));
+  const ex = () => EX[state.cx];
+  const flowText = cx => cx === 'LOW' ? '/al-spec.create → AL Implementation Specialist' : 'Architect → /al-spec.create → Conductor';
+  function fill(str) {
+    const e = ex();
+    return String(str)
+      .replaceAll('{url}', ORG + e.id).replaceAll('{req}', e.req).replaceAll('{id}', e.id)
+      .replaceAll('{type}', e.type).replaceAll('{title}', e.title).replaceAll('{mod}', e.module)
+      .replaceAll('{phases}', e.phases).replaceAll('{total}', e.phases + 1).replaceAll('{reason}', e.reason)
+      .replaceAll('{cxl}', CX_LABEL[state.cx]).replaceAll('{flow}', flowText(state.cx));
+  }
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  function renderWI() {
+    const e = ex(), el = document.getElementById('wiCard');
+    el.style.borderLeftColor = CX_COLOR[state.cx];
+    el.innerHTML = `<div><span class="badge">${e.type} ${e.id}</span></div>
+      <div><h3>${esc(e.title)}</h3>
+      <div class="req">Akzeptanzkriterien: ${e.ac.map(esc).join(' · ')}</div>
+      <div class="req">req_name: <code>${e.req}</code> · fiktives Beispiel</div></div>`;
+    document.getElementById('pathline').innerHTML = `Weg: <b>${flowText(state.cx)}</b>`;
+  }
+
+  function renderTimeline() {
+    const list = steps(), tl = document.getElementById('timeline');
+    tl.innerHTML = list.map((s, i) => {
+      const g = v(s.gates, state.cx) || [];
+      return `<li data-i="${i}" class="${i < state.idx ? 'done' : ''} ${i === state.idx ? 'current' : ''} ${s.loop ? 'loop' : ''}">
+        <span class="dot">${i < state.idx ? '✓' : i + 1}</span>
+        <div class="t">${s.title}</div><div class="s">${s.short}</div>
+        ${g.length ? `<div class="g">✋ ${g.length} Gate${g.length > 1 ? 's' : ''}</div>` : ''}</li>`;
+    }).join('');
+    tl.querySelectorAll('li').forEach(li => li.onclick = () => go(+li.dataset.i));
+  }
+
+  function list(items) { return `<ul>${items.map(x => `<li>${fill(x)}</li>`).join('')}</ul>`; }
+
+  function renderDetail() {
+    const list_ = steps(), s = list_[state.idx];
+    const chipTxt = { du: '👤 Du', agent: '🤖 Agent', gate: '✋ Gate', loop: '↻ Schleife' };
+    const p = v(s.prompt, state.cx), g = v(s.gates, state.cx), a = v(s.agent, state.cx);
+    let h = `<h2>${state.idx + 1}. ${s.title}</h2><div class="sub">${fill(s.lead)}</div>
+      <div class="who">${s.chips.map(c => `<span class="chip ${c}">${chipTxt[c]}</span>`).join('')}</div>`;
+    if (p || s.du) {
+      h += `<div class="box du"><h4>👤 Du tust</h4>`;
+      if (s.du) h += list(s.du);
+      if (p) h += `<div class="prompt"><span class="where">${p.where}</span><span class="ptxt">${esc(fill(p.text))}</span><button class="btn copy">Kopieren</button></div>`;
+      h += `</div>`;
+    }
+    if (a) h += `<div class="box agent"><h4>🤖 A-ALDC tut</h4>${list(a)}</div>`;
+    if (g && g.length) h += `<div class="box gate"><h4>✋ Gate – hier wartet A-ALDC auf dich</h4>${list(g)}</div>`;
+    const chat = v(s.chat, state.cx);
+    if (chat) h += `<div class="box"><h4>💬 So sieht es im Chat aus (gekürzt)</h4><div class="chat">${chat.map(([w, t]) =>
+      `<div class="msg ${w}"><span class="n">${w === 'u' ? 'Du' : 'Agent'}</span>${esc(fill(t))}</div>`).join('')}</div></div>`;
+    if (s.tips) h += `<div class="box tip"><h4>💡 Best Practice</h4>${list(s.tips)}</div>`;
+    h += `<div class="nav-row noprint"><button class="btn" id="prev" ${state.idx === 0 ? 'disabled' : ''}>← Zurück</button>
+      <span class="hint">Schritt ${state.idx + 1} von ${list_.length}</span>
+      <button class="btn" id="next" ${state.idx === list_.length - 1 ? 'disabled' : ''}>Weiter →</button></div>`;
+    const d = document.getElementById('detail');
+    d.innerHTML = h;
+    d.querySelector('#prev').onclick = () => go(state.idx - 1);
+    d.querySelector('#next').onclick = () => go(state.idx + 1);
+    const cp = d.querySelector('.copy');
+    if (cp) cp.onclick = () => { navigator.clipboard?.writeText(d.querySelector('.ptxt').textContent); cp.textContent = 'Kopiert ✓'; setTimeout(() => cp.textContent = 'Kopieren', 1200); };
+  }
+
+  function expand(key) {
+    const e = ex(), f = FILES[key];
+    if (key === 'al') return e.al.map(p => ({ key, path: p, f }));
+    if (key === 'test') return e.test.map(p => ({ key, path: p, f }));
+    let path = fill(f.path);
+    if (f.multi) path = path.replace('phase-N', e.phases > 1 ? `phase-{2…${e.phases + 1}}` : 'phase-2');
+    return [{ key, path, f }];
+  }
+
+  // Compute file states up to current step
+  function fileStates(upTo) {
+    const list_ = steps(), st = new Map(), order = [];
+    st.set('memory', 'old'); order.push('memory'); // memory.md already exists in every A-ALDC repo
+    list_.slice(0, upTo + 1).forEach((s, i) => {
+      const cur = i === upTo;
+      (v(s.files, state.cx) || []).forEach(([k, act]) => {
+        if (!order.includes(k)) order.push(k);
+        if (act === 'temp') st.set(k, cur ? 'temp' : 'gone');
+        else if (cur) st.set(k, act);
+        else if (st.get(k) !== 'gone') st.set(k, 'old');
+      });
+    });
+    return { st, order };
+  }
+
+  function renderTree() {
+    const { st, order } = fileStates(state.idx);
+    const groups = {};
+    order.forEach(k => {
+      const s = st.get(k); if (s === 'gone') return;
+      expand(k).forEach(x => {
+        const parts = x.path.split('/'), name = parts.pop(), dir = parts.join('/') + '/';
+        (groups[dir] ||= []).push({ ...x, name, s });
+      });
+    });
+    const dirs = Object.keys(groups).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    const tagTxt = { new: 'neu', upd: 'aktualisiert', temp: 'erstellt & gelöscht' };
+    const cls = { new: 'new', upd: 'upd', temp: 'del', old: 'old' };
+    document.getElementById('tree').innerHTML = dirs.length ? dirs.map(d =>
+      `<div class="folder">📁 ${esc(fill(d))}</div>` + groups[d].map(x =>
+        `<div class="file ${cls[x.s]} ${state.sel === x.path ? 'sel' : ''}" data-k="${x.key}" data-p="${esc(x.path)}">📄 ${esc(x.name)}${tagTxt[x.s] ? `<span class="tag">${tagTxt[x.s]}</span>` : ''}</div>`).join('')
+    ).join('') : '<div class="empty">Noch keine Dateien.</div>';
+    document.querySelectorAll('#tree .file').forEach(el => el.onclick = () => { state.sel = el.dataset.p; showFile(el.dataset.k, el.dataset.p); renderTree(); });
+  }
+  function rank(d) { return d.startsWith('.github/plans/') ? (d === '.github/plans/' ? 0 : 1) : d.startsWith('app/') ? 2 : d.startsWith('test/') ? 3 : d.startsWith('.github/doc') ? 4 : 5; }
+
+  function showFile(k, p) {
+    const f = FILES[k];
+    document.getElementById('fileinfo').innerHTML = `<b>${esc(p)}</b><div style="margin:6px 0">${f.what}</div><div class="hint">Schreibt: ${f.who}</div>`;
+  }
+
+  function renderStatus() {
+    const s = steps()[state.idx].status, idx = STATUSES.indexOf(s);
+    document.getElementById('statusTrack').innerHTML = STATUSES.map((x, i) =>
+      `<div class="${i < idx ? 'past' : ''} ${i === idx ? 'now' : ''}">${x}</div>`).join('');
+  }
+
+  function renderGates() {
+    document.getElementById('gatesCx').textContent = CX_LABEL[state.cx];
+    let n = 0, rows = '';
+    steps().forEach((s, si) => (v(s.gates, state.cx) || []).forEach(g => {
+      rows += `<tr><td>${++n}</td><td>${si + 1}. ${s.title}</td><td>${fill(g)}</td><td class="hint">${fill(GATE_HINT(g))}</td></tr>`;
+    }));
+    document.getElementById('gatesBody').innerHTML = rows;
+  }
+  function GATE_HINT(g) {
+    const t = g.toLowerCase();
+    if (t.includes('req_name')) return 'Name lesbar? Er wird Ordner und Branch.';
+    if (t.includes('komplexität')) return 'Passt die Begründung? Im Zweifel höher.';
+    if (t.includes('model')) return 'Modell im Picker umstellen, dann weiter.';
+    if (t.includes('architektur')) return 'Datenmodell, Events, verworfene Alternativen nachvollziehbar?';
+    if (t.includes('spec lesen')) return 'Objekte, Felder, Akzeptanzkriterien vollständig?';
+    if (t.includes('offene fragen')) return 'Alle beantwortet, bevor geplant wird.';
+    if (t.includes('überschreiben')) return 'Bestehende Spec nicht versehentlich verlieren.';
+    if (t.includes('branch')) return 'feature/{req}, nie develop/main/master.';
+    if (t.includes('plan freigeben')) return 'Phasenschnitt sinnvoll? Tests pro Phase?';
+    if (t.includes('start der umsetzung')) return 'Letzter Halt vor dem ersten Code.';
+    if (t.includes('umgebung')) return 'Richtiges Target? Geteilter Server!';
+    if (t.includes('abhängigkeit')) return 'Passt die vorgeschlagene .app-Datei?';
+    if (t.includes('poedit')) return 'Jeden KI-Vorschlag prüfen; ss statt ß.';
+    if (t.includes('commit')) return 'Review-Urteil und Top-Befund ansehen.';
+    if (t.includes('pr und')) return 'PR-Text und Kommentar in der Vorschau lesen.';
+    if (t.includes('completion')) return 'Alle Nachweise ✅, sonst bleibt es offen.';
+    return '';
+  }
+
+  function renderEnd() {
+    document.getElementById('endCx').textContent = CX_LABEL[state.cx] + ' · ' + ex().req;
+    const { st, order } = fileStates(steps().length - 1);
+    const groups = [
+      ['📐 Planung & Entscheide', ['arch', 'spec', 'findings', 'testplan', 'plan', 'ph1']],
+      ['🔎 Nachweise pro Phase', ['phN', 'revjson', 'bcqjson', 'complete']],
+      ['🧩 Code & Übersetzung', ['al', 'test', 'xlf']],
+      ['✅ Abnahme', ['hitl']],
+      ['📚 Dokumentation', ['docref', 'dochb']],
+      ['🧠 Gedächtnis', ['memory']]
+    ];
+    let h = groups.map(([t, keys]) => {
+      const items = keys.filter(k => order.includes(k) && st.get(k) !== 'gone').flatMap(expand);
+      if (!items.length) return '';
+      return `<div class="card"><h3>${t}</h3><ul>${items.map(x => `<li><code>${esc(x.path.split('/').pop())}</code><div class="hint">${x.f.what}</div></li>`).join('')}</ul></div>`;
+    }).join('');
+    h += `<div class="card"><h3>🔗 In Azure DevOps</h3><ul>
+      <li>Pull Request auf <code>feature/${ex().req}</code></li>
+      <li>Abschluss-Kommentar am ${ex().type} ${ex().id} mit «Generated by AI (GitHub Copilot)»</li></ul></div>`;
+    document.getElementById('endCards').innerHTML = h;
+  }
+
+  function renderAll() { renderWI(); renderTimeline(); renderDetail(); renderTree(); renderStatus(); renderGates(); renderEnd(); }
+
+  function go(i) {
+    const n = steps().length;
+    state.idx = Math.max(0, Math.min(n - 1, i));
+    state.sel = null;
+    document.getElementById('fileinfo').innerHTML = '<span class="empty">Klick auf eine Datei: was drinsteht und wer sie schreibt.</span>';
+    renderTimeline(); renderDetail(); renderTree(); renderStatus();
+  }
+
+  document.querySelectorAll('#cxSeg button').forEach(b => b.onclick = () => {
+    const curId = steps()[state.idx]?.id;
+    state.cx = b.dataset.c;
+    document.querySelectorAll('#cxSeg button').forEach(x => x.classList.toggle('active', x === b));
+    const ni = steps().findIndex(s => s.id === curId);
+    state.idx = ni >= 0 ? ni : Math.min(state.idx, steps().length - 1);
+    renderAll();
+  });
+
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('section.view').forEach(s => s.classList.toggle('active', s.id === b.dataset.v));
+  });
+
+  const playBtn = document.getElementById('btnPlay');
+  function stop() { clearInterval(state.timer); state.timer = null; playBtn.textContent = '▶ Abspielen'; }
+  playBtn.onclick = () => {
+    if (state.timer) return stop();
+    if (state.idx === steps().length - 1) go(0);
+    playBtn.textContent = '⏸ Pause';
+    state.timer = setInterval(() => { if (state.idx >= steps().length - 1) return stop(); go(state.idx + 1); }, 7000);
+  };
+  document.getElementById('btnReset').onclick = () => { stop(); go(0); };
+  document.addEventListener('keydown', e => {
+    if (!document.getElementById('v-walk').classList.contains('active')) return;
+    if (e.key === 'ArrowRight') { stop(); go(state.idx + 1); }
+    if (e.key === 'ArrowLeft') { stop(); go(state.idx - 1); }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

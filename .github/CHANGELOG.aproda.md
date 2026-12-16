@@ -23,6 +23,7 @@
 - **Preparing for private repositories (E-013, D-56).** Onboarding and the readme name the new prerequisite: an Aproda-AG GitHub account signed in through Git Credential Manager (`git credential-manager github login`) for the toolkit cache, update checks and BCQuality, plus the VS Code GitHub session for the VSIX download.
 - **Releases are started by hand.** Merging a version bump to `aproda` no longer starts a release. A person with write access runs *Release Aproda Layer* / *Release Aproda ALDC VSIX* from `aproda` and types the exact version; the GitHub Environment approval is gone. `skill-aproda-aldc-release` describes the new flow.
 - **Extension 0.4.0** (released first): **Sign In** instead of a generic Git error or silence when the toolkit or BCQuality repository cannot be read; self-update tag check through the VS Code GitHub session; repository-access checks in diagnostics; a toolkit tag is applied only if its commit is on `aproda`.
+- **Practice walkthrough for developers.** New folder `aproda-docs/` (in a project: `.github/aproda-docs/`) for human-facing Aproda guides. First item: `A-ALDC-Praxis-Walkthrough.aproda.html`, an offline, interactive page in German that follows one fictional work item from ADO to the PR for LOW, MEDIUM and HIGH complexity: what you do, what A-ALDC does, which files appear, where the gates are, and a printable cheat sheet. Linked from the onboarding guide. It ships through the existing `**/*.aproda.*` glob; the sync manifest is unchanged.
 
 ## 1.2.0_aproda.18
 

@@ -376,6 +376,7 @@ This table **is** the Aproda index (D-17) — the one place to answer "what has 
 | Layer changelog (curated release notes) | `.github/CHANGELOG.aproda.md` | D-27 | live |
 | Site profile (infra facts) | `.github/site-profile.aproda.md` | D-16 | live |
 | Onboarding guide | `.github/onboarding.aproda.md` | D-1 | live |
+| Practice walkthrough (interactive HTML, German: one work item from ADO to PR) | `aproda-docs/A-ALDC-Praxis-Walkthrough.aproda.html` | D-1, D-4 | live |
 | Deploy-Run-Verify Cycle skill | `skills/skill-aproda-deploy-run-verify/` | D-8, D-15, D-51, D-52, D-53 | **VALIDATED** (live on ASINST and Fkh) |
 | Meta-skill (explain + extend the layer) | `skills/skill-aproda-aldc/` | D-16 | live |
 | ADO work-item integration skill | `skills/skill-aproda-ado/` | D-4, D-48 | live |
