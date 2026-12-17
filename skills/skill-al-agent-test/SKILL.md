@@ -1,14 +1,30 @@
 ---
-agent: agent
-tools: [vscode/memory, vscode/askQuestions, edit/editFiles, search/codebase, 'microsoft-docs/*', 'microsoft/markitdown/*', 'al-symbols-mcp/*', ms-dynamics-smb.al/al_symbolsearch, ms-dynamics-smb.al/al_symbolrelations, SShadowSdk.al-lsp-for-agents/bclsp_symbolRelations, SShadowSdk.al-lsp-for-agents/bclsp_goToDefinition, SShadowSdk.al-lsp-for-agents/bclsp_hover, SShadowSdk.al-lsp-for-agents/bclsp_findReferences, SShadowSdk.al-lsp-for-agents/bclsp_prepareCallHierarchy, SShadowSdk.al-lsp-for-agents/bclsp_incomingCalls, SShadowSdk.al-lsp-for-agents/bclsp_outgoingCalls, SShadowSdk.al-lsp-for-agents/bclsp_codeLens, SShadowSdk.al-lsp-for-agents/bclsp_codeQualityDiagnostics, SShadowSdk.al-lsp-for-agents/bclsp_documentSymbols, SShadowSdk.al-lsp-for-agents/bclsp_renameSymbol, todo]
+name: skill-al-agent-test
 description: "Generate comprehensive test codeunits for Business Central Agent SDK integrations. Covers 6 categories: Registration, Factory, Metadata, TaskExecution, TaskIntegration, AgentSession."
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-agent.test.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
 
 # Workflow: Test Agent SDK Integration
 
 Generates tests for all Agent SDK layers. Interface signatures come from `skill-agent-toolkit`; task pattern verification rules come from `skill-agent-task-patterns`.
 
 **Load skills**: `skill-agent-toolkit` (interface signatures), `skill-agent-task-patterns` (Pattern C/D/H rules for integration tests).
+
+## Required tools (check first)
+
+Before step 1, confirm these tools are available to you (search deferred tools before concluding one
+is missing). Names differ by harness — match the bare name (`al_symbolsearch`) or the qualified one
+(`ms-dynamics-smb.al/al_symbolsearch`).
+
+| Tool | Needed for | If missing |
+|---|---|---|
+| `a` | l | _ |
+| `V` | e | r |
+| `O` | p | t |
+
+If a **required** tool is missing: tell the user which tool, what it affects, and ask whether to stop
+or continue without it. Never silently skip the step it supports.
 
 ## 6 required test categories
 

@@ -1,15 +1,38 @@
 ---
-agent: agent
-model: GPT-5.6 Terra (copilot)
+name: skill-al-initialize
 description: 'Initialize AL development environment and workspace for Business Central.'
-tools: [vscode, execute, read, agent, edit, search, web, 'github/*', 'github/*', 'github/*', 'microsoft-docs/*', 'upstash/context7/*', 'al-symbols-mcp/*', ms-dynamics-smb.al/al_downloadsymbols, ms-dynamics-smb.al/al_symbolsearch, todo]
+argument-hint: "[ProjectName] [EnvironmentName]"
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-initialize.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
 
 # AL Environment Initialization
 
-Your goal is to initialize the AL development environment and workspace for `${input:ProjectName}`.
+Your goal is to initialize the AL development environment and workspace for `{ProjectName}`.
 
 This workflow covers both initial environment setup (VS Code, GitHub Copilot) and AL workspace configuration (project structure, symbols, dependencies).
+
+## Inputs
+
+Taken from the slash-command arguments. **If an input was not given, ask the user before step 1.**
+
+- `{ProjectName}` — Name of the AL project
+- `{EnvironmentName}` — Business Central environment name for `launch.json`
+
+## Required tools (check first)
+
+Before step 1, confirm these tools are available to you (search deferred tools before concluding one
+is missing). Names differ by harness — match the bare name (`al_symbolsearch`) or the qualified one
+(`ms-dynamics-smb.al/al_symbolsearch`).
+
+| Tool | Needed for | If missing |
+|---|---|---|
+| `a` | l | _ |
+| `D` | o | w |
+| `O` | p | t |
+
+If a **required** tool is missing: tell the user which tool, what it affects, and ask whether to stop
+or continue without it. Never silently skip the step it supports.
 
 ## Phase 1: Environment Setup
 
@@ -94,7 +117,7 @@ al_go
 Implement feature-based organization:
 
 ```
-${input:ProjectName}/
+{ProjectName}/
 ├── .vscode/
 │   ├── settings.json          # Workspace settings
 │   └── launch.json            # Debug configurations
@@ -202,7 +225,7 @@ Create `.vscode/launch.json` based on your environment:
             "name": "Attach to agent (Sandbox)",
             "clientType": "Agent",
             "environmentType": "Sandbox",
-            "environmentName": "${input:EnvironmentName}",
+            "environmentName": "{EnvironmentName}",
             "breakOnNext": "WebClient"
         }
     ]
@@ -247,7 +270,7 @@ TestResults/
 Create comprehensive `README.md`:
 
 ```markdown
-# ${input:ProjectName}
+# {ProjectName}
 
 ## Overview
 [Project purpose and business value]

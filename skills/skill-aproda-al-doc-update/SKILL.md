@@ -1,9 +1,9 @@
 ---
-agent: agent
-model: Claude Sonnet 5.5 (copilot)
+name: skill-aproda-al-doc-update
 description: "Aproda: refresh the durable per-module documentation (technical reference EN + user handbook de-CH) under .github/documentation/<Module>/ from the current code + spec. Run at the delivery boundary."
-tools: [vscode/memory, read/readFile, edit, search, 'al-symbols-mcp/*', todo]
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-doc-update.aproda.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
 
 # AL Module Documentation Update (Aproda)
 

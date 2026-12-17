@@ -1,15 +1,38 @@
 ---
-agent: agent
-model: Claude Sonnet 5.5 (copilot)
+name: skill-al-spec-create
 description: 'Create a detailed technical specification (.spec.md) that serves as an implementable blueprint for Business Central features. Reads architecture.md if exists. Outputs to .github/plans/{req_name}/.'
-tools: [vscode, read, edit/editFiles, search, 'al-symbols-mcp/*', github/get_file_contents, github/search_code, 'markitdown/*', 'microsoft-learn/*', 'upstash/context7/*', ms-dynamics-smb.al/al_symbolsearch, ms-dynamics-smb.al/al_symbolrelations, ms-dynamics-smb.al/al_getnextobjectid, ms-vscode.vscode-websearchforcopilot/websearch, SShadowSdk.al-lsp-for-agents/bclsp_goToDefinition, SShadowSdk.al-lsp-for-agents/bclsp_hover, SShadowSdk.al-lsp-for-agents/bclsp_findReferences, SShadowSdk.al-lsp-for-agents/bclsp_symbolRelations, SShadowSdk.al-lsp-for-agents/bclsp_prepareCallHierarchy, SShadowSdk.al-lsp-for-agents/bclsp_incomingCalls, SShadowSdk.al-lsp-for-agents/bclsp_outgoingCalls, SShadowSdk.al-lsp-for-agents/bclsp_codeLens, SShadowSdk.al-lsp-for-agents/bclsp_codeQualityDiagnostics, SShadowSdk.al-lsp-for-agents/bclsp_documentSymbols, todo]
+argument-hint: "[req_name] [LOW|MEDIUM|HIGH]"
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-spec.create.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
 
 # AL Technical Specification Workflow
 
-Your goal is to generate a **detailed implementable technical specification** for `${input:req_name}` (complexity: `${input:Complexity}`).
+Your goal is to generate a **detailed implementable technical specification** for `{req_name}` (complexity: `{Complexity}`).
 
 This is **NOT** the architecture phase. This phase produces the implementable blueprint: exact object IDs, field types, procedure signatures, event patterns, and AL code snippets.
+
+## Inputs
+
+Taken from the slash-command arguments. **If an input was not given, ask the user before step 1.**
+
+- `{req_name}` — Requirement name (`.github/plans/{req_name}/`)
+- `{Complexity}` — `LOW`, `MEDIUM` or `HIGH`
+
+## Required tools (check first)
+
+Before step 1, confirm these tools are available to you (search deferred tools before concluding one
+is missing). Names differ by harness — match the bare name (`al_symbolsearch`) or the qualified one
+(`ms-dynamics-smb.al/al_symbolsearch`).
+
+| Tool | Needed for | If missing |
+|---|---|---|
+| `al_symbolsearch` | Verifying every subscribed base-app event exists (Step 1.3) | Required — stop |
+| `al_getnextobjectid` | Allocating object IDs inside `app.json` `idRanges` | Optional — allocate from `idRanges` by hand and say so |
+| `bclsp_documentSymbols` | Alternative symbol lookup against `.alpackages/` | Optional — `al_symbolsearch` suffices |
+
+If a **required** tool is missing: tell the user which tool, what it affects, and ask whether to stop
+or continue without it. Never silently skip the step it supports.
 
 ## Guardrails
 
@@ -32,7 +55,7 @@ Extract: project app ID range, naming conventions (prefix), existing table IDs i
 ### 1.2 Read architecture document (if exists)
 
 ```
-Read .github/plans/${input:req_name}/${input:req_name}.architecture.md
+Read .github/plans/{req_name}/{req_name}.architecture.md
 ```
 
 If it exists: the spec MUST align with the architectural decisions (data flows, chosen patterns, integration points).
@@ -62,16 +85,16 @@ This keeps the median cost low (most specs touch 1–2 domains) while making the
 
 ## Step 2 — Generate Specification
 
-Create `.github/plans/${input:req_name}/${input:req_name}.spec.md` with the following structure:
+Create `.github/plans/{req_name}/{req_name}.spec.md` with the following structure:
 
 ---
 
 ```markdown
-# ${input:req_name} — Technical Specification
+# {req_name} — Technical Specification
 
 **Version:** 1.0
 **Date:** {current date}
-**Complexity:** ${input:Complexity}
+**Complexity:** {Complexity}
 **Status:** Draft
 
 ## 1. Overview
@@ -359,13 +382,13 @@ page {ID} "{Prefix} {Entity} API"
 
 After writing the spec file, update `.github/plans/memory.md`:
 
-- If the row for `${input:req_name}` exists: keep Status as `draft` (spec creation doesn\'t change the lifecycle status — implementation start does); update the Last Updated date.
+- If the row for `{req_name}` exists: keep Status as `draft` (spec creation doesn\'t change the lifecycle status — implementation start does); update the Last Updated date.
 - If no row exists yet (LOW path, no prior architect step): add a new row with Status `draft`.
 - Do **not** create a new row if one already exists — update in-place.
 
 ## Next Steps
 
-**Complexity: ${input:Complexity}**
+**Complexity: {Complexity}**
 
 > **MEDIUM / HIGH:**
 >
@@ -398,7 +421,7 @@ After writing the spec file, update `.github/plans/memory.md`:
 
 ## Success Criteria
 
-- ✅ Spec file created at `.github/plans/${input:req_name}/${input:req_name}.spec.md`
+- ✅ Spec file created at `.github/plans/{req_name}/{req_name}.spec.md`
 - ✅ Object IDs verified against `app.json` idRanges
 - ✅ Architecture document consulted (if exists)
 - ✅ The feature's **own** procedure signatures are complete (no "TBD"); base-app event targets recorded as **verified publisher + event name + consumed fields** (exact param list resolved from symbols at code time, not transcribed)

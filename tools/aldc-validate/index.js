@@ -381,8 +381,19 @@ function checkFlatCatalog(kind, dirRel, suffix, catalogRel) {
 }
 
 checkFlatCatalog("agent", "agents", "agent.md", "agents/index.md");
-checkFlatCatalog("workflow", "prompts", "prompt.md", "prompts/index.md");
 checkFlatCatalog("instruction", "instructions", "instructions.md", "instructions/index.md");
+
+// E-009 / D-57: workflows are skills (catalogued in skills/index.md below). A prompt
+// file left on disk is not loaded by Copilot-harness sessions and usually means an
+// old copy survived a pull or VS Code's migration recreated one.
+{
+  const promptsDir = root + "prompts";
+  if (fileExists(promptsDir)) {
+    for (const f of fs.readdirSync(promptsDir).filter(f => f.endsWith(".prompt.md"))) {
+      issue("catalogCoherence", `Prompt file found (workflows are skills since D-57, prompt files are not loaded by Copilot-harness sessions): prompts/${f}`);
+    }
+  }
+}
 
 {
   const skillsDir = root + "skills";

@@ -471,6 +471,33 @@ else {
             # v1.2.0_aproda.5
             'skills\skill-ado'                             = 'renamed to skill-aproda-ado'
         }
+        # E-009 / D-57 (v1.2.0_aproda.20): workflows moved from prompts/*.prompt.md to
+        # skills/skill-al-*/. Removes the old prompts and the output of VS Code's built-in
+        # "Convert Prompt to Skills" (nested under skill-agent-instructions/, or flat in
+        # skills/) so a pull never leaves both an old and a new copy. Exact names only:
+        # project-own prompts and skills are untouched.
+        $e009Workflows = @(
+            @('al-spec.create', 'al-spec-create', 'skill-al-spec-create'),
+            @('al-build', 'al-build', 'skill-al-build'),
+            @('al-pr-prepare', 'al-pr-prepare', 'skill-al-pr-prepare'),
+            @('al-memory.create', 'al-memory-create', 'skill-al-memory-create'),
+            @('al-context.create', 'al-context-create', 'skill-al-context-create'),
+            @('al-initialize', 'al-initialize', 'skill-al-initialize'),
+            @('al-agent.create', 'al-agent-create', 'skill-al-agent-create'),
+            @('al-agent.task', 'al-agent-task', 'skill-al-agent-task'),
+            @('al-agent.test', 'al-agent-test', 'skill-al-agent-test'),
+            @('al-agent.instructions', 'al-agent-instructions', 'skill-agent-instructions'),
+            @('al-agent.build-instructions', 'al-agent-build-instructions', 'skill-agent-instructions'),
+            @('al-doc-update.aproda', 'al-doc-update-aproda', 'skill-aproda-al-doc-update')
+        )
+        foreach ($w in $e009Workflows) {
+            $why = "workflow moved to skills\$($w[2]) (E-009)"
+            $staleCleanup["prompts\$($w[0]).prompt.md"] = $why
+            $staleCleanup["skills\skill-agent-instructions\$($w[1])"] = "$why; VS Code migration output"
+            $staleCleanup["skills\$($w[1])"] = "$why; VS Code migration output"
+        }
+        $staleCleanup['prompts\index.md'] = 'workflow catalog moved to skills\index.md (E-009)'
+        $staleCleanup['prompts\README.md'] = 'workflow catalog moved to skills\index.md (E-009)'
         $cleanupBase = Join-Path $dstRepo $projectBase
         foreach ($kv in $staleCleanup.GetEnumerator()) {
             $stalePath = Join-Path $cleanupBase $kv.Key
@@ -478,6 +505,11 @@ else {
                 Remove-Item $stalePath -Recurse -Force
                 Write-Host "Cleanup: removed stale '$($kv.Key)' ($($kv.Value))." -ForegroundColor DarkYellow
             }
+        }
+        $promptsDir = Join-Path $cleanupBase 'prompts'
+        if ((Test-Path $promptsDir) -and -not (Get-ChildItem -LiteralPath $promptsDir -Force)) {
+            Remove-Item -LiteralPath $promptsDir -Force
+            Write-Host "Cleanup: removed empty 'prompts' folder (E-009)." -ForegroundColor DarkYellow
         }
     }
     if ($Direction -eq 'push') {

@@ -1,8 +1,9 @@
 ---
-agent: agent
-tools: [edit/editFiles, search/codebase, 'al-symbols-mcp/*', ms-dynamics-smb.al/al_symbolsearch, ms-dynamics-smb.al/al_symbolrelations, ms-dynamics-smb.al/al_getnextobjectid, SShadowSdk.al-lsp-for-agents/bclsp_symbolRelations, SShadowSdk.al-lsp-for-agents/bclsp_goToDefinition, SShadowSdk.al-lsp-for-agents/bclsp_hover, SShadowSdk.al-lsp-for-agents/bclsp_findReferences, SShadowSdk.al-lsp-for-agents/bclsp_prepareCallHierarchy, SShadowSdk.al-lsp-for-agents/bclsp_incomingCalls, SShadowSdk.al-lsp-for-agents/bclsp_outgoingCalls, SShadowSdk.al-lsp-for-agents/bclsp_codeLens, SShadowSdk.al-lsp-for-agents/bclsp_codeQualityDiagnostics, SShadowSdk.al-lsp-for-agents/bclsp_documentSymbols, SShadowSdk.al-lsp-for-agents/bclsp_renameSymbol]
+name: skill-al-agent-create
 description: "End-to-end workflow to create a coded Business Central agent using the Agent SDK. Orchestrates the 7 phases following the official Agent Template structure. Generates all required objects by applying patterns from skill-agent-toolkit, skill-agent-task-patterns and skill-agent-instructions."
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-agent.create.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
 
 # Workflow: Create Coded Agent (Agent SDK)
 
@@ -11,6 +12,20 @@ End-to-end orchestration to produce a production-ready agent. This prompt does n
 - `skill-agent-toolkit` → registration, 3 interfaces, Setup Codeunit, ConfigurationDialog, project structure
 - `skill-agent-task-patterns` → Patterns A–H for task integration (Phase 6)
 - `skill-agent-instructions` → Responsibilities-Guidelines-Instructions framework (Phase 7)
+
+## Required tools (check first)
+
+Before step 1, confirm these tools are available to you (search deferred tools before concluding one
+is missing). Names differ by harness — match the bare name (`al_symbolsearch`) or the qualified one
+(`ms-dynamics-smb.al/al_symbolsearch`).
+
+| Tool | Needed for | If missing |
+|---|---|---|
+| `al_getnextobjectid` | Allocating object IDs | Optional — allocate from `app.json` `idRanges` by hand and say so |
+| `al_symbolsearch` | Verifying Agent SDK objects and signatures | Optional — mark affected code "unverified" |
+
+If a **required** tool is missing: tell the user which tool, what it affects, and ask whether to stop
+or continue without it. Never silently skip the step it supports.
 
 ## Human validation gates
 

@@ -19,7 +19,7 @@ applyTo: "**/*.al"
 | `draft` | Not yet in active implementation (design, spec, backlog) | Architect or spec workflow |
 | `in progress` | Approved implementation is active | Conductor, or direct implementation specialist in the LOW path |
 | `review` | Delivered; independent review and delivery validation passed; user testing may have open or resolved issues | Conductor, or direct implementation specialist in the LOW path |
-| *(row moved to Completed)* | Completion Gate satisfied | `al-pr-prepare` only |
+| *(row moved to Completed)* | Completion Gate satisfied | `skill-al-pr-prepare` only |
 
 Subagents never write `memory.md`. In conductor-managed work, only the Conductor may change a Status, and it may set `review` only after accepting the independent review result and the delivery validation.
 
@@ -34,10 +34,10 @@ draft
        user tests → reports feedback
        → {req}-hitl-validation-issues.md  (created on first feedback; appended on later rounds)
        → agent resolves TODO issues one-by-one + deploy-run-verify → DONE
-       → when last issue = DONE: inform user — "all issues resolved, ready for al-pr-prepare"
+       → when last issue = DONE: inform user — "all issues resolved, ready for skill-al-pr-prepare"
          (no status change needed — pr-prepare moves row to Completed once its
-         Completion Gate is satisfied: PR + ADO-Kommentar/State + al-doc-update)
-  → al-pr-prepare: moves row to ## Completed Requirements
+         Completion Gate is satisfied: PR + ADO-Kommentar/State + skill-aproda-al-doc-update)
+  → skill-al-pr-prepare: moves row to ## Completed Requirements
 ```
 
 Any user feedback, fix, or extension on a **delivered** req is HITL feedback — not a spec edit.
@@ -90,7 +90,7 @@ When the file exists:
 4. **Implement** the fix/extension for that one issue only.
 5. **Run the Deploy-Run-Verify Cycle** (`skill-aproda-deploy-run-verify`).
 6. **Set `Status = DONE`** for that issue (and update the Status-Board row).
-7. **If no more TODO issues remain:** keep `memory.md` Status = `review`; inform the user that all issues are resolved and the requirement is ready for `al-pr-prepare`. The Completion Gate alone moves the row to Completed.
+7. **If no more TODO issues remain:** keep `memory.md` Status = `review`; inform the user that all issues are resolved and the requirement is ready for `skill-al-pr-prepare`. The Completion Gate alone moves the row to Completed.
 
 ## Rules
 

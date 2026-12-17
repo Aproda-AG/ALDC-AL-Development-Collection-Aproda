@@ -132,18 +132,11 @@
         "agents/al-review-subagent.agent.md",
         "agents/dredd.agent.md",
         "instructions/al-testing.instructions.md",
-        "prompts/al-pr-prepare.prompt.md",
-        "prompts/al-build.prompt.md",
-        "prompts/al-context.create.prompt.md",
-        "prompts/al-initialize.prompt.md",
-        "prompts/al-memory.create.prompt.md",
         "skills/skill-testing/SKILL.md",
         "skills/skill-translate/SKILL.md",
+        "skills/skill-agent-instructions/SKILL.md", // E-009 / D-57: absorbed the al-agent.instructions workflow
+        "skills/skill-estimation/SKILL.md", // E-009 / D-57: workflow reference renamed
         "tools/aldc-validate/index.js",
-        "prompts/al-spec.create.prompt.md", // E-010 Wave A (2026-10-15)
-        "prompts/al-agent.create.prompt.md", // E-010 Wave A
-        "prompts/al-agent.task.prompt.md", // E-010 Wave A
-        "prompts/al-agent.test.prompt.md", // E-010 Wave A
         "docs/copilot-reference.md" // T-14 + E-010 Wave A; ships via aldc.yaml required.catalog
     ],
     // 4) ALDC framework files. When true, the syncer additionally treats the

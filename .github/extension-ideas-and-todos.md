@@ -26,6 +26,7 @@
 | E-004 | Next AL object ID suggestion via a rule-based system + global per-repo assignment | Session note (Aproda) | Medium | Proposed |
 | E-005 | Tiered AI translation workflow for XLIFF (Adaptive Waterfall) | Session note (Aproda) | High | In Progress |
 | E-008 | Use BCQuality for **implementation**, not only for review (shift-left) | Session note (Aproda), 2026-09-25 | High | Proposed |
+| E-009 | Migrate the 12 prompt-file workflows to flat agent skills (prompt files deprecated) | Audit side-finding, 2026-09-29 | High | In Progress |
 | E-010 | AL MCP integration (`altool launchmcpserver`) as a reusable skill | Prototype in Gustav Gerig AG Base, 2026-10-15 | High | Approved |
 | E-012 | BC Data Access skill — agents read live BC sandbox data via a signed API | Colleague prototype in Relesta AG, 2026-11-13 | High | Approved |
 | E-013 | Private repositories: toolkit fork + BCQuality-Aproda | Maintainer request, 2026-11-17 | High | In Progress |
@@ -118,6 +119,17 @@
   - Measurable effect: fewer BCQuality findings at review time for comparable phases.
   - Works through `entry.md`; no direct knowledge-file globbing.
 - **Approval Gate:** Approve a dedicated plan before any change. Depends on E-006 Block 4 (`#bcquality` tool / resolver) being in place, since the authoring path needs the same access channel.
+
+## E-009 - Prompt Files Deprecated: Migrate Workflows to Agent Skills
+
+- **Status:** In Progress (approved 2026-12-17, Marek; decision record D-57 proposed, D-16 pending confirmation)
+- **Source:** Side-finding while auditing `al-spec.create.prompt.md`, 2026-09-29
+- **Plans folder:** `_A-ALDC-Plans/E-009-prompt-files-deprecation/` — `E-009-plan.md` (finding, observed migration behaviour, decisions, name mapping, catalog list, phases)
+- **Problem:** All 12 ALDC workflows are `*.prompt.md` files. Copilot-harness (Agent Host) sessions do not load prompt files; the Local harness that does is removed in February 2027. VS Code's experimental migration nests the converted skills under an unrelated skill folder, drops `agent`/`model`/`tools`, and leaves stale catalogs.
+- **Proposal:** Convert each workflow deliberately into a flat skill `skills/skill-al-<name>/SKILL.md` (Aproda: `skills/skill-aproda-al-doc-update/`), explicit invocation only; merge the two identical agent-instructions prompts into the existing `skill-agent-instructions`; bind tool-dependent workflows to an existing agent; update every D-46 catalog, `aldc.yaml` and the sync manifest; verify in a Copilot-harness session, then delete the prompt files and tombstone them plus the built-in migration's nested output in projects.
+- **Constraints:** Skill `name` must equal the folder name (`[a-z0-9-]`, else silent load failure); bodies unchanged except input handling and required-tools notes; Upstream still ships prompts (in-place divergence, D-2).
+- **Acceptance Criteria:** `aldc-validate` clean; 10 new workflow skills + extended `skill-agent-instructions` listed as slash commands in a Copilot-harness session; no prompt files and no nested `skill-agent-instructions/al-*` folders left in a pulled project; one representative workflow run matches the former prompt's result.
+- **Approval Gate:** Passed 2026-12-17 (decisions D1–D6 in `E-009-plan.md`). D-57 adopted on PR approval with D-16 confirmation.
 
 ## E-010 - AL MCP Integration as a Reusable Skill
 

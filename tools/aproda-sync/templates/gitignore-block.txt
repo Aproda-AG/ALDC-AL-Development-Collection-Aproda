@@ -30,7 +30,17 @@
 .github/skills/skill-agent-instructions/
 .github/skills/skill-agent-task-patterns/
 .github/skills/skill-agent-toolkit/
+.github/skills/skill-al-agent-create/
+.github/skills/skill-al-agent-task/
+.github/skills/skill-al-agent-test/
+.github/skills/skill-al-build/
+.github/skills/skill-al-context-create/
+.github/skills/skill-al-initialize/
+.github/skills/skill-al-memory-create/
+.github/skills/skill-al-pr-prepare/
+.github/skills/skill-al-spec-create/
 .github/skills/skill-api/
+.github/skills/skill-aproda-al-doc-update/
 .github/skills/skill-aproda-al-mcp/
 .github/skills/skill-aproda-aldc/
 .github/skills/skill-aproda-ado/

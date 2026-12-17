@@ -4,7 +4,7 @@
 
 ## Overview
 
-This workspace contains AL (Application Language) code for Microsoft Dynamics 365 Business Central. It uses the **ALDC Core v1.2** skills-based architecture, extended by the Aproda `.aproda.` layer (rows marked 🟦 below): **11 agents (7 user-facing + 4 internal subagents) + 23 skills + 12 workflows + 10 instructions**.
+This workspace contains AL (Application Language) code for Microsoft Dynamics 365 Business Central. It uses the **ALDC Core v1.2** skills-based architecture, extended by the Aproda `.aproda.` layer (rows marked 🟦 below): **11 agents (7 user-facing + 4 internal subagents) + 33 skills (10 of them workflow skills) + 10 instructions**.
 
 ## Core Principles
 
@@ -35,8 +35,8 @@ Choose the right agent for your task:
 ### Quick routing guide
 
 ```
-New feature (MEDIUM/HIGH)?      → @AL Architecture & Design Specialist → al-spec.create → @AL Development Conductor
-New feature (LOW)?              → al-spec.create → @AL Implementation Specialist
+New feature (MEDIUM/HIGH)?      → @AL Architecture & Design Specialist → /skill-al-spec-create → @AL Development Conductor
+New feature (LOW)?              → /skill-al-spec-create → @AL Implementation Specialist
 Bug fix / debugging?            → @AL Implementation Specialist
 Bug from a symptom (reactive)?  → @AL Triage → @AL Implementation Specialist
 Support case on customer data?  → @AL Triage (+ skill-aproda-bc-data-access, SaaS, read-only)
@@ -49,32 +49,32 @@ Build a BC agent (SDK/Designer)? → @AL Agent Builder
 
 ## Workflows
 
-6 workflows available via `@workspace use [name]`:
+Workflows are **workflow skills** you invoke as slash commands. They replaced the former `prompts/*.prompt.md` files, which Copilot-harness sessions do not load (E-009, D-57). Agents never load them on their own (`disable-model-invocation: true`); each starts with a *Required tools* check and tells you if a tool it needs is missing.
 
 | Workflow | When to use |
 |----------|-------------|
-| `al-spec.create` | Create functional-technical specifications before development |
-| `al-build` | Build, package, and deploy extensions |
-| `al-pr-prepare` | Prepare pull requests with documentation and validation |
-| `al-memory.create` | Generate/update memory.md for session continuity |
-| `al-context.create` | Generate project context.md for AI assistants |
-| `al-initialize` | Complete environment and workspace setup |
-| `al-doc-update` 🟦 | Refresh per-module technical reference (EN) + de-CH handbook after delivery (Aproda D-14) |
+| `/skill-al-spec-create` | Create functional-technical specifications before development |
+| `/skill-al-build` | Build, package, and deploy extensions |
+| `/skill-al-pr-prepare` | Prepare pull requests with documentation and validation |
+| `/skill-al-memory-create` | Generate/update memory.md for session continuity |
+| `/skill-al-context-create` | Generate project context.md for AI assistants |
+| `/skill-al-initialize` | Complete environment and workspace setup |
+| `/skill-aproda-al-doc-update` 🟦 | Refresh per-module technical reference (EN) + de-CH handbook after delivery (Aproda D-14) |
 
-> 5 additional BC Agents Pack workflows (`al-agent.create`, `al-agent.task`, `al-agent.instructions`, `al-agent.test`, `al-agent.build-instructions`) are documented in `docs/copilot-reference.md` → BC Agents Pack.
+> 4 BC Agents Pack workflows (`/skill-al-agent-create`, `/skill-al-agent-task`, `/skill-agent-instructions`, `/skill-al-agent-test`) are documented in `docs/copilot-reference.md` → BC Agents Pack. Full list: `skills/index.md` → *Workflow Skills*.
 
 ### Usage
 
 ```
-@workspace use al-spec.create    # Create specification
-@workspace use al-build          # Build & deploy
-@workspace use al-pr-prepare     # Prepare PR
-@workspace use al-initialize     # Setup project
+/skill-al-spec-create my-feature MEDIUM   # Create specification
+/skill-al-build Development               # Build & deploy
+/skill-al-pr-prepare feature/my-feature   # Prepare PR
+/skill-al-initialize MyApp MySandbox      # Setup project
 ```
 
 ## Skills
 
-11 composable knowledge modules loaded on-demand by agents. You don't invoke skills directly — agents load them automatically when the task requires domain-specific knowledge.
+Knowledge skills are composable modules loaded on demand by agents — you don't invoke them directly; agents load them when the task requires domain-specific knowledge. (Workflow skills, above, are the opposite: you invoke them, agents don't.)
 
 | Skill | Domain | Loaded by |
 |-------|--------|-----------|
@@ -98,7 +98,7 @@ Build a BC agent (SDK/Designer)? → @AL Agent Builder
 | `skill-aproda-bc-data-access` 🟦 | Live data of a customer's BC SaaS environment for support/RCA (read-only, session-lived helper app, D-55) | al-triage; any agent via description |
 | `skill-aproda-aldc-release` 🟦 | Prepare/release the Aproda ALDC layer or VS Code extension | fork maintainer only — never syncs to consumer projects |
 
-> 🟦 = Aproda custom layer (`.aproda.` convention, 7 skills total). See [`readme.aproda.md`](readme.aproda.md) + [`decisions.aproda.md`](decisions.aproda.md). Remaining 4 skills (`skill-agent-instructions`, `skill-agent-task-patterns`, `skill-agent-toolkit`, `skill-contribution-assistant`) are BC Agents Pack / meta skills — see `docs/copilot-reference.md` → BC Agents Pack.
+> 🟦 = Aproda custom layer (`.aproda.` convention, 7 knowledge skills + 1 workflow skill). See [`readme.aproda.md`](readme.aproda.md) + [`decisions.aproda.md`](decisions.aproda.md). Remaining 4 skills (`skill-agent-instructions`, `skill-agent-task-patterns`, `skill-agent-toolkit`, `skill-contribution-assistant`) are BC Agents Pack / meta skills — see `docs/copilot-reference.md` → BC Agents Pack.
 
 ## External Knowledge: BCQuality
 
@@ -174,13 +174,13 @@ Requirement sets live in `.github/plans/`, one subdirectory per requirement:
 **MEDIUM / HIGH:**
 
 1. `@AL Architecture & Design Specialist` — Designs solution, creates `.github/plans/{req_name}/{req_name}.architecture.md`
-2. `@workspace use al-spec.create` — Reads architecture, generates `.github/plans/{req_name}/{req_name}.spec.md` (detailed blueprint: object IDs, procedure signatures, AL code)
+2. `/skill-al-spec-create` — Reads architecture, generates `.github/plans/{req_name}/{req_name}.spec.md` (detailed blueprint: object IDs, procedure signatures, AL code)
 3. `@AL Development Conductor` — Reads spec + architecture from `.github/plans/{req_name}/`, orchestrates TDD: planning → implementation → review
-4. `@workspace use al-pr-prepare` — Prepares PR referencing the plan
+4. `/skill-al-pr-prepare` — Prepares PR referencing the plan
 
 **LOW:**
 
-1. `@workspace use al-spec.create` — Generates `.github/plans/{req_name}/{req_name}.spec.md` directly from codebase
+1. `/skill-al-spec-create` — Generates `.github/plans/{req_name}/{req_name}.spec.md` directly from codebase
 2. `@AL Implementation Specialist` — Implements directly using spec as blueprint
 
 ## Complexity-Based Tool Selection
@@ -188,13 +188,13 @@ Requirement sets live in `.github/plans/`, one subdirectory per requirement:
 When a user provides requirements, assess complexity to route correctly:
 
 **LOW** — Limited scope, single phase, no integrations
-→ `al-spec.create` → `@AL Implementation Specialist` direct implementation
+→ `skill-al-spec-create` → `@AL Implementation Specialist` direct implementation
 
 **MEDIUM** — 2-3 functional areas, internal integrations, conditional logic
-→ `@AL Architecture & Design Specialist` → `al-spec.create` → `@AL Development Conductor` TDD orchestration
+→ `@AL Architecture & Design Specialist` → `skill-al-spec-create` → `@AL Development Conductor` TDD orchestration
 
 **HIGH** — Enterprise scope, 4+ phases, external integrations, complex workflows
-→ `@AL Architecture & Design Specialist` design first → `al-spec.create` → `@AL Development Conductor` implement
+→ `@AL Architecture & Design Specialist` design first → `skill-al-spec-create` → `@AL Development Conductor` implement
 
 Present the assessment and wait for user confirmation before proceeding.
 
@@ -220,4 +220,4 @@ fork (`docs/` at repo root), `./docs/copilot-reference.md` in a consuming projec
 **Version**: 1.1.0
 **Last Updated**: 2026-09-22
 **Workspace**: AL Development for Business Central
-**Primitives**: 11 agents (7 user-facing + 4 internal subagents) + 23 skills (7 🟦 Aproda) + 12 workflows (1 🟦 Aproda) + 10 instructions (2 🟦 Aproda)
+**Primitives**: 11 agents (7 user-facing + 4 internal subagents) + 33 skills (8 🟦 Aproda; 10 workflow skills, 1 🟦) + 10 instructions (2 🟦 Aproda)

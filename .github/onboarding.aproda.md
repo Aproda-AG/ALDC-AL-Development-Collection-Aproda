@@ -17,11 +17,11 @@ Das Framework arbeitet mit **spezialisierten Agent-Persönlichkeiten** je nach A
 ```
 ADO Work Item/Spez      → Anforderung, Akzeptanzkriterien
 → Architekt             → Lösungsdesign (optional, bei komplexen Features)
-→ al-spec.create        → Spec-Dokument als Vertrag für die KI
+→ skill-al-spec-create        → Spec-Dokument als Vertrag für die KI
 → Conductor             → Implementierung + Deploy-Run-Verify Cycle (deploy → run → fix → grün, je Phase)
 → HITL Validation       → Entwickler prüft in ASINST; ggf. Kunden-Sandbox; ggf. Berater/Kunde
                           Befunde werden in hitl-validation-issues.md getrackt → KI arbeitet nach, Deploy-Run-Verify Cycle läuft erneut
-→ al-pr-prepare         → PR + Technische Modul-Doku & Handbuch.de-CH aktualisiert (repo-weit)
+→ skill-al-pr-prepare         → PR + Technische Modul-Doku & Handbuch.de-CH aktualisiert (repo-weit)
                           Bei neuen/geänderten Labels vorher: KI-Übersetzungsworkflow (Sync → Resolve → Review → Validate)
 ```
 > Pro Work Item/Anforderung entsteht ein eigener `plans/{req}/`-Ordner (Spec, Architektur, Test-Plan, HITL-Validation-Issues). Doku und Handbuch gelten **repo-weit** — immer Vollstand, nicht nur Delta des letzten Work Items.
@@ -69,20 +69,20 @@ ADO Work Item/Spez      → Anforderung, Akzeptanzkriterien
 | **BC-Datenzugriff (Support)** | `skill-aproda-bc-data-access` — liest Live-Daten einer Kunden-SaaS-Umgebung (Sandbox oder Produktion, nur lesend) über eine temporäre Helfer-App; nach Bestätigung, App wird am Ende samt Daten entfernt |
 | **Fkh-Transport** | `skill-aproda-fkh` — Fkh-Container auflösen, App-Status lesen, Credential-Store |
 | **HITL Validation** | Strukturiertes Issue-Tracking in `{req}-hitl-validation-issues.md` über mehrere Pre-PR Feedback-Runden ([Bitte Lesen](readme.aproda.md#hitl-validation)) |
-| **Modul-Doku** | `al-doc-update`-Workflow — `<Modul>.reference.md` (EN) + `<Modul>.Handbuch.de-CH.md` |
+| **Modul-Doku** | `skill-aproda-al-doc-update`-Workflow — `<Modul>.reference.md` (EN) + `<Modul>.Handbuch.de-CH.md` |
 | **AI-Übersetzung (XLIFF)** | `skill-translate` — gestaffelter Workflow (Sync → Resolve → Export/Apply → PoEdit-Review → Validate); Stage 0/1 produktiv, Stage 2/3 in Planung ([readme.aproda.md](readme.aproda.md#ai-translation-workflow-xliff)) |
 
-### Workflows / Prompts
+### Workflows (Slash-Commands, `/skill-…`)
 
 | Workflow | Wann aufrufen | Was es tut |
 |----------|---------------|------------|
-| `al-spec.create` | Vor jeder Implementierung | Erstellt `{req}.spec.md` aus Anforderung + Architektur |
-| `al-build` | Nach Implementierung | Baut, paketiert und deployed die Extension |
-| `al-pr-prepare` | Vor dem PR | Erzeugt Modul-Doku + PR-Beschreibung |
-| `al-memory.create` | Nach langer Session | Aktualisiert `memory.md` für Session-Kontinuität |
-| `al-context.create` | Projektstart / neuer Kollege | Generiert `context.md` als KI-Kontext-Einführung |
-| `al-initialize` | Einmaliges Setup | Vollständiges Workspace- und Umgebungs-Setup |
-| `al-doc-update` | Vor PR (Aproda) | Erstellt/aktualisiert `reference.md` + `Handbuch.de-CH.md` |
+| `skill-al-spec-create` | Vor jeder Implementierung | Erstellt `{req}.spec.md` aus Anforderung + Architektur |
+| `skill-al-build` | Nach Implementierung | Baut, paketiert und deployed die Extension |
+| `skill-al-pr-prepare` | Vor dem PR | Erzeugt Modul-Doku + PR-Beschreibung |
+| `skill-al-memory-create` | Nach langer Session | Aktualisiert `memory.md` für Session-Kontinuität |
+| `skill-al-context-create` | Projektstart / neuer Kollege | Generiert `context.md` als KI-Kontext-Einführung |
+| `skill-al-initialize` | Einmaliges Setup | Vollständiges Workspace- und Umgebungs-Setup |
+| `skill-aproda-al-doc-update` | Vor PR (Aproda) | Erstellt/aktualisiert `reference.md` + `Handbuch.de-CH.md` |
 
 ---
 
@@ -160,11 +160,11 @@ Details: [readme.aproda.md → BCQuality](readme.aproda.md#bcquality-knowledge-b
 
 ```
 LOW   (ein Objekt, keine Integration):
-  @workspace use al-spec.create  →  @AL Implementation Specialist
+  /skill-al-spec-create  →  @AL Implementation Specialist
 
 MEDIUM/HIGH (Logik, Events, externe Systeme):
   @AL Architecture & Design Specialist
-    → @workspace use al-spec.create
+    → /skill-al-spec-create
       → @AL Development Conductor
 ```
 
@@ -205,9 +205,9 @@ Braucht die Diagnose echte Daten oder Setup des Kunden, bietet der Triage-Agent 
 ### 6 — PR vorbereiten
 
 ```
-@workspace use al-pr-prepare
+/skill-al-pr-prepare
 ```
-Erzeugt Modul-Doku (`al-doc-update`) und PR-Beschreibung. Erst nach grünem Deploy-Run-Verify Cycle und HITL Validation Sign-off ausführen.
+Erzeugt Modul-Doku (`skill-aproda-al-doc-update`) und PR-Beschreibung. Erst nach grünem Deploy-Run-Verify Cycle und HITL Validation Sign-off ausführen.
 
 Bei neuen oder geänderten Labels/Captions läuft vorher zusätzlich der KI-Übersetzungsworkflow (`skill-translate`): Sync → Resolve → Export/Apply → PoEdit-Review → Validate.
 

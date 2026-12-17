@@ -12,7 +12,7 @@ Map an ADO work item to a `plans/` folder name, file name, and document header â
 ## When to Load
 
 - A requirement, bug, or task is identified by an ADO work item ID (e.g. "Bug 36370", "Task 12345", "US 99001").
-- A PR is being prepared and needs to be created or duplicate-checked in ADO (`al-pr-prepare`).
+- A PR is being prepared and needs to be created or duplicate-checked in ADO (`skill-al-pr-prepare`).
 - A delivered requirement's ADO work item needs a completion comment and/or state transition.
 
 ## Pattern 1 â€” req_name = `{type}-{id}-{short-name}`

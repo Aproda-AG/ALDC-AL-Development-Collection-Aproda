@@ -1,13 +1,36 @@
 ---
-agent: agent
-model: Claude Sonnet 5.5 (copilot)
+name: skill-al-pr-prepare
 description: 'Prepare a clean, documented pull request draft for AL features or fixes with summary, testing notes, and checklist.'
-tools: [vscode/getProjectSetupInfo, vscode/installExtension, vscode/newWorkspace, vscode/runCommand, vscode/vscodeAPI, vscode/extensions, execute/runNotebookCell, execute/getTerminalOutput, execute/createAndRunTask, execute/runInTerminal, execute/runTests, read/getNotebookSummary, read/problems, read/readFile, read/readNotebookCellOutput, read/terminalSelection, read/terminalLastCommand, agent, edit, search, web, 'github/*', 'github/*', 'github/*', 'microsoft-learn/microsoft_docs_fetch', microsoft-learn/microsoft_docs_search, 'al-symbols-mcp/*', ms-dynamics-smb.al/al_downloadsymbols, ms-dynamics-smb.al/al_symbolsearch, SShadowSdk.al-lsp-for-agents/bclsp_symbolRelations, SShadowSdk.al-lsp-for-agents/bclsp_goToDefinition, SShadowSdk.al-lsp-for-agents/bclsp_hover, SShadowSdk.al-lsp-for-agents/bclsp_findReferences, SShadowSdk.al-lsp-for-agents/bclsp_prepareCallHierarchy, SShadowSdk.al-lsp-for-agents/bclsp_incomingCalls, SShadowSdk.al-lsp-for-agents/bclsp_outgoingCalls, SShadowSdk.al-lsp-for-agents/bclsp_codeLens, SShadowSdk.al-lsp-for-agents/bclsp_codeQualityDiagnostics, SShadowSdk.al-lsp-for-agents/bclsp_documentSymbols, SShadowSdk.al-lsp-for-agents/bclsp_renameSymbol, todo]
-
+argument-hint: "[Branch] [Reviewer]"
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-pr-prepare.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
+
 # AL Pull Request Preparation
 
-Your goal is to prepare a **pull request draft** for the branch `${input:Branch}` summarizing all modifications, test evidence, and validation steps. At the delivery boundary, update module documentation before creating the PR, then execute the approved ADO delivery actions and finally close the requirement in `memory.md`.
+Your goal is to prepare a **pull request draft** for the branch `{Branch}` summarizing all modifications, test evidence, and validation steps. At the delivery boundary, update module documentation before creating the PR, then execute the approved ADO delivery actions and finally close the requirement in `memory.md`.
+
+## Inputs
+
+Taken from the slash-command arguments. **If an input was not given, ask the user before step 1.**
+
+- `{Branch}` — Source branch of the pull request
+- `{Reviewer}` — Optional reviewer to name in the draft
+
+## Required tools (check first)
+
+Before step 1, confirm these tools are available to you (search deferred tools before concluding one
+is missing). Names differ by harness — match the bare name (`al_symbolsearch`) or the qualified one
+(`ms-dynamics-smb.al/al_symbolsearch`).
+
+| Tool | Needed for | If missing |
+|---|---|---|
+| `A` | D | O |
+| `P` | R |   |
+| `O` | p | t |
+
+If a **required** tool is missing: tell the user which tool, what it affects, and ask whether to stop
+or continue without it. Never silently skip the step it supports.
 
 ## Pre-PR Review
 
@@ -26,7 +49,7 @@ Your goal is to prepare a **pull request draft** for the branch `${input:Branch}
 
 Use `codebase` to analyze modifications:
 ```
-codebase: Compare ${input:Branch} with main branch
+codebase: Compare {Branch} with main branch
 ```
 
 Use `githubRepo` to gather context:
@@ -67,7 +90,7 @@ Scan commit messages and PR description for:
 **Auto-detect repo type:** If the remote origin URL contains `dev.azure.com` or `visualstudio.com`, use `#123`. If it contains `github.com`, use `AB#123`.
 
 **Identify Reviewers:**
-If `${input:Reviewer}` is specified, include in the draft.
+If `{Reviewer}` is specified, include in the draft.
 
 ### 3. Aproda: Documentation Update (D-13 / D-14)
 
@@ -157,7 +180,7 @@ Obtain **one explicit approval** authorizing exactly these two writes: create (o
 
 1. Check for an existing open PR for this source/target branch first (Tier 4 read: MCP `repo_pull_request list`, or `Invoke-AdoAzCli.ps1` with `az repos pr list`) — recommended sequence per `skill-aproda-ado`, not code-enforced. If one exists, reuse it instead of creating a duplicate.
 2. Extract only the `## PR Description` section from `/reports/pr-draft.md` (stop through the next `## ` heading or end of file) — a legacy draft without that heading uses its full content instead. Stop and report if the section is required but empty.
-3. Create the PR (Tier 2, on-request-approved): MCP `repo_pull_request_write create`, or `Invoke-AdoAzCli.ps1` with `az repos pr create` (title and the extracted description both via `ConvertTo-AdoFileArgument.ps1`, since both may carry untrusted/multiline text) — title proposal, `--source-branch ${input:Branch}`, `--target-branch` (ask once if not obvious from the repo default), and the linked work item. On failure, stop and report — do not retry silently or post a comment.
+3. Create the PR (Tier 2, on-request-approved): MCP `repo_pull_request_write create`, or `Invoke-AdoAzCli.ps1` with `az repos pr create` (title and the extracted description both via `ConvertTo-AdoFileArgument.ps1`, since both may carry untrusted/multiline text) — title proposal, `--source-branch {Branch}`, `--target-branch` (ask once if not obvious from the repo default), and the linked work item. On failure, stop and report — do not retry silently or post a comment.
 4. On success (created or reused), run `Add-AdoAiDisclaimer.ps1` on the approved completion-comment proposal, replace only `<PR_ID>` with the returned PR ID, then post it (Tier 2, on-request-approved): MCP `wit_work_item_comment_write add`, or `Invoke-AdoAzCli.ps1` with `az boards work-item update --discussion @<file>`. On failure, stop and report — do not move the requirement to Completed; a retry needs a fresh preview and approval.
 
 After the PR and comment both succeed, delete `/reports/pr-draft.md` — it must not be committed to the repo. No `.gitignore` entry as a safety net (deliberately omitted); the explicit delete is the only measure.
