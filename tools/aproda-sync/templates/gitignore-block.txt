@@ -43,6 +43,7 @@ deploy-run-verify.config.jsonc
 .github/skills/skill-api/
 .github/skills/skill-aproda-al-doc-update/
 .github/skills/skill-aproda-al-mcp/
+.github/skills/skill-aproda-al-source/
 .github/skills/skill-aproda-aldc/
 .github/skills/skill-aproda-ado/
 .github/skills/skill-aproda-bc-data-access/

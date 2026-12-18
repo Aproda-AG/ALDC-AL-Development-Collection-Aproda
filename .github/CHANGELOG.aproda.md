@@ -12,6 +12,7 @@
 - **Pull cleanup.** The pull removes the old `prompts/*.prompt.md`, `prompts/index.md`, `prompts/README.md`, and the output of VS Code's built-in migration (`skills/skill-agent-instructions/al-*/`, flat `skills/al-*/`). Only exact names are removed; project-own prompts and skills stay.
 - **Catalogs:** `skills/index.md` gains a *Workflow Skills* section; entrypoint Workflows table, routing and counts, `docs/copilot-reference.md`, agents, `readme.aproda.md`, onboarding and the `.gitignore` block updated. `aldc-validate` reports any remaining prompt file.
 - **`deploy-run-verify.config.jsonc` is git-ignored (D-8 addendum).** It holds user- and machine-specific paths. If your project already tracks it, run once: `git rm --cached <path>/deploy-run-verify.config.jsonc` and commit.
+- **New skill `skill-aproda-al-source` (D-58).** Reads the source of dependency objects (Base App, System App, other `.alpackages`): `bclsp_goToDefinition` on a workspace reference, else `Get-AlSource.ps1` against the AL Language server; Aproda apps without packaged source through ADO code search. Never unzips `.app` files.
 
 ## 1.2.0_aproda.19
 

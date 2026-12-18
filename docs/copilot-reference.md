@@ -106,14 +106,14 @@ ALDC-Core/ (Aproda-extended)
 │   ├── al-triage.agent.md / dredd.agent.md / al-agent-builder.agent.md          # user-facing
 │   ├── al-planning-subagent.agent.md / al-implement-subagent.agent.md / al-review-subagent.agent.md   # internal (user-invocable: false)
 │   └── al-translate-subagent.aproda.agent.md                                                       🟦  # internal
-├── skills/                                # 33 skills: 23 knowledge (loaded on demand) + 10 workflow (slash commands)
+├── skills/                                # 34 skills: 24 knowledge (loaded on demand) + 10 workflow (slash commands)
 │   ├── skill-api / skill-copilot / skill-debug / skill-events / skill-estimation / skill-migrate /
 │   │   skill-pages / skill-performance / skill-permissions / skill-testing / skill-translate / skill-manifest   # 12 core, loaded on demand
 │   ├── skill-agent-instructions / skill-agent-task-patterns / skill-agent-toolkit                                # 3 BC Agents Pack (skill-agent-instructions is also a workflow)
 │   ├── skill-contribution-assistant                                                                              # 1 meta (skill authoring)
 │   ├── skill-aproda-ado / skill-aproda-aldc / skill-aproda-aldc-release /
 │   │   skill-aproda-deploy-run-verify / skill-aproda-fkh / skill-aproda-al-mcp /
-│   │   skill-aproda-bc-data-access                                                                       🟦  # 7 Aproda
+│   │   skill-aproda-bc-data-access / skill-aproda-al-source                                              🟦  # 8 Aproda
 │   ├── skill-al-spec-create / skill-al-build / skill-al-pr-prepare / skill-al-memory-create /
 │   │   skill-al-context-create / skill-al-initialize                                                         # 6 core workflows (former prompts/, E-009)
 │   ├── skill-al-agent-create / skill-al-agent-task / skill-al-agent-test                                     # 3 BC Agents Pack workflows

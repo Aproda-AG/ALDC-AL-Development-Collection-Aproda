@@ -381,6 +381,7 @@ This table **is** the Aproda index (D-17) — the one place to answer "what has 
 | Fkh transport skill | `skills/skill-aproda-fkh/` | D-26, D-43, D-53 | **VALIDATED** (live) |
 | AL MCP integration skill (level 1) | `skills/skill-aproda-al-mcp/` | D-53 | **VALIDATED** (live on ASINST and Fkh) |
 | BC data access skill (support/RCA, SaaS) | `skills/skill-aproda-bc-data-access/` | D-55 | **VALIDATED** (live) |
+| AL source of dependency objects | `skills/skill-aproda-al-source/` | D-58 | **MEASURED** (script run on Table/18, Codeunit/80, Table/21; no test suite) |
 | BC data access app source (fork-only, never synced) | `tools/aproda-bc-data-access/` | D-55 | live |
 | AL Translation Subagent | `agents/al-translate-subagent.aproda.agent.md` | D-32 | live |
 | Steward guardrail (HITL on layer edits) | `instructions/aproda-aldc-steward.aproda.instructions.md` | D-16 | live |

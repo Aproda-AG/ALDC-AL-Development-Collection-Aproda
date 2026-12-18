@@ -4,7 +4,7 @@
 
 ## Overview
 
-This workspace contains AL (Application Language) code for Microsoft Dynamics 365 Business Central. It uses the **ALDC Core v1.2** skills-based architecture, extended by the Aproda `.aproda.` layer (rows marked 🟦 below): **11 agents (7 user-facing + 4 internal subagents) + 33 skills (23 knowledge + 10 workflow) + 10 instructions**.
+This workspace contains AL (Application Language) code for Microsoft Dynamics 365 Business Central. It uses the **ALDC Core v1.2** skills-based architecture, extended by the Aproda `.aproda.` layer (rows marked 🟦 below): **11 agents (7 user-facing + 4 internal subagents) + 34 skills (24 knowledge + 10 workflow) + 10 instructions**.
 
 ## Core Principles
 
@@ -96,9 +96,10 @@ Knowledge skills are composable modules loaded on demand by agents — you don't
 | `skill-aproda-fkh` 🟦 | Fkh transport/target resolution for OnPrem BC containers | skill-aproda-deploy-run-verify |
 | `skill-aproda-al-mcp` 🟦 | Level-1 AL MCP access (`altool launchmcpserver`): target selection, starter, tool tiers (E-010 phase 2) | al-developer |
 | `skill-aproda-bc-data-access` 🟦 | Live data of a customer's BC SaaS environment for support/RCA (read-only, session-lived helper app, D-55) | al-triage; any agent via description |
+| `skill-aproda-al-source` 🟦 | Source code of dependency objects (Base App etc.) via `bclsp_goToDefinition` or the AL language server; never unzip `.app` (D-58) | any agent via description |
 | `skill-aproda-aldc-release` 🟦 | Prepare/release the Aproda ALDC layer or VS Code extension | fork maintainer only — never syncs to consumer projects |
 
-> 🟦 = Aproda custom layer (`.aproda.` convention): 8 Aproda skills in total — the 7 knowledge skills in this table plus the workflow skill `skill-aproda-al-doc-update` (Workflows table above). See [`readme.aproda.md`](readme.aproda.md) + [`decisions.aproda.md`](decisions.aproda.md). Remaining 4 skills (`skill-agent-instructions`, `skill-agent-task-patterns`, `skill-agent-toolkit`, `skill-contribution-assistant`) are BC Agents Pack / meta skills — see `docs/copilot-reference.md` → BC Agents Pack.
+> 🟦 = Aproda custom layer (`.aproda.` convention): 9 Aproda skills in total — the 8 knowledge skills in this table plus the workflow skill `skill-aproda-al-doc-update` (Workflows table above). See [`readme.aproda.md`](readme.aproda.md) + [`decisions.aproda.md`](decisions.aproda.md). Remaining 4 skills (`skill-agent-instructions`, `skill-agent-task-patterns`, `skill-agent-toolkit`, `skill-contribution-assistant`) are BC Agents Pack / meta skills — see `docs/copilot-reference.md` → BC Agents Pack.
 
 ## External Knowledge: BCQuality
 
@@ -220,4 +221,4 @@ fork (`docs/` at repo root), `./docs/copilot-reference.md` in a consuming projec
 **Version**: 1.1.0
 **Last Updated**: 2026-09-22
 **Workspace**: AL Development for Business Central
-**Primitives**: 11 agents (7 user-facing + 4 internal subagents) + 33 skills (23 knowledge skills, 7 of them 🟦 Aproda; 10 workflow skills, 1 of them 🟦 Aproda) + 10 instructions (2 🟦 Aproda)
+**Primitives**: 11 agents (7 user-facing + 4 internal subagents) + 34 skills (24 knowledge skills, 8 of them 🟦 Aproda; 10 workflow skills, 1 of them 🟦 Aproda) + 10 instructions (2 🟦 Aproda)

@@ -39,7 +39,7 @@ For building Business Central agents (Agent SDK / Designer), not the extension i
 | [skill-agent-instructions](skill-agent-instructions/SKILL.md) | Authoring/reviewing agent instructions (Responsibilities-Guidelines-Instructions framework); also the `/skill-agent-instructions` workflow (replaces `al-agent.instructions` + `al-agent.build-instructions`) | al-agent-builder; user (slash command) |
 | [skill-contribution-assistant](skill-contribution-assistant/SKILL.md) | Guides contributors designing/polishing/submitting new community skills for the AL Copilot Skill Collection | any (meta) |
 
-## Aproda Layer Skills 🟦 (8)
+## Aproda Layer Skills 🟦 (9)
 
 The `.aproda.` fork customization on top of ALDC Core. See [`../readme.aproda.md`](../readme.aproda.md) + [`../decisions.aproda.md`](../decisions.aproda.md). **Adding/removing one of these is itself an ALDC-layer extension** — see [skill-aproda-aldc](skill-aproda-aldc/SKILL.md) → Step 2.5 before you touch this table.
 
@@ -52,6 +52,7 @@ The `.aproda.` fork customization on top of ALDC Core. See [`../readme.aproda.md
 | [skill-aproda-fkh](skill-aproda-fkh/SKILL.md) | Fkh transport/target resolution for OnPrem BC containers | skill-aproda-deploy-run-verify |
 | [skill-aproda-al-mcp](skill-aproda-al-mcp/SKILL.md) | Level-1 AL MCP access (`altool launchmcpserver`): target selection (`aldc.local.json`), starter, tool tiers — E-010 phase 2 | al-developer |
 | [skill-aproda-bc-data-access](skill-aproda-bc-data-access/SKILL.md) | Live data of a customer's BC SaaS environment for support/RCA: browser sign-in, session-lived read-only helper app, table queries — E-012, D-55 | al-triage; any agent via description |
+| [skill-aproda-al-source](skill-aproda-al-source/SKILL.md) | Source code of dependency objects (Base App etc.) via `bclsp_goToDefinition` or the AL language server (`al/previewDocument`); never unzip `.app` — D-58 | any agent via description |
 | [skill-aproda-al-doc-update](skill-aproda-al-doc-update/SKILL.md) | **Workflow** — refresh per-module technical reference (EN) + de-CH handbook at the delivery boundary (D-14) | user: `/skill-aproda-al-doc-update`; al-developer, al-conductor |
 
 ## Workflow Skills (10)

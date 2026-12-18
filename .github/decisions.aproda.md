@@ -1038,5 +1038,19 @@ Placement follows the existing split: the fileshare locations are a site/environ
 
 **Touches (planned).** See `E-009-plan.md` → *Catalogs and registries to update*.
 
+### D-58 — Source of dependency objects comes from the AL language server, never from unzipped `.app` files
+
+**Status.** Adopted 2026-12-15 (Marek, D-16 confirmed: purely additive, relaxes nothing).
+
+**Context.** Agents had no route to the code behind Base App objects: `al_symbolsearch`/`al_symbolrelations` return metadata only, `usages` covers the workspace, `altool launchlspserver` has no `al/previewDocument` and returns `null` for Base App definitions, `code --file-uri al-preview://…` opens nothing. Unzipping `.app` files was the only workaround and is explicitly forbidden. Measured 2026-12-15 (AL Language 18.1.2842859): the extension's own server (`Microsoft.Dynamics.Nav.EditorServices.Host.exe`, stdio) answers `al/previewDocument` with full source (Customer 231 k chars, Sales-Post 800 k chars, bodies included) after `al/setActiveWorkspace`; `al/gotodefinition {symbolId}` resolves an `al_symbolsearch` id to the URI and member line. `bclsp_goToDefinition` on the type name of a reference in a workspace file returns a real file in the `al-lsp-for-agents` preview cache with full source (verified Table, Codeunit, Page, Report, Interface).
+
+**Decision.** New skill `skill-aproda-al-source`: (1) workspace file; (2) `bclsp_goToDefinition` on a workspace reference (preferred), (2b) `scripts/Get-AlSource.ps1` against the AL Language server, (2c) Aproda apps without source in their package → Azure DevOps code search through the ADO MCP; (3) last resort: the unpacked read-only BC source in `I:\_Cronus\BCApps` (version may differ). **Never unzip, extract or read `.app` files** (incl. `SymbolReference.json`). Discoverable through the skill description; no agent is wired in place.
+
+**Rejected.** Reading `SymbolReference.json` from the `.app` (forbidden, metadata only); F12 automation via `SendKeys` (fragile desktop automation).
+
+**Risk.** `al/*` requests are undocumented extension-internal protocol; a new AL Language version may change them. The script resolves the newest non-obsolete extension; re-measure after AL Language updates.
+
+**Touches.** New: `skills/skill-aproda-al-source/**`. Catalogs per D-46: `skills/index.md`, `.github/copilot-instructions.md`, `.github/readme.aproda.md`, `aldc.yaml → aproda.primitives`, `docs/copilot-reference.md`, `tools/aproda-sync/templates/gitignore-block.txt`; `CHANGELOG.aproda.md`.
+
 
 

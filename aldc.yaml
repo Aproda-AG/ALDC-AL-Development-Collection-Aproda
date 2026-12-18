@@ -40,6 +40,7 @@ aproda:
       - "skills/skill-aproda-fkh/SKILL.md"
       - "skills/skill-aproda-al-mcp/SKILL.md"
       - "skills/skill-aproda-bc-data-access/SKILL.md"
+      - "skills/skill-aproda-al-source/SKILL.md"
     workflows:   # E-009/D-57: workflows are skills (disable-model-invocation: true), not prompt files
       - "skills/skill-aproda-al-doc-update/SKILL.md"
     instructions:
