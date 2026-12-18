@@ -50,6 +50,7 @@ Because D-2 puts changes in-place and D-4 puts net-new files in the default fold
 ### D-4 — Net-new primitives: same Upstream folder + `.aproda.` infix
 New Aproda files live in the **same default folders** as Upstream, named with an **`.aproda.` infix** that preserves the type suffix:
 - `prompts/<name>.aproda.prompt.md`, `instructions/<name>.aproda.instructions.md`, `agents/<name>.aproda.agent.md`
+  - **Revised by D-57 (E-009):** no new prompt files. A net-new Aproda workflow is a skill `skills/aproda-<name>/` with `disable-model-invocation: true`.
 - new skills: `skills/skill-aproda-<name>/`; extending an existing skill: a new file `skills/skill-x/aproda-*.md`
 
 **Why infix, not `-custom` suffix:** the suffix would break the type ending (`*-custom.md` is not a `*.prompt.md`), defeating discovery. The infix keeps discovery + `applyTo` working (F-2, F-3) with **no `.vscode/settings.json` registration**, and **co-locates** custom variants next to their Upstream counterparts (one path structure for the user — answers "is there an Aproda variant?" at a glance). Collision-proof: Upstream never creates `.aproda.` files, so they survive every pull untouched.
@@ -83,6 +84,8 @@ The Deploy-Run-Verify Cycle scripts are packaged as a **parameter-driven engine*
 **Origin:** generalized from the proven project-local `Test/PowerShell/_Cycle.ps1` + `_RunTests.ps1` (Audit Trail 26/26), which stay in place as the validated reference (single-source-of-truth; the engine is their parameterized form, not a duplicate). Environment-specific scripts are **not** put under `.github/` — only the generic engine is; concrete instances stay project-local.
 
 > **Addendum 2026-10-15 (E-010, D-53).** Two changes to the engine/config split. (1) The tracked config no longer selects a target: `launchConfig` and the `server`/`serverInstance`/`tenant`/`scheme`/`authentication` overrides move to the git-ignored `aldc.local.json`; an old config that still carries them stops with a migration error. (2) Inside the engine each step prefers the `altool` CLI of the active AL Language extension (`compile`, `publishapp`, `runtests --testgroups`) and falls back to the legacy route (`alc.exe`, direct Dev Endpoint POST, web-client runner) only on an invocation failure. Phase gates stay in the engine; single steps may run through `al-mcp` (level 1).
+
+> **Addendum 2026-12-18 (Marek, D-16 confirmed: relaxes "tracked config" knowingly).** `deploy-run-verify.config.jsonc` is **git-ignored** (`tools/aproda-sync/templates/gitignore-block.txt`, filename pattern, matches root and `Test/`). The assumption that it holds only shared project values did not hold in practice: filled configs carry machine- and user-specific values (`alcPath` under the user profile with the AL extension version, `mgmtDllPath` of one server instance, `bcDvdRoot`, `runnerDir`, often still `launchConfig`/`server`/`tenant`), so a tracked copy produced constant conflicting diffs. Cost accepted: each developer creates the file from `deploy-run-verify.config.template.jsonc`; shared values such as `appsInOrder` are no longer versioned. A project that already tracks the file needs one `git rm --cached` — `.gitignore` does not untrack it.
 
 ### D-9 — Agents must be wired in-place to actually apply the skill ("Voll A")
 A global row in `copilot-instructions.md` (D-7) is **not enough**: each agent follows its **own** skill table, so the skill must be added to the agents that use it. Chosen approach: **Voll A — both agents edited in-place** (not an additive instruction), because the conductor change is a **flow change** (a phase gate), which F-5 says stacking cannot achieve.
@@ -633,6 +636,9 @@ The few places where we touched Upstream files in-place. This is the list the up
 | `tools/aproda-ps-xliffsync/Invoke-AprodaBuildXliffSync.ps1` | `Find-AprodaAlCompiler`: parsed-version ranking instead of `LastWriteTimeUtc`, both `bin\alc.exe` (AL 18.x) and `bin\win32\alc.exe`; optional `-ExtensionRoot` for tests. Same defect class as the DRV `alc.exe` fix. | D-2 / D-31 | 2026-10-31 |
 | `agents/al-triage.agent.md` | **E-012.** Reproduce step: offer `skill-aproda-bc-data-access` (one HITL acknowledgement) when live customer data/setup of a BC SaaS environment is missing; Diagnose: data from the skill cited by table/key/setup value only, no personal data; Stopping: run `Stop-BcDataAccessSession` before hand-over. `tools:` unchanged | D-55 / D-9 | 2026-11-13 |
 | `copilot-instructions.md` | **E-012.** Skills table row `skill-aproda-bc-data-access` 🟦 (loaded by al-triage; any agent via description); Quick routing line *Support case on customer data → @AL Triage*; counts 22 → 23 skills (6 → 7 🟦) in header, 🟦 note and footer | D-55 / D-46 | 2026-11-13 |
+| `prompts/*.prompt.md` (all 12) + `prompts/index.md`, `prompts/README.md` | **E-009. Deleted.** Workflows converted to flat skills `skills/al-*/` + `skills/aproda-al-doc-update/` (net-new, not in-place). The 9 former `inPlaceEdits` prompt rows (`al-pr-prepare`, `al-build`, `al-context.create`, `al-initialize`, `al-memory.create`, `al-spec.create`, `al-agent.create`, `al-agent.task`, `al-agent.test`) are retired; their Aproda edits live on in the converted skills. Upstream `main` made the same migration with the same names (`056f9c2`) — at the next Upstream merge the skills conflict on content only. Pull-side tombstones in `Sync-AprodaLayer.ps1`. | D-57 / D-2 | 2026-12-17 |
+| `copilot-instructions.md`, `agents/al-conductor.agent.md`, `agents/al-architect.agent.md`, `agents/al-presales.agent.md`, `agents/al-agent-builder.agent.md`, `agents/al-developer.agent.md`, `skills/skill-estimation/SKILL.md`, `docs/copilot-reference.md` | **E-009.** `@workspace use al-…` / workflow names → `/al-…` slash commands; Workflows table, Workspace Structure tree and counts. `skills/skill-estimation/SKILL.md` is a new `inPlaceEdits` entry (one workflow reference) | D-57 / D-46 | 2026-12-17 |
+| `collections/al-development.collection.yml` | **E-009.** The 10 `kind: prompt` items → 10 workflow-skill items with `kind: instruction`, the convention the manifest already uses for skills. Validator unchanged (Upstream `main` adds `kind: skill`; take it with the next Upstream merge). **Fork-only** (not in `aldc.yaml`, not synced) — no `inPlaceEdits` entry | D-57 / D-2 | 2026-12-18 |
 
 ---
 
@@ -787,9 +793,9 @@ That assumption broke on 2026-09-22. The E-006 catalog work added the Aproda rou
 
 | Primitive added/removed | Catalogs that MUST be updated |
 |---|---|
-| **Skill** | `skills/index.md` · `.github/copilot-instructions.md` → Skills table · `.github/readme.aproda.md` → inventory (if `skill-aproda-*`) · `aldc.yaml` → `required`/`optional` (Core only) or `aproda.primitives` (D-47) |
+| **Skill** | `skills/index.md` · `.github/copilot-instructions.md` → Skills table · `.github/readme.aproda.md` → inventory (if `skill-aproda-*`) · `aldc.yaml` → `required`/`optional` (Core only) or `aproda.primitives` (D-47) · `tools/aproda-sync/templates/gitignore-block.txt` *(added by D-57)* |
 | **Agent** | `agents/index.md` · `.github/copilot-instructions.md` → Agent Routing + Quick routing guide · `.github/readme.aproda.md` → inventory (if `.aproda.`) · `aldc.yaml` |
-| **Workflow** | `prompts/index.md` · `prompts/README.md` · `.github/copilot-instructions.md` → Workflows table · `.github/readme.aproda.md` → inventory (if `.aproda.`) · `aldc.yaml` |
+| **Workflow** | `skills/index.md` → *Workflow Skills* · `.github/copilot-instructions.md` → Workflows table · `.github/readme.aproda.md` → inventory (if `skill-aproda-*`) · `aldc.yaml` · `tools/aproda-sync/templates/gitignore-block.txt` *(revised by D-57: workflows are skills; `prompts/index.md` / `prompts/README.md` retired)* |
 | **Instruction** | `instructions/index.md` · `.github/copilot-instructions.md` → Auto-Applied Instructions table · `.github/readme.aproda.md` → inventory (if `.aproda.`) · `aldc.yaml` |
 | **Any of the above** | `.github/copilot-instructions.md` header count + footer "Primitives" line · `docs/copilot-reference.md` → Workspace Structure tree |
 | **In-place Upstream edit** | `.github/decisions.aproda.md` → D-7 register · `tools/aproda-sync/aproda-sync.json` → `inPlaceEdits` |
@@ -1012,6 +1018,39 @@ Placement follows the existing split: the fileshare locations are a site/environ
 **Rejected.** Keeping Environment reviewers (not available for private repositories on Team; GitHub Enterprise not justified for this); a `RELEASE_APPROVERS` login list (manual upkeep, duplicates the repo role); a live team-membership check (needs a GitHub App); a tag ruleset (decided against, see item 3); GitHub Support purge of the public history (no sensitive data qualifies, E-013 §11/§12).
 
 **Touches.** `tools/aproda-vscode-extension/**` (0.3.4: `src/source/gitAuth.ts`, `src/source/releaseTags.ts` new; `layerSource.ts`, `version/service.ts`, `startup/check.ts`, `extensionUpdate/service.ts`, `commands/extensionUpdate.ts`, `bcquality/install.ts`, `setup/doctor.ts`, `commands/validate.ts`, `source/authenticate.ts`; tests); `.github/workflows/aproda-layer-version.yaml`, `.github/workflows/aproda-vscode-extension-release.yaml` (Aproda net-new, no register row); `skills/skill-aproda-aldc-release/SKILL.md`; `.github/readme.aproda.md`, `.github/onboarding.aproda.md`, `tools/aproda-vscode-extension/README.md`, `tools/aproda-sync/README.aproda.md`, `docs/bcquality.md` (Upstream-owned, already in the register via `required.catalog`, see D-49 row); `aldc.yaml` (`1.2.0_aproda.19`); `CHANGELOG.aproda.md`.
+
+### D-57 — Workflows are flat skills, not prompt files (revises D-4 prompt line and D-46 Workflow row)
+
+**Status.** Proposed 2026-12-17 (Marek). Revises D-4 (`prompts/<name>.aproda.prompt.md` convention) and D-46 (Workflow catalog row) — **D-16 confirmation pending** at PR review. Implementation: E-009 — `_A-ALDC-Plans/E-009-prompt-files-deprecation/E-009-plan.md`.
+
+**Context.** Copilot-harness (Agent Host) sessions do not load `*.prompt.md`; the Local harness that does is deprecated and removed in February 2027 (VS Code docs, 2026-12-17). All 12 ALDC workflows are prompt files. VS Code's experimental *Convert Prompt to Skills* (observed in *Aproda DO CH PTE*) nests the results under an unrelated skill (`skills/skill-agent-instructions/<name>/`), drops `agent`/`model`/`tools`, keeps unresolved `${input:…}` variables and leaves `prompts/index.md` + `README.md` stale.
+
+**Decision.**
+
+1. Each workflow becomes a **flat skill** `skills/al-<name>/SKILL.md` (dots → hyphens) — **the same names Upstream ALDC chose for its own migration** (`056f9c2`, 2026-11-08), so a later Upstream merge meets the same paths instead of creating duplicates. The Aproda workflow becomes `skills/aproda-al-doc-update/` (synced through the include glob `skills/aproda-*/**`). No wrapper folder. `name:` equals the folder name. The two byte-identical agent-instructions prompts become one skill `al-agent-instructions` (as Upstream) — 11 workflow skills.
+2. **Explicit invocation preserved**: `disable-model-invocation: true` on every new workflow skill. Former `${input:…}` → `argument-hint` + ask-if-missing; former `model:` pinning is dropped. Former `tools:`/`agent:`: a skill cannot carry a tool allow-list (VS Code migration guide), so a tool-dependent workflow skill opens with a **Required tools preflight**: the model checks the listed tools before starting and, if a required one is missing, tells the user and asks whether to stop or continue degraded (advisory, not enforced).
+3. **Prompt files are deleted** in the same release, after the converted skills are verified in a Copilot-harness session; `Sync-AprodaLayer.ps1` tombstones remove them and the built-in migration's nested `skills/skill-agent-instructions/al-*` folders from projects. The built-in migration is not relied upon.
+4. D-4 for workflows now reads: net-new Aproda workflow = `skills/aproda-<name>/` with `disable-model-invocation: true`. D-46's Workflow row now points at `skills/index.md` (*Workflow skills* section) instead of `prompts/index.md` / `prompts/README.md`.
+
+**Rejected.** Letting VS Code's migration run (unreviewed, nested, artifacts outside `aldc.yaml`); keeping prompts in parallel until February 2027 (duplicate slash commands under the Local harness); a `skill-` prefix (`skill-al-build`; first draft 2026-12-17) — diverges from Upstream's names, so the next Upstream merge would bring duplicate slash commands and the pull cleanup would delete Upstream's skills; merging the agent-instructions workflow into `skill-agent-instructions` (Upstream keeps it separate).
+
+**Known gaps.** The fork sits on a base that still ships `prompts/`; Upstream `main` migrated with the same names, so at the next Upstream merge the workflow skills conflict on content only, not on paths. Upstream's collection validator gained `kind: skill` at the same time — until that merge the manifest lists the workflow skills as `kind: instruction`. Upstream docs (`docs/framework/**`, `docs/decisions/ADR-*`, `docs/prompts/**`, `packages/foundation/**`) keep describing prompt files.
+
+**Touches (planned).** See `E-009-plan.md` → *Catalogs and registries to update*.
+
+### D-58 — Source of dependency objects comes from the AL language server, never from unzipped `.app` files
+
+**Status.** Adopted 2026-12-15 (Marek, D-16 confirmed: purely additive, relaxes nothing).
+
+**Context.** Agents had no route to the code behind Base App objects: `al_symbolsearch`/`al_symbolrelations` return metadata only, `usages` covers the workspace, `altool launchlspserver` has no `al/previewDocument` and returns `null` for Base App definitions, `code --file-uri al-preview://…` opens nothing. Unzipping `.app` files was the only workaround and is explicitly forbidden. Measured 2026-12-15 (AL Language 18.1.2842859): the extension's own server (`Microsoft.Dynamics.Nav.EditorServices.Host.exe`, stdio) answers `al/previewDocument` with full source (Customer 231 k chars, Sales-Post 800 k chars, bodies included) after `al/setActiveWorkspace`; `al/gotodefinition {symbolId}` resolves an `al_symbolsearch` id to the URI and member line. `bclsp_goToDefinition` on the type name of a reference in a workspace file returns a real file in the `al-lsp-for-agents` preview cache with full source (verified Table, Codeunit, Page, Report, Interface).
+
+**Decision.** New skill `skill-aproda-al-source`: (1) workspace file; (2) `bclsp_goToDefinition` on a workspace reference (preferred), (2b) `scripts/Get-AlSource.ps1` against the AL Language server, (2c) Aproda apps without source in their package → Azure DevOps code search through the ADO MCP; (3) last resort: the unpacked read-only BC source in `I:\_Cronus\BCApps` (version may differ). **Never unzip, extract or read `.app` files** (incl. `SymbolReference.json`). Discoverable through the skill description; no agent is wired in place.
+
+**Rejected.** Reading `SymbolReference.json` from the `.app` (forbidden, metadata only); F12 automation via `SendKeys` (fragile desktop automation).
+
+**Risk.** `al/*` requests are undocumented extension-internal protocol; a new AL Language version may change them. The script resolves the newest non-obsolete extension; re-measure after AL Language updates.
+
+**Touches.** New: `skills/skill-aproda-al-source/**`. Catalogs per D-46: `skills/index.md`, `.github/copilot-instructions.md`, `.github/readme.aproda.md`, `aldc.yaml → aproda.primitives`, `docs/copilot-reference.md`, `tools/aproda-sync/templates/gitignore-block.txt`; `CHANGELOG.aproda.md`.
 
 
 

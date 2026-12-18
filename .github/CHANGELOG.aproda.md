@@ -2,6 +2,18 @@
 
 > Curated release notes for the Aproda layer (`aldc.yaml` → `aproda.layerVersion`). The technical, per-commit record stays in the [Version / pin changelog](decisions.aproda.md#version--pin-changelog); this file is the human-readable summary maintained alongside each release, mirroring the style of [`tools/aproda-vscode-extension/CHANGELOG.md`](../tools/aproda-vscode-extension/CHANGELOG.md). See `skill-aproda-aldc-release` for when this file is updated.
 
+## Unreleased (planned 1.2.0_aproda.20)
+
+> **Slash commands follow Upstream's names.** Workflows are now skills, named like Upstream ALDC's own migration: dots become hyphens (`/al-spec.create` → `/al-spec-create`, `/al-memory.create` → `/al-memory-create`, `/al-context.create` → `/al-context-create`, `/al-agent.create|task|test|instructions` → `/al-agent-create|task|test|instructions`); `/al-build`, `/al-pr-prepare`, `/al-initialize` keep their names. `/al-agent.build-instructions` (a duplicate) → `/al-agent-instructions`; `/al-doc-update` → `/aproda-al-doc-update`.
+>
+> **Until this release is applied:** choose **Ignore** on VS Code's *Review Migrations* → *Convert Prompt to Skills* notice. The next pull would restore the prompts anyway; after this release the pull removes both the prompts and the migration's output.
+
+- **Prompt files replaced by workflow skills (E-009, D-57).** Copilot-harness sessions do not load `*.prompt.md`, and the Local harness that does is removed in February 2027. The 12 prompts became 11 flat workflow skills under `skills/` (the two identical agent-instructions prompts became one). Every workflow skill sets `disable-model-invocation: true` (only you start it). Each one that depends on specific tools first checks they are available and tells you if one is missing. Model pins are dropped.
+- **Pull cleanup.** The pull removes the old `prompts/*.prompt.md`, `prompts/index.md`, `prompts/README.md`, and the output of VS Code's built-in migration (`skills/skill-agent-instructions/al-*/`, flat `skills/al-doc-update-aproda/` and `skills/al-agent-build-instructions/`). Only exact names are removed; project-own prompts and skills stay.
+- **Catalogs:** `skills/index.md` gains a *Workflow Skills* section; entrypoint Workflows table, routing and counts, `docs/copilot-reference.md`, agents, `readme.aproda.md`, onboarding and the `.gitignore` block updated. `aldc-validate` reports any remaining prompt file.
+- **`deploy-run-verify.config.jsonc` is git-ignored (D-8 addendum).** It holds user- and machine-specific paths. If your project already tracks it, run once: `git rm --cached <path>/deploy-run-verify.config.jsonc` and commit.
+- **New skill `skill-aproda-al-source` (D-58).** Reads the source of dependency objects (Base App, System App, other `.alpackages`): `bclsp_goToDefinition` on a workspace reference, else `Get-AlSource.ps1` against the AL Language server; Aproda apps without packaged source through ADO code search. Never unzips `.app` files.
+
 ## 1.2.0_aproda.19
 
 > **Upgrade order:** install the Aproda ALDC extension **0.3.4** before the toolkit and BCQuality repositories are switched to private, so every machine already has the sign-in paths.

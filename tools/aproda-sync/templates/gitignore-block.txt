@@ -5,6 +5,7 @@
 **/PowerShell/_temp/
 **/PowerShell/_runner/
 **/.aproda/translation/.cache/
+deploy-run-verify.config.jsonc
 
 /.github/aldc.yaml
 /aldc.yaml
@@ -30,8 +31,20 @@
 .github/skills/skill-agent-instructions/
 .github/skills/skill-agent-task-patterns/
 .github/skills/skill-agent-toolkit/
+.github/skills/al-agent-create/
+.github/skills/al-agent-instructions/
+.github/skills/al-agent-task/
+.github/skills/al-agent-test/
+.github/skills/al-build/
+.github/skills/al-context-create/
+.github/skills/al-initialize/
+.github/skills/al-memory-create/
+.github/skills/al-pr-prepare/
+.github/skills/al-spec-create/
 .github/skills/skill-api/
+.github/skills/aproda-al-doc-update/
 .github/skills/skill-aproda-al-mcp/
+.github/skills/skill-aproda-al-source/
 .github/skills/skill-aproda-aldc/
 .github/skills/skill-aproda-ado/
 .github/skills/skill-aproda-bc-data-access/

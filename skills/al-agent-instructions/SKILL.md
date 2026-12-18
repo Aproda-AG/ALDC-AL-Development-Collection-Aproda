@@ -1,8 +1,9 @@
 ---
-agent: agent
-tools: [read, edit/createFile, edit/editFiles, search/codebase, 'microsoft-docs/*', 'al-symbols-mcp/*', SShadowSdk.al-lsp-for-agents/bclsp_symbolRelations, SShadowSdk.al-lsp-for-agents/bclsp_goToDefinition, SShadowSdk.al-lsp-for-agents/bclsp_hover, SShadowSdk.al-lsp-for-agents/bclsp_findReferences, SShadowSdk.al-lsp-for-agents/bclsp_prepareCallHierarchy, SShadowSdk.al-lsp-for-agents/bclsp_incomingCalls, SShadowSdk.al-lsp-for-agents/bclsp_outgoingCalls, SShadowSdk.al-lsp-for-agents/bclsp_codeLens, SShadowSdk.al-lsp-for-agents/bclsp_codeQualityDiagnostics, SShadowSdk.al-lsp-for-agents/bclsp_documentSymbols, SShadowSdk.al-lsp-for-agents/bclsp_renameSymbol]
+name: al-agent-instructions
 description: "Generate optimized natural language instructions for Business Central agents (Designer or SDK). Applies the Responsibilities-Guidelines-Instructions framework from skill-agent-instructions. Output stored in .resources/Instructions/InstructionsV1.txt for SDK agents."
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-agent.instructions.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-agent-instructions: port Upstream changes here by hand. -->
 
 # Workflow: Generate Agent Instructions
 

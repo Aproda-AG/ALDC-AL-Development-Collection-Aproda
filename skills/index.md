@@ -39,7 +39,7 @@ For building Business Central agents (Agent SDK / Designer), not the extension i
 | [skill-agent-instructions](skill-agent-instructions/SKILL.md) | Authoring/reviewing agent instructions (Responsibilities-Guidelines-Instructions framework) | al-agent-builder |
 | [skill-contribution-assistant](skill-contribution-assistant/SKILL.md) | Guides contributors designing/polishing/submitting new community skills for the AL Copilot Skill Collection | any (meta) |
 
-## Aproda Layer Skills 🟦 (6)
+## Aproda Layer Skills 🟦 (9)
 
 The `.aproda.` fork customization on top of ALDC Core. See [`../readme.aproda.md`](../readme.aproda.md) + [`../decisions.aproda.md`](../decisions.aproda.md). **Adding/removing one of these is itself an ALDC-layer extension** — see [skill-aproda-aldc](skill-aproda-aldc/SKILL.md) → Step 2.5 before you touch this table.
 
@@ -52,6 +52,26 @@ The `.aproda.` fork customization on top of ALDC Core. See [`../readme.aproda.md
 | [skill-aproda-fkh](skill-aproda-fkh/SKILL.md) | Fkh transport/target resolution for OnPrem BC containers | skill-aproda-deploy-run-verify |
 | [skill-aproda-al-mcp](skill-aproda-al-mcp/SKILL.md) | Level-1 AL MCP access (`altool launchmcpserver`): target selection (`aldc.local.json`), starter, tool tiers — E-010 phase 2 | al-developer |
 | [skill-aproda-bc-data-access](skill-aproda-bc-data-access/SKILL.md) | Live data of a customer's BC SaaS environment for support/RCA: browser sign-in, session-lived read-only helper app, table queries — E-012, D-55 | al-triage; any agent via description |
+| [skill-aproda-al-source](skill-aproda-al-source/SKILL.md) | Source code of dependency objects (Base App etc.) via `bclsp_goToDefinition` or the AL language server (`al/previewDocument`); never unzip `.app` — D-58 | any agent via description |
+| [aproda-al-doc-update](aproda-al-doc-update/SKILL.md) | **Workflow** — refresh per-module technical reference (EN) + de-CH handbook at the delivery boundary (D-14) | user: `/aproda-al-doc-update`; al-developer, al-conductor |
+
+## Workflow Skills (11)
+
+Human-invoked workflows, run as slash commands (`/al-spec-create`). They replaced the former `prompts/*.prompt.md` files (E-009, D-57): prompt files are not loaded by Copilot-harness sessions. Names follow Upstream ALDC's own migration (`al-*`, no `skill-` prefix). Every workflow skill sets `disable-model-invocation: true` — agents never load them on their own — and starts with a **Required tools** check where it depends on specific tools.
+
+| Skill | Replaces | When to use |
+|-------|----------|-------------|
+| [al-spec-create](al-spec-create/SKILL.md) | `al-spec.create` | Detailed technical specification (`{req_name}.spec.md`) before implementation |
+| [al-build](al-build/SKILL.md) | `al-build` | Build, package, deploy |
+| [al-pr-prepare](al-pr-prepare/SKILL.md) | `al-pr-prepare` | Delivery boundary: module docs, PR draft, ADO actions, close requirement |
+| [al-memory-create](al-memory-create/SKILL.md) | `al-memory.create` | Generate/update `memory.md` |
+| [al-context-create](al-context-create/SKILL.md) | `al-context.create` | Generate `context.md` for AI assistants |
+| [al-initialize](al-initialize/SKILL.md) | `al-initialize` | Environment and workspace setup |
+| [al-agent-create](al-agent-create/SKILL.md) | `al-agent.create` | BC Agents Pack: create a coded BC agent (Agent SDK) |
+| [al-agent-task](al-agent-task/SKILL.md) | `al-agent.task` | BC Agents Pack: Agent SDK task integration code |
+| [al-agent-instructions](al-agent-instructions/SKILL.md) | `al-agent.instructions`, `al-agent.build-instructions` (identical) | BC Agents Pack: natural-language agent instructions (applies `skill-agent-instructions`) |
+| [al-agent-test](al-agent-test/SKILL.md) | `al-agent.test` | BC Agents Pack: test codeunits for Agent SDK integrations |
+| [aproda-al-doc-update](aproda-al-doc-update/SKILL.md) 🟦 | `al-doc-update.aproda` | Module docs refresh (also listed above) |
 
 
 ## Creating New Skills

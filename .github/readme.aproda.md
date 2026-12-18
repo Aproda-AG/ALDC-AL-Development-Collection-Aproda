@@ -25,7 +25,7 @@ What the Aproda layer adds on top of upstream ALDC:
 | **HITL Validation instruction** | Auto-applied guardrail that wires the Deploy-Run-Verify Cycle into the HITL Validation phase |
 | **Layer meta-skill** | `skill-aproda-aldc` — explains and extends the Aproda customization layer itself; entry to `site-profile.aproda.md` |
 | **Steward guardrail** | HITL instruction that triggers on any proposed layer edit — all changes require explicit confirmation |
-| **Doc-update workflow** | `/al-doc-update` — updates living documentation after implementation; integrated into `al-developer` and `al-conductor` |
+| **Doc-update workflow** | `/aproda-al-doc-update` — updates living documentation after implementation; integrated into `al-developer` and `al-conductor` |
 | **VS Code extension** | `tools/aproda-vscode-extension/` — guided setup walkthrough, managed toolkit cache with release channels, project apply/update with layout migration, BCQuality resolver + `.external` mount, AL MCP server provider, chat tools `#aldcConfiguration` / `#bcquality` / `#startAlMcp`, validation, and internal VSIX self-update |
 | **Release skill** | `skills/skill-aproda-aldc-release/` — fork-maintainer-only release governance for the layer and internal VSIX |
 | **Overlay sync tool** | `tools/aproda-sync/` — allowlist-driven syncer to push/pull the layer between fork and projects (`Start-InitNewProject`, `Start-Pull`, `Start-Push`) |
@@ -251,7 +251,7 @@ Requirements, bugs, and tasks are tracked in Azure DevOps and flow directly into
      ```
    For `Bug`/`User Story`, the agent fetches title, description, and repro steps/acceptance criteria via the Azure DevOps MCP Server (or az CLI fallback) — no manual copy needed. For `Task`/`Feature` (no equivalent acceptance-criteria/repro-steps field), also paste the relevant work item content as additional context.
 
-   Hand it to the appropriate agent (`@al-architect` for MEDIUM/HIGH complexity, or start with `/al-spec.create` for LOW). The agent confirms the derived `req_name` before creating any files — if a plan folder for that `req_name` already exists, it stops and asks whether to extend it or choose a different name.
+   Hand it to the appropriate agent (`@al-architect` for MEDIUM/HIGH complexity, or start with `/al-spec-create` for LOW). The agent confirms the derived `req_name` before creating any files — if a plan folder for that `req_name` already exists, it stops and asks whether to extend it or choose a different name.
 
 
 See `skill-aproda-ado` for the full naming, URL construction, and CLI operation rules (`org = alphasol`, project from `aldc.yaml → ado.project`).
@@ -334,7 +334,7 @@ Both artifacts live in the project's `documentation/` folder and are committed t
 
 ## TL;DR — Extend Aproda ALDC — the two rules
 
-1. **Net-new things** (our own skills, agents, prompts, instructions) → live in the **same Upstream folders** with an **`.aproda.` infix** (files) or **`skill-aproda-*`** prefix (skill folders). They never collide with Upstream → the overlay syncer (D-18) always merges them cleanly.
+1. **Net-new things** (our own skills, agents, workflow skills, instructions) → live in the **same Upstream folders** with an **`.aproda.` infix** (files) or **`skill-aproda-*`** prefix (skill folders). They never collide with Upstream → the overlay syncer (D-18) always merges them cleanly.
 2. **Changes to Upstream behaviour** → edit the **original file in place**. The resulting **conflict on the next Upstream merge is the signal** ("Upstream changed something I also touched — review it"). We deliberately accept conflicts as a change-log rather than hiding edits in a shadow layer.
 
 There is **no separate `aproda/` override folder, no agent clones, and no `.vscode` discovery registration** — by design (see [`decisions.aproda.md`](decisions.aproda.md), D-3/D-4/D-5).
@@ -345,13 +345,13 @@ There is **no separate `aproda/` override folder, no agent clones, and no `.vsco
 
 | Primitive | Upstream example | Aproda net-new | Why |
 |-----------|------------------|----------------|-----|
-| Prompt / Workflow | `prompts/al-build.prompt.md` | `prompts/al-build.aproda.prompt.md` | ends in `.prompt.md` → Default discovery still finds it; sorts next to original |
+| Workflow | `skills/al-build/` | `skills/aproda-<name>/` | a skill with `disable-model-invocation: true`, invoked as a slash command — prompt files are no longer used (D-57) |
 | Instruction | `instructions/al-events.instructions.md` | `instructions/al-deploy.aproda.instructions.md` | ends in `.instructions.md` → `applyTo` glob still fires |
 | Agent | `agents/al-developer.agent.md` | `agents/aproda-test-runner.aproda.agent.md` | ends in `.agent.md` → discoverable; `@`-callable |
 | Skill (new) | `skills/skill-testing/` | `skills/skill-aproda-deploy-run-verify/` | folder namespace; agents read it by path |
 | Skill (extend existing) | — | `skills/skill-testing/aproda-extra-patterns.md` | new file in existing folder merges conflict-free |
 
-**Key property:** the `.aproda.` infix keeps the **type suffix intact** (`.prompt.md`, `.instructions.md`, `.agent.md`), so VS Code's default discovery and `applyTo` matching keep working **without any `.vscode/settings.json` registration**.
+**Key property:** the `.aproda.` infix keeps the **type suffix intact** (`.instructions.md`, `.agent.md`), so VS Code's default discovery and `applyTo` matching keep working **without any `.vscode/settings.json` registration**.
 
 ---
 
@@ -381,11 +381,12 @@ This table **is** the Aproda index (D-17) — the one place to answer "what has 
 | Fkh transport skill | `skills/skill-aproda-fkh/` | D-26, D-43, D-53 | **VALIDATED** (live) |
 | AL MCP integration skill (level 1) | `skills/skill-aproda-al-mcp/` | D-53 | **VALIDATED** (live on ASINST and Fkh) |
 | BC data access skill (support/RCA, SaaS) | `skills/skill-aproda-bc-data-access/` | D-55 | **VALIDATED** (live) |
+| AL source of dependency objects | `skills/skill-aproda-al-source/` | D-58 | **MEASURED** (script run on Table/18, Codeunit/80, Table/21; no test suite) |
 | BC data access app source (fork-only, never synced) | `tools/aproda-bc-data-access/` | D-55 | live |
 | AL Translation Subagent | `agents/al-translate-subagent.aproda.agent.md` | D-32 | live |
 | Steward guardrail (HITL on layer edits) | `instructions/aproda-aldc-steward.aproda.instructions.md` | D-16 | live |
 | HITL Validation instruction | `instructions/hitl-validation.aproda.instructions.md` | D-11 | live |
-| Doc-update workflow | `prompts/al-doc-update.aproda.prompt.md` | D-14 | live |
+| Doc-update workflow | `skills/aproda-al-doc-update/` (former `al-doc-update.aproda` prompt file, E-009) | D-14 / D-57 | live |
 | Layer sync (allowlist manifest + overlay script) | `tools/aproda-sync/` | D-18 | live |
 | Layer sync — README | `tools/aproda-sync/README.aproda.md` | D-18 | live |
 | Fleet management tools (fork-only: status / update / gather) | `tools/aproda-sync/fleet/` | D-21 | live |
@@ -403,11 +404,11 @@ This table **is** the Aproda index (D-17) — the one place to answer "what has 
 |------|-----|----------|
 | `copilot-instructions.md` | Agent routing and Skills/Instructions/Workflows rows for every Aproda primitive (🟦), primitive counts, BCQuality access rule | D-7 / D-16 / D-46 |
 | `agents/*.agent.md` (all Upstream agents) | Model pins (D-22); tool lists with semantic navigation (`SShadowSdk.al-lsp-for-agents`), ADO MCP tools and the extension tools `#aldcConfiguration` / `#bcquality`, exact publisher casing | D-2 / D-22 / D-48 |
-| `agents/al-developer.agent.md` | Deploy-Run-Verify Cycle and `al-doc-update` wiring | D-9 / D-14 |
-| `agents/al-conductor.agent.md` | Deploy-Run-Verify Cycle gate, `al-doc-update` row (MEDIUM/HIGH), BCQuality evidence | D-9 / D-14 / D-49 |
+| `agents/al-developer.agent.md` | Deploy-Run-Verify Cycle and `aproda-al-doc-update` wiring | D-9 / D-14 |
+| `agents/al-conductor.agent.md` | Deploy-Run-Verify Cycle gate, `aproda-al-doc-update` row (MEDIUM/HIGH), BCQuality evidence | D-9 / D-14 / D-49 |
 | `agents/al-review-subagent.agent.md`, `agents/dredd.agent.md`, `agents/al-triage.agent.md` | BCQuality via `#bcquality` with documented fallback; `al-triage` offers `skill-aproda-bc-data-access` | D-49 / D-54 / D-55 |
 | `agents/al-architect.agent.md` | CANNOT block (read-only terminal/subagent allowed for context-gathering), Model Escalation Gate | D-2 / D-22 |
-| `prompts/*.prompt.md` | Model pins and tool lists | D-2 / D-22 |
+| `skills/al-*/SKILL.md` (former `prompts/*.prompt.md`) | Converted workflows: Aproda wiring carried over; model pins dropped, tool lists became a *Required tools* check | D-2 / D-57 |
 | `tools/aldc-validate/index.js` | Two-rung `aldc.yaml` lookup, catalog/version/inventory coherence and `agentToolCasing` rules | D-17 / D-47 |
 
 ### Personal fallback (not synced)
@@ -468,7 +469,7 @@ The layer is **not** distributed by `git subtree`. A project's `.github/` has **
 | Manifest | [`tools/aproda-sync/aproda-sync.json`](tools/aproda-sync/aproda-sync.json) | the allowlist (convention globs + named net-new files + `inPlaceEdits` + ALDC framework) and the `layouts` block |
 | Syncer | [`tools/aproda-sync/Sync-AprodaLayer.ps1`](tools/aproda-sync/Sync-AprodaLayer.ps1) | `-Direction pull\|push`, overlay-copy, `-WhatIf`, SRP-safe (cmdlet-only) |
 
-**Asymmetric layout.** The **fork** stores toolkit primitives at **repo root** (`agents/`, `skills/`, `instructions/`, `prompts/`, `docs/`, `tools/`) with only `copilot-instructions.md`, `plans/` and our `*.aproda.md` under its own `.github/`; a **consuming project** stores the *whole* toolkit under `.github/`. The syncer maps every file through a **logical path** (project-layout, relative to `.github/`) and remaps Root↔`.github/` per side via the manifest `layouts` block (`fork.base="."` + a `dotGithub` exception list; `project.base=".github"`). So `agents/x.md` ↔ fork-root `agents/x.md` but project `.github/agents/x.md`, while `copilot-instructions.md` / `*.aproda.md` stay under `.github/` on both ends.
+**Asymmetric layout.** The **fork** stores toolkit primitives at **repo root** (`agents/`, `skills/`, `instructions/`, `docs/`, `tools/`) with only `copilot-instructions.md`, `plans/` and our `*.aproda.md` under its own `.github/`; a **consuming project** stores the *whole* toolkit under `.github/`. The syncer maps every file through a **logical path** (project-layout, relative to `.github/`) and remaps Root↔`.github/` per side via the manifest `layouts` block (`fork.base="."` + a `dotGithub` exception list; `project.base=".github"`). So `agents/x.md` ↔ fork-root `agents/x.md` but project `.github/agents/x.md`, while `copilot-instructions.md` / `*.aproda.md` stay under `.github/` on both ends.
 
 **Two directions, two owners untouched:**
 
@@ -481,7 +482,7 @@ The layer is **not** distributed by `git subtree`. A project's `.github/` has **
 
 ## Upstream touch-points (kept minimal)
 
-We touch Upstream files in-place only where wiring or discovery requires it. The main touch-points are `copilot-instructions.md` (routing and catalog rows so Aproda primitives are visible), the Upstream agents and prompts (Deploy-Run-Verify / `al-doc-update` wiring, model pins, tool lists, BCQuality access), the catalogs (`skills/index.md`, `agents/index.md`, …), and `tools/aldc-validate`. Each is a *deliberate* merge-point — the full list with exact changes is the [Upstream edits register](decisions.aproda.md), mirrored for the syncer in `aproda-sync.json → inPlaceEdits`. Everything else is net-new `.aproda.` / `skill-aproda-*` and never conflicts.
+We touch Upstream files in-place only where wiring or discovery requires it. The main touch-points are `copilot-instructions.md` (routing and catalog rows so Aproda primitives are visible), the Upstream agents and the converted workflow skills (Deploy-Run-Verify / `aproda-al-doc-update` wiring, model pins, tool lists, BCQuality access), the catalogs (`skills/index.md`, `agents/index.md`, …), and `tools/aldc-validate`. Each is a *deliberate* merge-point — the full list with exact changes is the [Upstream edits register](decisions.aproda.md), mirrored for the syncer in `aproda-sync.json → inPlaceEdits`. Everything else is net-new `.aproda.` / `skill-aproda-*` and never conflicts.
 
 ---
 

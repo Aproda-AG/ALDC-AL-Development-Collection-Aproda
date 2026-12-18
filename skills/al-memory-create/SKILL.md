@@ -1,9 +1,9 @@
 ---
-agent: agent
-model: GPT-5.6 Terra (copilot)
+name: al-memory-create
 description: "Generate or update memory.md file tracking decisions, changes, and learnings throughout project development for continuity across sessions"
-tools: [read/problems, edit, search/changes, 'markitdown/*', 'upstash/context7/*', todo]
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-memory.create.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-memory-create: port Upstream changes here by hand. -->
 
 # AL Memory File Generator
 

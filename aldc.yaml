@@ -40,8 +40,9 @@ aproda:
       - "skills/skill-aproda-fkh/SKILL.md"
       - "skills/skill-aproda-al-mcp/SKILL.md"
       - "skills/skill-aproda-bc-data-access/SKILL.md"
-    workflows:
-      - "prompts/al-doc-update.aproda.prompt.md"
+      - "skills/skill-aproda-al-source/SKILL.md"
+    workflows:   # E-009/D-57: workflows are skills (disable-model-invocation: true), not prompt files
+      - "skills/aproda-al-doc-update/SKILL.md"
     instructions:
       - "instructions/hitl-validation.aproda.instructions.md"
       - "instructions/aproda-aldc-steward.aproda.instructions.md"
@@ -140,13 +141,13 @@ required:
     - "agents/al-review-subagent.agent.md"
     - "agents/al-implement-subagent.agent.md"
 
-  workflows:
-    - "prompts/al-spec.create.prompt.md"
-    - "prompts/al-build.prompt.md"
-    - "prompts/al-pr-prepare.prompt.md"
-    - "prompts/al-memory.create.prompt.md"
-    - "prompts/al-context.create.prompt.md"
-    - "prompts/al-initialize.prompt.md"
+  workflows:   # E-009/D-57: workflow skills (former prompts/*.prompt.md)
+    - "skills/al-spec-create/SKILL.md"
+    - "skills/al-build/SKILL.md"
+    - "skills/al-pr-prepare/SKILL.md"
+    - "skills/al-memory-create/SKILL.md"
+    - "skills/al-context-create/SKILL.md"
+    - "skills/al-initialize/SKILL.md"
 
   skills:
     required:
@@ -165,8 +166,6 @@ required:
 
   catalog:
     - "skills/index.md"
-    - "prompts/index.md"
-    - "prompts/README.md"
     - "agents/index.md"          # registered T-11 (E-006): was previously unsynced to consumer projects
     - "docs/copilot-reference.md" # registered T-14 (E-006, F-11): human-facing reference linked from the entrypoint
     - "docs/bcquality.md"        # registered T-29 (E-006): linked from the tracked .external/README.md, so it must ship too
@@ -201,12 +200,11 @@ optional:
     - "skills/skill-agent-toolkit/SKILL.md"
     - "skills/skill-manifest/SKILL.md"
     - "skills/skill-contribution-assistant/SKILL.md"
-  workflows:
-    - "prompts/al-agent.create.prompt.md"
-    - "prompts/al-agent.task.prompt.md"
-    - "prompts/al-agent.instructions.prompt.md"
-    - "prompts/al-agent.test.prompt.md"
-    - "prompts/al-agent.build-instructions.prompt.md"
+  workflows:   # E-009/D-57: workflow skills (former prompts; al-agent.build-instructions was a duplicate of al-agent.instructions)
+    - "skills/al-agent-create/SKILL.md"
+    - "skills/al-agent-task/SKILL.md"
+    - "skills/al-agent-instructions/SKILL.md"
+    - "skills/al-agent-test/SKILL.md"
   instructions:
     - "instructions/al-agent-toolkit.instructions.md"
   tools:

@@ -1,9 +1,9 @@
 ---
-agent: agent
-model: GPT-5.6 Terra (copilot)
+name: al-context-create
 description: "Generate or update context.md file documenting project structure, architecture, and key patterns for AI assistants and developers"
-tools: [vscode/memory, read/readFile, edit, search, 'microsoft-docs/*', 'al-symbols-mcp/*', todo]
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-context.create.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-context-create: port Upstream changes here by hand. -->
 
 # AL Context File Generator
 

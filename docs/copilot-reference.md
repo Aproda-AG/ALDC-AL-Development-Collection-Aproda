@@ -72,7 +72,7 @@ end;
 ### 2. Use the Right Tool
 
 - **Strategic questions** → Use agents (`@AL Architecture & Design Specialist`, `@AL Implementation Specialist`, etc.)
-- **Tactical tasks** → Use workflows (`@workspace use al-build`)
+- **Tactical tasks** → Use workflows (`/al-build`)
 - **Normal coding** → Let auto-applied instructions work in background
 
 ### 3. Trust the Auto-Instructions
@@ -92,7 +92,7 @@ Always review Copilot suggestions:
 
 ## Workspace Structure
 
-🟦 marks Aproda `.aproda.` layer additions (see [`../readme.aproda.md`](../readme.aproda.md) + [`../decisions.aproda.md`](../decisions.aproda.md)). Counts reflect the actual repo, not a fixed spec number — re-check `agents/`, `skills/`, `prompts/`, `instructions/` directly if in doubt.
+🟦 marks Aproda `.aproda.` layer additions (see [`../readme.aproda.md`](../readme.aproda.md) + [`../decisions.aproda.md`](../decisions.aproda.md)). Counts reflect the actual repo, not a fixed spec number — re-check `agents/`, `skills/`, `instructions/` directly if in doubt.
 
 ```
 ALDC-Core/ (Aproda-extended)
@@ -106,18 +106,18 @@ ALDC-Core/ (Aproda-extended)
 │   ├── al-triage.agent.md / dredd.agent.md / al-agent-builder.agent.md          # user-facing
 │   ├── al-planning-subagent.agent.md / al-implement-subagent.agent.md / al-review-subagent.agent.md   # internal (user-invocable: false)
 │   └── al-translate-subagent.aproda.agent.md                                                       🟦  # internal
-├── skills/                                # 23 composable knowledge modules
+├── skills/                                # 35 skills: 24 knowledge (loaded on demand) + 11 workflow (slash commands)
 │   ├── skill-api / skill-copilot / skill-debug / skill-events / skill-estimation / skill-migrate /
 │   │   skill-pages / skill-performance / skill-permissions / skill-testing / skill-translate / skill-manifest   # 12 core, loaded on demand
 │   ├── skill-agent-instructions / skill-agent-task-patterns / skill-agent-toolkit                                # 3 BC Agents Pack
 │   ├── skill-contribution-assistant                                                                              # 1 meta (skill authoring)
-│   └── skill-aproda-ado / skill-aproda-aldc / skill-aproda-aldc-release /
-│       skill-aproda-deploy-run-verify / skill-aproda-fkh / skill-aproda-al-mcp /
-│       skill-aproda-bc-data-access                                                                       🟦  # 7 Aproda
-├── prompts/                               # 12 workflows
-│   ├── al-spec.create / al-build / al-pr-prepare / al-memory.create / al-context.create / al-initialize   # 6 core
-│   ├── al-agent.create / al-agent.task / al-agent.instructions / al-agent.test / al-agent.build-instructions  # 5 BC Agents Pack
-│   └── al-doc-update.aproda.prompt.md                                                                      🟦
+│   ├── skill-aproda-ado / skill-aproda-aldc / skill-aproda-aldc-release /
+│   │   skill-aproda-deploy-run-verify / skill-aproda-fkh / skill-aproda-al-mcp /
+│   │   skill-aproda-bc-data-access / skill-aproda-al-source                                              🟦  # 8 Aproda
+│   ├── al-spec-create / al-build / al-pr-prepare / al-memory-create /
+│   │   al-context-create / al-initialize                                                         # 6 core workflows (former prompts/, E-009)
+│   ├── al-agent-create / al-agent-task / al-agent-instructions / al-agent-test             # 4 BC Agents Pack workflows
+│   └── aproda-al-doc-update                                                                    🟦  # 1 Aproda workflow
 ├── readme.aproda.md / decisions.aproda.md / site-profile.aproda.md / aldc.yaml                             🟦  # Aproda layer docs + config (repo root)
 ├── docs/
 │   ├── framework/
@@ -258,9 +258,9 @@ For agent development with AI Development Toolkit:
 - skill-agent-task-patterns — 8 SDK integration patterns
 - skill-agent-instructions — instruction authoring framework
 - skill-agent-toolkit — Agent SDK/Designer architecture, interfaces, naming conventions
-- al-agent.create / al-agent.task / al-agent.instructions / al-agent.test / al-agent.build-instructions — workflows
+- /al-agent-create / /al-agent-task / /al-agent-instructions / /al-agent-test — workflows (slash commands)
 
-Integrated mode: @AL Architecture & Design Specialist + al-spec.create + @AL Development Conductor
+Integrated mode: @AL Architecture & Design Specialist + al-spec-create + @AL Development Conductor
 (architect loads skill-agent-task-patterns for design decisions)
 
 ### Meta skill (framework authoring, not BC-agent-specific)

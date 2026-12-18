@@ -1,14 +1,30 @@
 ---
-agent: agent
-tools: [vscode/askQuestions, vscode/toolSearch, read/readFile, edit/editFiles, search/codebase, 'microsoft-docs/*', 'upstash/context7/*', 'al-symbols-mcp/*', ms-dynamics-smb.al/al_symbolsearch, ms-dynamics-smb.al/al_symbolrelations]
+name: al-agent-task
 description: "Generate AL code for Business Central Agent SDK task integration. Applies the patterns from skill-agent-task-patterns to produce production-ready codeunits, page extensions, and event subscribers — verified against the runtime API availability matrix."
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-agent.task.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-agent-task: port Upstream changes here by hand. -->
 
 # Workflow: Generate Agent Task Integration Code
 
 Generates production-ready AL code for agent task integration. This prompt does not contain pattern knowledge — it applies the patterns from `skill-agent-task-patterns`.
 
 **Load skill first**: `skill-agent-task-patterns` (8 patterns A–H, SDK codeunits, API availability matrix, OnPrem-only restrictions, workarounds).
+
+## Required tools (check first)
+
+Before step 1, confirm these tools are available to you (search deferred tools before concluding one
+is missing). Names differ by harness — match the bare name (`al_symbolsearch`) or the qualified one
+(`ms-dynamics-smb.al/al_symbolsearch`).
+
+| Tool | Needed for | If missing |
+|---|---|---|
+| `a` | l | _ |
+| `V` | e | r |
+| `R` | e | q |
+
+If a **required** tool is missing: tell the user which tool, what it affects, and ask whether to stop
+or continue without it. Never silently skip the step it supports.
 
 ## Step 1 — Gather context
 

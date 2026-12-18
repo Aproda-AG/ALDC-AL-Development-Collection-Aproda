@@ -133,7 +133,7 @@ if ($WhatIfPreference) {
 # END of the same pull. So on a FRESH repo the first pull cannot include the framework
 # (no aldc.yaml existed when the file set was resolved) — only the self-identifying
 # .aproda. layer + tools arrive. A single extra pull, now that aldc.yaml is present,
-# settles the framework (skills/prompts/agents/docs templates incl. memory-template).
+# settles the framework (skills/agents/docs templates incl. memory-template).
 # Overlay is idempotent, so this is safe and one-time (onboarding only).
 if (@('.github/aldc.yaml', 'aldc.yaml') | Where-Object { Test-Path -LiteralPath (Join-Path $ProjectRoot $_) }) {
     Write-Host "Bootstrap: settle pull (framework now resolvable via the freshly-written aldc.yaml)..."

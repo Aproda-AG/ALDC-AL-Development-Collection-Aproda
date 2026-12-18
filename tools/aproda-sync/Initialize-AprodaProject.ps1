@@ -122,7 +122,7 @@ else {
 
 # ── Init 3: ensure the *.code-workspace carries the roots ALDC needs ──────────
 # Two roots must be present for the toolkit to work when you open the workspace:
-#   1) the .github root — the toolkit (copilot-instructions, instructions/, prompts/,
+#   1) the .github root — the toolkit (copilot-instructions, instructions/, skills/,
 #      agents/) lives here; surfacing it as a folder keeps it editable/visible.
 #   2) the .external virtual root (constant `aldc-external:/` URI, D-54) — BCQuality is served
 #      by the Aproda extension, never mounted directly (a workspace root cannot exclude

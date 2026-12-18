@@ -1,14 +1,36 @@
 ---
-agent: agent
-model: GPT-5.6 Terra (copilot)
+name: al-build
 description: 'Build, package, and deploy AL extensions to Business Central environments.'
-tools: [vscode, execute, read, agent, edit, search, web, ms-dynamics-smb.al/al_build, ms-dynamics-smb.al/al_downloadsymbols, ms-dynamics-smb.al/al_publish, ms-dynamics-smb.al/al_symbolsearch, ms-dynamics-smb.al/al_get_diagnostics, todo]
-
+argument-hint: "[Development|Testing|Production]"
+disable-model-invocation: true
 ---
+<!-- Converted from prompts/al-build.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-build: port Upstream changes here by hand. -->
 
 # Build and Deploy AL Extension
 
-Your goal is to build and deploy the AL extension for `${input:DeploymentType}` environment.
+Your goal is to build and deploy the AL extension for `{DeploymentType}` environment.
+## Inputs
+
+Taken from the slash-command arguments. **If an input was not given, ask the user before step 1.**
+
+- `{DeploymentType}` — Target environment type: `Development`, `Testing` or `Production`
+
+## Required tools (check first)
+
+Before step 1, confirm these tools are available to you (search deferred tools before concluding one
+is missing). Names differ by harness — match the bare name (`al_symbolsearch`) or the qualified one
+(`ms-dynamics-smb.al/al_symbolsearch`).
+
+| Tool | Needed for | If missing |
+|---|---|---|
+| `al_build` | Compiling and packaging | Required — stop |
+| `al_publish` | Deploying to the environment | Required for deploy — offer build-only |
+| `al_get_diagnostics` | Reading compiler diagnostics | Optional — read the build output instead |
+| `al_downloadsymbols` | Fetching missing symbols | Optional |
+
+If a **required** tool is missing: tell the user which tool, what it affects, and ask whether to stop
+or continue without it. Never silently skip the step it supports.
+
 ## Select Deployment Strategy
 Based on #codebase select the appropriate deployment strategy
 Ask and confirm with the user before proceeding.

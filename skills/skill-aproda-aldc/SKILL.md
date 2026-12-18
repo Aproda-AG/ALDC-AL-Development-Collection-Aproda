@@ -58,7 +58,7 @@ Answer from the knowledge map above. Core facts to convey when onboarding someon
 - **Two mechanisms only** (the TL;DR of `readme.aproda.md`):
   1. **Net-new** things use the **`.aproda.` infix** (files) or **`skill-aproda-*`** prefix (folders) → they never collide → the allowlist overlay sync selects them deliberately.
   2. **Changes to Upstream behaviour** are **in-place edits** of the original file → the next-pull **merge conflict is the deliberate change-log**.
-- The `.aproda.` infix keeps the **type suffix intact** (`.prompt.md`, `.instructions.md`, `.agent.md`) so default discovery + `applyTo` keep working with zero registration.
+- The `.aproda.` infix keeps the **type suffix intact** (`.instructions.md`, `.agent.md`) so default discovery + `applyTo` keep working with zero registration. Workflows are skills (`skills/aproda-<name>/`, `disable-model-invocation: true`, unprefixed like Upstream's `al-*` workflow skills) — no prompt files since D-57.
 - When the user is **about to change** something, always surface the relevant **decision (D-N)** so they don't unknowingly revert a deliberate choice (this is the steward guardrail's whole purpose).
 
 ## Extend / change mode
@@ -101,9 +101,9 @@ A primitive that follows D-2 and D-4 perfectly is still **invisible** until ever
 
 | You added/removed/renamed | Update these |
 |---|---|
-| Skill | `skills/index.md` · entrypoint Skills table (mark 🟦 if Aproda) · `readme.aproda.md` inventory (if `skill-aproda-*`) · `docs/copilot-reference.md` if it belongs to a documented sub-area (e.g. BC Agents Pack) |
+| Skill | `skills/index.md` · entrypoint Skills table (mark 🟦 if Aproda) · `readme.aproda.md` inventory (if `skill-aproda-*`) · `docs/copilot-reference.md` if it belongs to a documented sub-area (e.g. BC Agents Pack) · `tools/aproda-sync/templates/gitignore-block.txt` (projects ignore toolkit skills folder by folder) |
 | Agent | `agents/index.md` · entrypoint Agent Routing **and** Quick routing guide · `readme.aproda.md` inventory (if `.aproda.`) |
-| Workflow | `prompts/index.md` · `prompts/README.md` · entrypoint Workflows table · `readme.aproda.md` inventory (if `.aproda.`) |
+| Workflow (= skill with `disable-model-invocation: true`, D-57) | everything in the Skill row · `skills/index.md` → *Workflow Skills* · entrypoint Workflows table |
 | Instruction | `instructions/index.md` · entrypoint Auto-Applied Instructions table · `readme.aproda.md` inventory (if `.aproda.`) |
 | Any | entrypoint header count + footer "Primitives" line · `docs/copilot-reference.md` Workspace Structure tree · `aldc.yaml` (`required`/`optional` for Core, `aproda.primitives` for layer) |
 

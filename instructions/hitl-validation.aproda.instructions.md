@@ -36,7 +36,7 @@ draft
        → agent resolves TODO issues one-by-one + deploy-run-verify → DONE
        → when last issue = DONE: inform user — "all issues resolved, ready for al-pr-prepare"
          (no status change needed — pr-prepare moves row to Completed once its
-         Completion Gate is satisfied: PR + ADO-Kommentar/State + al-doc-update)
+         Completion Gate is satisfied: PR + ADO-Kommentar/State + aproda-al-doc-update)
   → al-pr-prepare: moves row to ## Completed Requirements
 ```
 
