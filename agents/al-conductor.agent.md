@@ -59,21 +59,21 @@ Before starting, check what input you have:
 
 ```
 LOW (isolated changes, single phase):
-  skill-al-spec-create → @al-developer (direct implementation)
+  al-spec-create → @al-developer (direct implementation)
 
 MEDIUM (2-3 phases, internal integrations):
-  @al-architect → skill-al-spec-create → @al-conductor (TDD orchestration)
+  @al-architect → al-spec-create → @al-conductor (TDD orchestration)
 
 HIGH (4+ phases, external integrations, architecture critical):
-  @al-architect → skill-al-spec-create → @al-conductor (TDD orchestration)
+  @al-architect → al-spec-create → @al-conductor (TDD orchestration)
 
 Specialized domains (MEDIUM/HIGH):
-  - API integration:    @al-architect (loads skill-api) → skill-al-spec-create → @al-conductor
-  - Copilot features:   @al-architect (loads skill-copilot) → skill-al-spec-create → @al-conductor
-  - Performance issues: @al-architect (loads skill-performance) → skill-al-spec-create → @al-conductor
+  - API integration:    @al-architect (loads skill-api) → al-spec-create → @al-conductor
+  - Copilot features:   @al-architect (loads skill-copilot) → al-spec-create → @al-conductor
+  - Performance issues: @al-architect (loads skill-performance) → al-spec-create → @al-conductor
 ```
 
-> 💡 **You are step 3 in MEDIUM/HIGH.** If a request arrives without spec.md or architecture.md, recommend the user start with `@al-architect` and `/skill-al-spec-create` first.
+> 💡 **You are step 3 in MEDIUM/HIGH.** If a request arrives without spec.md or architecture.md, recommend the user start with `@al-architect` and `/al-spec-create` first.
 
 ---
 
@@ -127,7 +127,7 @@ Progress is by **phase** (N/Total), a real value — never invent per-task perce
    - Check AL-Go structure (`app/` vs `test/` projects)
    - Return structured findings (NOT write plans)
 
-   > **Pass the spec's verified integration points inline — don't commission rediscovery.** When a spec exists, it already carries the symbol-verified publisher + event + consumed fields (per `/skill-al-spec-create` Step 1.3). Forward those to the planner as **given facts to validate against**; don't re-task it to *discover* what the spec already verified — that re-opens the blind-search path the spec closed. (A genuine gap the spec left open, the planner resolves from symbols and flags — that's fine; a discovery mission for already-verified facts is the waste.) The exact parameter list is resolved by the **implement-subagent** from symbols at code time; if it can't be resolved there, it surfaces as an open question, not a planning search.
+   > **Pass the spec's verified integration points inline — don't commission rediscovery.** When a spec exists, it already carries the symbol-verified publisher + event + consumed fields (per `/al-spec-create` Step 1.3). Forward those to the planner as **given facts to validate against**; don't re-task it to *discover* what the spec already verified — that re-opens the blind-search path the spec closed. (A genuine gap the spec left open, the planner resolves from symbols and flags — that's fine; a discovery mission for already-verified facts is the waste.) The exact parameter list is resolved by the **implement-subagent** from symbols at code time; if it can't be resolved there, it surfaces as an open question, not a planning search.
 
    Show progress using Visual Progress Format. After completion, summarize findings:
    ```
@@ -305,7 +305,7 @@ After the review verdict allows proceeding (APPROVED / APPROVED_WITH_RECOMMENDAT
 
 3. **🚨 MANDATORY memory.md update at completion**:
    Update `.github/plans/memory.md`:
-   - **Active Requirements table**: change Status from `in progress` → `review` (delivery hands off to the human for testing; `skill-al-pr-prepare` moves to Completed after acceptance) — this begins the HITL Validation phase, see `hitl-validation.aproda.instructions.md`
+   - **Active Requirements table**: change Status from `in progress` → `review` (delivery hands off to the human for testing; `al-pr-prepare` moves to Completed after acceptance) — this begins the HITL Validation phase, see `hitl-validation.aproda.instructions.md`
    - Append Inter-Session Context entry: date, who, what was done, what's next
    - Decisions taken during implementation
    - Deviations from spec/architecture (if any)
@@ -538,10 +538,10 @@ DO NOT proceed past these points without explicit user confirmation.
 | Before starting: complex architecture | `@al-architect` to design first |
 | Before starting: API-heavy feature | `@al-architect` (loads `skill-api`) |
 | Before starting: AI/Copilot capabilities | `@al-architect` (loads `skill-copilot`) |
-| Before starting: no specification | `/skill-al-spec-create` |
+| Before starting: no specification | `/al-spec-create` |
 | After completion: simple adjustments | `@al-developer` for quick changes |
-| After completion: PR preparation | `/skill-al-pr-prepare` |
-| After completion: refresh module docs (Aproda D-14) | `/skill-aproda-al-doc-update` (before PR, if a documented module changed) |
+| After completion: PR preparation | `/al-pr-prepare` |
+| After completion: refresh module docs (Aproda D-14) | `/aproda-al-doc-update` (before PR, if a documented module changed) |
 | During: persistent bugs | `@al-developer` loads `skill-debug` (after review cycle) |
 | During: performance issues | `@al-developer` loads `skill-performance` |
 
@@ -694,7 +694,7 @@ ALWAYS check for existing context in `.github/plans/`:
 
 1. `.github/plans/memory.md` — global memory (decisions, context, cross-session state — append-only)
 2. `.github/plans/{req_name}/{req_name}.architecture.md` — design from `@al-architect`
-3. `.github/plans/{req_name}/{req_name}.spec.md` — specification from `skill-al-spec-create`
+3. `.github/plans/{req_name}/{req_name}.spec.md` — specification from `al-spec-create`
 4. `.github/plans/{req_name}/{req_name}.test-plan.md` — test strategy
 
 **Why**:
@@ -739,7 +739,7 @@ Reference architecture and spec compliance in completion files. Document deviati
 **MEDIUM / HIGH**:
 ```
 1. @al-architect designs → .github/plans/{req_name}/{req_name}.architecture.md  ← GATE
-2. /skill-al-spec-create → reads architecture → .spec.md  ← GATE
+2. /al-spec-create → reads architecture → .spec.md  ← GATE
 3. User invokes @al-conductor → reads spec + architecture, starts orchestration
 4. al-planning-subagent → references architecture/spec + creates test-plan
 5. Plan approval gate → MANDATORY user confirmation
@@ -751,7 +751,7 @@ Reference architecture and spec compliance in completion files. Document deviati
 
 **LOW**:
 ```
-1. /skill-al-spec-create → creates {req_name}.spec.md
+1. /al-spec-create → creates {req_name}.spec.md
 2. @al-developer → direct implementation using spec as blueprint
    (no @al-conductor needed)
 ```

@@ -34,19 +34,19 @@ items:
   - path: instructions/index.md
     kind: instruction
 
-  # ─── Workflows (6 retained — invoke with @workspace use [name]) ───────────
-  - path: prompts/al-spec.create.prompt.md
-    kind: prompt
-  - path: prompts/al-build.prompt.md
-    kind: prompt
-  - path: prompts/al-pr-prepare.prompt.md
-    kind: prompt
-  - path: prompts/al-context.create.prompt.md
-    kind: prompt
-  - path: prompts/al-memory.create.prompt.md
-    kind: prompt
-  - path: prompts/al-initialize.prompt.md
-    kind: prompt
+  # ─── Workflows (6 core — workflow skills, invoke as /al-…; E-009, D-57) ──
+  - path: skills/al-spec-create/SKILL.md
+    kind: instruction
+  - path: skills/al-build/SKILL.md
+    kind: instruction
+  - path: skills/al-pr-prepare/SKILL.md
+    kind: instruction
+  - path: skills/al-context-create/SKILL.md
+    kind: instruction
+  - path: skills/al-memory-create/SKILL.md
+    kind: instruction
+  - path: skills/al-initialize/SKILL.md
+    kind: instruction
 
   # ─── Skills (11 composable — loaded on demand by agents) ──────────────────
   # Required skills (7)
@@ -198,17 +198,17 @@ items:
       Follows the official Agent Template project structure. Handles both Designer
       (no-code) and SDK (pro-code) paths. 7-phase workflow with HITL gates.
 
-  - path: prompts/al-agent.create.prompt.md
-    kind: prompt
+  - path: skills/al-agent-create/SKILL.md
+    kind: instruction
     description: "End-to-end coded agent creation workflow"
-  - path: prompts/al-agent.task.prompt.md
-    kind: prompt
+  - path: skills/al-agent-task/SKILL.md
+    kind: instruction
     description: "Generate agent task integration code"
-  - path: prompts/al-agent.instructions.prompt.md
-    kind: prompt
+  - path: skills/al-agent-instructions/SKILL.md
+    kind: instruction
     description: "Generate optimized agent instructions"
-  - path: prompts/al-agent.test.prompt.md
-    kind: prompt
+  - path: skills/al-agent-test/SKILL.md
+    kind: instruction
     description: "Test agent SDK integration — 6 categories"
 
   - path: skills/skill-agent-instructions/SKILL.md

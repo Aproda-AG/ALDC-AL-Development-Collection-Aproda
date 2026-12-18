@@ -2,6 +2,10 @@
 
 Branch `feature/e009-prompts-to-skills`, uncommitted working tree on top of `aproda` @ `5b9e4ec`.
 
+> **Superseded naming (2026-12-18).** This run used `skill-al-*` names and merged the agent-instructions
+> workflow into `skill-agent-instructions`. Both were changed to Upstream's own migration (`al-*`,
+> separate `al-agent-instructions`, `aproda-al-doc-update`); see evidence run 2.
+
 ## Phase 1 — per-workflow classification
 
 Source: frontmatter `tools:` of each prompt, reduced to the tools the **body** actually names
@@ -44,5 +48,5 @@ Both: `Done — 146 file(s) copied + 1 dual-variant (pull)`, no errors.
 ## Not yet done
 
 - **Phase 4 — live test in a Copilot-harness session** (needs a human in VS Code): skills visible in
-  *Chat: Open Customizations → Skills*; `/skill-al-build` and `/skill-al-spec-create` run once each; tool
+  *Chat: Open Customizations → Skills*; `/al-build` and `/al-spec-create` run once each; tool
   activity shows `al_build` / `al_symbolsearch` actually called, or the *Required tools* check reports them missing.

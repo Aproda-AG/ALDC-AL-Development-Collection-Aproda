@@ -1,9 +1,9 @@
 ---
-name: skill-aproda-al-doc-update
+name: aproda-al-doc-update
 description: "Aproda: refresh the durable per-module documentation (technical reference EN + user handbook de-CH) under .github/documentation/<Module>/ from the current code + spec. Run at the delivery boundary."
 disable-model-invocation: true
 ---
-<!-- Converted from prompts/al-doc-update.aproda.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
+<!-- Converted from prompts/al-doc-update.aproda.prompt.md (E-009, D-57). Aproda workflow, no Upstream counterpart. -->
 
 # AL Module Documentation Update (Aproda)
 

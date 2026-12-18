@@ -1,10 +1,10 @@
 ---
-name: skill-al-spec-create
+name: al-spec-create
 description: 'Create a detailed technical specification (.spec.md) that serves as an implementable blueprint for Business Central features. Reads architecture.md if exists. Outputs to .github/plans/{req_name}/.'
 argument-hint: "[req_name] [LOW|MEDIUM|HIGH]"
 disable-model-invocation: true
 ---
-<!-- Converted from prompts/al-spec.create.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
+<!-- Converted from prompts/al-spec.create.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-spec-create: port Upstream changes here by hand. -->
 
 # AL Technical Specification Workflow
 

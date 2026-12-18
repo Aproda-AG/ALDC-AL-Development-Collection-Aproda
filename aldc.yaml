@@ -42,7 +42,7 @@ aproda:
       - "skills/skill-aproda-bc-data-access/SKILL.md"
       - "skills/skill-aproda-al-source/SKILL.md"
     workflows:   # E-009/D-57: workflows are skills (disable-model-invocation: true), not prompt files
-      - "skills/skill-aproda-al-doc-update/SKILL.md"
+      - "skills/aproda-al-doc-update/SKILL.md"
     instructions:
       - "instructions/hitl-validation.aproda.instructions.md"
       - "instructions/aproda-aldc-steward.aproda.instructions.md"
@@ -142,12 +142,12 @@ required:
     - "agents/al-implement-subagent.agent.md"
 
   workflows:   # E-009/D-57: workflow skills (former prompts/*.prompt.md)
-    - "skills/skill-al-spec-create/SKILL.md"
-    - "skills/skill-al-build/SKILL.md"
-    - "skills/skill-al-pr-prepare/SKILL.md"
-    - "skills/skill-al-memory-create/SKILL.md"
-    - "skills/skill-al-context-create/SKILL.md"
-    - "skills/skill-al-initialize/SKILL.md"
+    - "skills/al-spec-create/SKILL.md"
+    - "skills/al-build/SKILL.md"
+    - "skills/al-pr-prepare/SKILL.md"
+    - "skills/al-memory-create/SKILL.md"
+    - "skills/al-context-create/SKILL.md"
+    - "skills/al-initialize/SKILL.md"
 
   skills:
     required:
@@ -200,10 +200,11 @@ optional:
     - "skills/skill-agent-toolkit/SKILL.md"
     - "skills/skill-manifest/SKILL.md"
     - "skills/skill-contribution-assistant/SKILL.md"
-  workflows:   # E-009/D-57: al-agent.instructions + al-agent.build-instructions merged into skill-agent-instructions
-    - "skills/skill-al-agent-create/SKILL.md"
-    - "skills/skill-al-agent-task/SKILL.md"
-    - "skills/skill-al-agent-test/SKILL.md"
+  workflows:   # E-009/D-57: workflow skills (former prompts; al-agent.build-instructions was a duplicate of al-agent.instructions)
+    - "skills/al-agent-create/SKILL.md"
+    - "skills/al-agent-task/SKILL.md"
+    - "skills/al-agent-instructions/SKILL.md"
+    - "skills/al-agent-test/SKILL.md"
   instructions:
     - "instructions/al-agent-toolkit.instructions.md"
   tools:

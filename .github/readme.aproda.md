@@ -25,7 +25,7 @@ What the Aproda layer adds on top of upstream ALDC:
 | **HITL Validation instruction** | Auto-applied guardrail that wires the Deploy-Run-Verify Cycle into the HITL Validation phase |
 | **Layer meta-skill** | `skill-aproda-aldc` — explains and extends the Aproda customization layer itself; entry to `site-profile.aproda.md` |
 | **Steward guardrail** | HITL instruction that triggers on any proposed layer edit — all changes require explicit confirmation |
-| **Doc-update workflow** | `/skill-aproda-al-doc-update` — updates living documentation after implementation; integrated into `al-developer` and `al-conductor` |
+| **Doc-update workflow** | `/aproda-al-doc-update` — updates living documentation after implementation; integrated into `al-developer` and `al-conductor` |
 | **VS Code extension** | `tools/aproda-vscode-extension/` — guided setup walkthrough, managed toolkit cache with release channels, project apply/update with layout migration, BCQuality resolver + `.external` mount, AL MCP server provider, chat tools `#aldcConfiguration` / `#bcquality` / `#startAlMcp`, validation, and internal VSIX self-update |
 | **Release skill** | `skills/skill-aproda-aldc-release/` — fork-maintainer-only release governance for the layer and internal VSIX |
 | **Overlay sync tool** | `tools/aproda-sync/` — allowlist-driven syncer to push/pull the layer between fork and projects (`Start-InitNewProject`, `Start-Pull`, `Start-Push`) |
@@ -251,7 +251,7 @@ Requirements, bugs, and tasks are tracked in Azure DevOps and flow directly into
      ```
    For `Bug`/`User Story`, the agent fetches title, description, and repro steps/acceptance criteria via the Azure DevOps MCP Server (or az CLI fallback) — no manual copy needed. For `Task`/`Feature` (no equivalent acceptance-criteria/repro-steps field), also paste the relevant work item content as additional context.
 
-   Hand it to the appropriate agent (`@al-architect` for MEDIUM/HIGH complexity, or start with `/skill-al-spec-create` for LOW). The agent confirms the derived `req_name` before creating any files — if a plan folder for that `req_name` already exists, it stops and asks whether to extend it or choose a different name.
+   Hand it to the appropriate agent (`@al-architect` for MEDIUM/HIGH complexity, or start with `/al-spec-create` for LOW). The agent confirms the derived `req_name` before creating any files — if a plan folder for that `req_name` already exists, it stops and asks whether to extend it or choose a different name.
 
 
 See `skill-aproda-ado` for the full naming, URL construction, and CLI operation rules (`org = alphasol`, project from `aldc.yaml → ado.project`).
@@ -315,13 +315,13 @@ The agent creates or updates a `{req_name}-hitl-validation-issues.md` file in `.
 
 **When HITL Validation is successful:**
 
-Run `/skill-al-pr-prepare` (see next section). This closes the current HITL Validation and the entire plan folder for this requirement. Any further changes or fixes — even small follow-ups — start as a **new** `.github/plans/{new-req-name}/` folder.
+Run `/al-pr-prepare` (see next section). This closes the current HITL Validation and the entire plan folder for this requirement. Any further changes or fixes — even small follow-ups — start as a **new** `.github/plans/{new-req-name}/` folder.
 
 ---
 
 ### PR preparation — living documentation
 
-When running `/skill-al-pr-prepare` (or the equivalent conductor phase), two documentation artifacts are **created or updated** as part of every PR:
+When running `/al-pr-prepare` (or the equivalent conductor phase), two documentation artifacts are **created or updated** as part of every PR:
 
 | Artifact | What it contains |
 |----------|-----------------|
@@ -345,7 +345,7 @@ There is **no separate `aproda/` override folder, no agent clones, and no `.vsco
 
 | Primitive | Upstream example | Aproda net-new | Why |
 |-----------|------------------|----------------|-----|
-| Workflow | `skills/skill-al-build/` | `skills/skill-aproda-<name>/` | a skill with `disable-model-invocation: true`, invoked as a slash command — prompt files are no longer used (D-57) |
+| Workflow | `skills/al-build/` | `skills/aproda-<name>/` | a skill with `disable-model-invocation: true`, invoked as a slash command — prompt files are no longer used (D-57) |
 | Instruction | `instructions/al-events.instructions.md` | `instructions/al-deploy.aproda.instructions.md` | ends in `.instructions.md` → `applyTo` glob still fires |
 | Agent | `agents/al-developer.agent.md` | `agents/aproda-test-runner.aproda.agent.md` | ends in `.agent.md` → discoverable; `@`-callable |
 | Skill (new) | `skills/skill-testing/` | `skills/skill-aproda-deploy-run-verify/` | folder namespace; agents read it by path |
@@ -386,7 +386,7 @@ This table **is** the Aproda index (D-17) — the one place to answer "what has 
 | AL Translation Subagent | `agents/al-translate-subagent.aproda.agent.md` | D-32 | live |
 | Steward guardrail (HITL on layer edits) | `instructions/aproda-aldc-steward.aproda.instructions.md` | D-16 | live |
 | HITL Validation instruction | `instructions/hitl-validation.aproda.instructions.md` | D-11 | live |
-| Doc-update workflow | `skills/skill-aproda-al-doc-update/` (former `al-doc-update.aproda` prompt file, E-009) | D-14 / D-57 | live |
+| Doc-update workflow | `skills/aproda-al-doc-update/` (former `al-doc-update.aproda` prompt file, E-009) | D-14 / D-57 | live |
 | Layer sync (allowlist manifest + overlay script) | `tools/aproda-sync/` | D-18 | live |
 | Layer sync — README | `tools/aproda-sync/README.aproda.md` | D-18 | live |
 | Fleet management tools (fork-only: status / update / gather) | `tools/aproda-sync/fleet/` | D-21 | live |
@@ -404,11 +404,11 @@ This table **is** the Aproda index (D-17) — the one place to answer "what has 
 |------|-----|----------|
 | `copilot-instructions.md` | Agent routing and Skills/Instructions/Workflows rows for every Aproda primitive (🟦), primitive counts, BCQuality access rule | D-7 / D-16 / D-46 |
 | `agents/*.agent.md` (all Upstream agents) | Model pins (D-22); tool lists with semantic navigation (`SShadowSdk.al-lsp-for-agents`), ADO MCP tools and the extension tools `#aldcConfiguration` / `#bcquality`, exact publisher casing | D-2 / D-22 / D-48 |
-| `agents/al-developer.agent.md` | Deploy-Run-Verify Cycle and `skill-aproda-al-doc-update` wiring | D-9 / D-14 |
-| `agents/al-conductor.agent.md` | Deploy-Run-Verify Cycle gate, `skill-aproda-al-doc-update` row (MEDIUM/HIGH), BCQuality evidence | D-9 / D-14 / D-49 |
+| `agents/al-developer.agent.md` | Deploy-Run-Verify Cycle and `aproda-al-doc-update` wiring | D-9 / D-14 |
+| `agents/al-conductor.agent.md` | Deploy-Run-Verify Cycle gate, `aproda-al-doc-update` row (MEDIUM/HIGH), BCQuality evidence | D-9 / D-14 / D-49 |
 | `agents/al-review-subagent.agent.md`, `agents/dredd.agent.md`, `agents/al-triage.agent.md` | BCQuality via `#bcquality` with documented fallback; `al-triage` offers `skill-aproda-bc-data-access` | D-49 / D-54 / D-55 |
 | `agents/al-architect.agent.md` | CANNOT block (read-only terminal/subagent allowed for context-gathering), Model Escalation Gate | D-2 / D-22 |
-| `skills/skill-al-*/SKILL.md` (former `prompts/*.prompt.md`) | Converted workflows: Aproda wiring carried over; model pins dropped, tool lists became a *Required tools* check | D-2 / D-57 |
+| `skills/al-*/SKILL.md` (former `prompts/*.prompt.md`) | Converted workflows: Aproda wiring carried over; model pins dropped, tool lists became a *Required tools* check | D-2 / D-57 |
 | `tools/aldc-validate/index.js` | Two-rung `aldc.yaml` lookup, catalog/version/inventory coherence and `agentToolCasing` rules | D-17 / D-47 |
 
 ### Personal fallback (not synced)
@@ -482,7 +482,7 @@ The layer is **not** distributed by `git subtree`. A project's `.github/` has **
 
 ## Upstream touch-points (kept minimal)
 
-We touch Upstream files in-place only where wiring or discovery requires it. The main touch-points are `copilot-instructions.md` (routing and catalog rows so Aproda primitives are visible), the Upstream agents and the converted workflow skills (Deploy-Run-Verify / `skill-aproda-al-doc-update` wiring, model pins, tool lists, BCQuality access), the catalogs (`skills/index.md`, `agents/index.md`, …), and `tools/aldc-validate`. Each is a *deliberate* merge-point — the full list with exact changes is the [Upstream edits register](decisions.aproda.md), mirrored for the syncer in `aproda-sync.json → inPlaceEdits`. Everything else is net-new `.aproda.` / `skill-aproda-*` and never conflicts.
+We touch Upstream files in-place only where wiring or discovery requires it. The main touch-points are `copilot-instructions.md` (routing and catalog rows so Aproda primitives are visible), the Upstream agents and the converted workflow skills (Deploy-Run-Verify / `aproda-al-doc-update` wiring, model pins, tool lists, BCQuality access), the catalogs (`skills/index.md`, `agents/index.md`, …), and `tools/aldc-validate`. Each is a *deliberate* merge-point — the full list with exact changes is the [Upstream edits register](decisions.aproda.md), mirrored for the syncer in `aproda-sync.json → inPlaceEdits`. Everything else is net-new `.aproda.` / `skill-aproda-*` and never conflicts.
 
 ---
 

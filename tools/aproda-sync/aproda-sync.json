@@ -93,6 +93,7 @@
     "includeGlobs": [
         "**/*.aproda.*", // every net-new Aproda file (infix convention)
         "skills/skill-aproda-*/**", // every Aproda skill folder
+        "skills/aproda-*/**", // Aproda workflow skills (D-57: workflow skills follow Upstream's unprefixed naming)
         "tools/aproda-ps-xliffsync/**" // lean XLIFF build/sync tool (D-31)
     ],
     // 2) NAMED net-new files that do NOT carry the .aproda. infix (historical /
@@ -134,7 +135,6 @@
         "instructions/al-testing.instructions.md",
         "skills/skill-testing/SKILL.md",
         "skills/skill-translate/SKILL.md",
-        "skills/skill-agent-instructions/SKILL.md", // E-009 / D-57: absorbed the al-agent.instructions workflow
         "skills/skill-estimation/SKILL.md", // E-009 / D-57: workflow reference renamed
         "tools/aldc-validate/index.js",
         "docs/copilot-reference.md" // T-14 + E-010 Wave A; ships via aldc.yaml required.catalog

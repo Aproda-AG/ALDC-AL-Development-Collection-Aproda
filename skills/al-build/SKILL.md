@@ -1,10 +1,10 @@
 ---
-name: skill-al-build
+name: al-build
 description: 'Build, package, and deploy AL extensions to Business Central environments.'
 argument-hint: "[Development|Testing|Production]"
 disable-model-invocation: true
 ---
-<!-- Converted from prompts/al-build.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
+<!-- Converted from prompts/al-build.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-build: port Upstream changes here by hand. -->
 
 # Build and Deploy AL Extension
 

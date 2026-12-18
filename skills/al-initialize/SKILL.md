@@ -1,10 +1,10 @@
 ---
-name: skill-al-initialize
+name: al-initialize
 description: 'Initialize AL development environment and workspace for Business Central.'
 argument-hint: "[ProjectName] [EnvironmentName]"
 disable-model-invocation: true
 ---
-<!-- Converted from prompts/al-initialize.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
+<!-- Converted from prompts/al-initialize.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-initialize: port Upstream changes here by hand. -->
 
 # AL Environment Initialization
 

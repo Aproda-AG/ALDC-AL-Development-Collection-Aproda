@@ -1,10 +1,10 @@
 ---
-name: skill-al-pr-prepare
+name: al-pr-prepare
 description: 'Prepare a clean, documented pull request draft for AL features or fixes with summary, testing notes, and checklist.'
 argument-hint: "[Branch] [Reviewer]"
 disable-model-invocation: true
 ---
-<!-- Converted from prompts/al-pr-prepare.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
+<!-- Converted from prompts/al-pr-prepare.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-pr-prepare: port Upstream changes here by hand. -->
 
 # AL Pull Request Preparation
 

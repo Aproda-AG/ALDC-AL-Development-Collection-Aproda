@@ -1,9 +1,9 @@
 ---
-name: skill-al-agent-test
+name: al-agent-test
 description: "Generate comprehensive test codeunits for Business Central Agent SDK integrations. Covers 6 categories: Registration, Factory, Metadata, TaskExecution, TaskIntegration, AgentSession."
 disable-model-invocation: true
 ---
-<!-- Converted from prompts/al-agent.test.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
+<!-- Converted from prompts/al-agent.test.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-agent-test: port Upstream changes here by hand. -->
 
 # Workflow: Test Agent SDK Integration
 

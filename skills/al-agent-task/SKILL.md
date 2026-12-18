@@ -1,9 +1,9 @@
 ---
-name: skill-al-agent-task
+name: al-agent-task
 description: "Generate AL code for Business Central Agent SDK task integration. Applies the patterns from skill-agent-task-patterns to produce production-ready codeunits, page extensions, and event subscribers — verified against the runtime API availability matrix."
 disable-model-invocation: true
 ---
-<!-- Converted from prompts/al-agent.task.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
+<!-- Converted from prompts/al-agent.task.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-agent-task: port Upstream changes here by hand. -->
 
 # Workflow: Generate Agent Task Integration Code
 

@@ -1,9 +1,9 @@
 ---
-name: skill-al-agent-create
+name: al-agent-create
 description: "End-to-end workflow to create a coded Business Central agent using the Agent SDK. Orchestrates the 7 phases following the official Agent Template structure. Generates all required objects by applying patterns from skill-agent-toolkit, skill-agent-task-patterns and skill-agent-instructions."
 disable-model-invocation: true
 ---
-<!-- Converted from prompts/al-agent.create.prompt.md (E-009, D-57). Upstream still ships the prompt: port Upstream changes here by hand. -->
+<!-- Converted from prompts/al-agent.create.prompt.md (E-009, D-57). Upstream ships the same workflow as skills/al-agent-create: port Upstream changes here by hand. -->
 
 # Workflow: Create Coded Agent (Agent SDK)
 

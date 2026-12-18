@@ -117,9 +117,7 @@ Rules:
 
 ## Step-by-step creation workflow
 
-> Also the user-invocable workflow `/skill-agent-instructions` — it replaces the former `al-agent.instructions` and `al-agent.build-instructions` prompts (E-009, D-57).
-
-1. **Gather inputs** from the developer (ask for any not given): agent purpose (1 sentence), pages in scope, fields to read/write, actions to invoke, decision criteria, output format, safety gates
+1. **Gather inputs**: agent purpose (1 sentence), pages in scope, fields to read/write, actions to invoke, decision criteria, output format, safety gates
 2. **Draft RESPONSIBILITY**: one sentence with domain + outcome
 3. **Draft GUIDELINES**: 3-7 rules — at least one ALWAYS, one DO NOT, one safety gate
 4. **Draft INSTRUCTIONS per task**: navigate → read+MEMORIZE → branch → execute → Reply
@@ -142,7 +140,6 @@ Rules:
 - [ ] No references to "Tell Me" (agents cannot use it)
 - [ ] Guidelines count is 3-7 (not too few, not too many)
 - [ ] Each task has numbered steps with lettered sub-steps
-- [ ] SDK mode: stored in `.resources/Instructions/InstructionsV1.txt`
 
 ## Anti-patterns
 
@@ -200,15 +197,3 @@ Load an example only when you need a concrete template:
 - When writing a minimal single-task agent, see [Simple instructions](./examples/agent-simple-instructions.txt) (credit check).
 - When building a multi-task agent with handoff and error handling, see [Advanced instructions](./examples/agent-advanced-instructions.txt) (lead qualifier).
 - If you need to look up a runtime keyword, see [Keywords reference](./references/agent-keywords-reference.md).
-
-## Skills Evidencing
-
-When this skill produced or reviewed an instruction file, end with:
-
-```
-**Skills loaded**: skill-agent-instructions
-**Patterns applied**:
-- RGI framework — Responsibilities/Guidelines/Instructions structure
-- Keywords applied: {list keywords used: Navigate to, Memorize, Reply, etc.}
-- Safety gates: {list user intervention / review points}
-```

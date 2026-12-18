@@ -102,12 +102,12 @@ and the migration notice returns. The goal is to break that loop:
 | # | Decision |
 |---|---|
 | D1 | **Flat skills, no wrapper folder.** Each workflow becomes `skills/<name>/SKILL.md` (project: `.github/skills/<name>/`). `name:` equals the folder name. |
-| D2 | **`skill-` prefix** for every converted workflow, consistent with the repo's skill naming and with `aldc-validate`'s `skill-*` discovery. |
-| D3 | **Aproda workflow → `skill-aproda-…`**, so it is picked up by the existing `skills/skill-aproda-*/**` sync glob (D-4 skill rule) with no manifest entry. |
+| D2 | **Upstream's names** (revised 2026-12-18; first draft used a `skill-` prefix): `al-spec-create`, `al-build`, … — Upstream ALDC made the same migration on 2026-11-08 (`056f9c2`) with these names. A `skill-` prefix would have produced duplicate slash commands at the next Upstream merge, and the flat-folder tombstones would have deleted Upstream's skills. |
+| D3 | **Aproda workflow → `aproda-al-doc-update`** (revised 2026-12-18), unprefixed like Upstream's workflow skills; synced through a new include glob `skills/aproda-*/**`. |
 | D4 | **Delete the prompt files** in the same release; pull-side tombstones remove them from projects. No parallel period. |
 | D5 | **Explicit invocation stays**: `disable-model-invocation: true` on every converted skill (they remain human-invoked entry points, answers Q1 for now; per-skill re-evaluation is out of scope). |
 | D6 | **Own the conversion** — do not rely on VS Code's built-in migration; its nested output in already-migrated projects is tombstoned (answers Q4). |
-| D7 | **Merge the agent-instructions workflow into `skill-agent-instructions`** (2026-12-17). `al-agent.instructions.prompt.md` and `al-agent.build-instructions.prompt.md` are **byte-identical** (same SHA-256) and only execute the framework that `skill-agent-instructions` already holds (incl. *Step-by-step creation workflow* and *Validation checklist*); that skill is already user-invocable with an `argument-hint`. Fold the prompt's unique parts (7-item input list, Designer/SDK output modes, *Skills Evidencing* block) into it; no new skill. 12 workflows → **10 new skills + 1 extended skill**. The extended skill stays model-invocable (it is knowledge *and* workflow). |
+| D7 | **`al-agent-instructions` stays a separate workflow skill** (revised 2026-12-18, as Upstream). `al-agent.instructions` and `al-agent.build-instructions` are byte-identical, so both map to it; `skill-agent-instructions` stays unchanged. |
 | D8 | **Tool preflight inside the skill** (revised 2026-12-17, replaces "bind to an agent"). A skill cannot carry a tool allow-list, so every tool-dependent workflow skill starts with a *Required tools* block: the skill lists the tools it needs, the model checks them against its available tools (incl. deferred tools via tool search) **before step 1**, and if one is missing it **tells the user which one and what it affects, then asks whether to continue degraded or stop**. This turns the silent degradation into a visible one. It is advisory, not enforced. An agent hint is added only where the guide-recommended "run under agent X" is genuinely needed. |
 
 ## Alignment with the VS Code migration guide (checked 2026-12-17)
@@ -128,20 +128,20 @@ Source: [Migrate customizations to the Copilot harness](https://code.visualstudi
 
 | Prompt (deleted) | Skill (new) | Catalog origin |
 |---|---|---|
-| `al-spec.create.prompt.md` | `skill-al-spec-create` | required |
-| `al-build.prompt.md` | `skill-al-build` | required |
-| `al-pr-prepare.prompt.md` | `skill-al-pr-prepare` | required |
-| `al-memory.create.prompt.md` | `skill-al-memory-create` | required |
-| `al-context.create.prompt.md` | `skill-al-context-create` | required |
-| `al-initialize.prompt.md` | `skill-al-initialize` | required |
-| `al-agent.create.prompt.md` | `skill-al-agent-create` | optional (BC Agents Pack) |
-| `al-agent.task.prompt.md` | `skill-al-agent-task` | optional |
-| `al-agent.instructions.prompt.md` | → merged into existing `skill-agent-instructions` (D7) | optional |
-| `al-agent.test.prompt.md` | `skill-al-agent-test` | optional |
-| `al-agent.build-instructions.prompt.md` | → merged into existing `skill-agent-instructions` (D7; identical duplicate) | optional |
-| `al-doc-update.aproda.prompt.md` | `skill-aproda-al-doc-update` | `aproda.primitives` |
+| `al-spec.create.prompt.md` | `al-spec-create` | required |
+| `al-build.prompt.md` | `al-build` | required |
+| `al-pr-prepare.prompt.md` | `al-pr-prepare` | required |
+| `al-memory.create.prompt.md` | `al-memory-create` | required |
+| `al-context.create.prompt.md` | `al-context-create` | required |
+| `al-initialize.prompt.md` | `al-initialize` | required |
+| `al-agent.create.prompt.md` | `al-agent-create` | optional (BC Agents Pack) |
+| `al-agent.task.prompt.md` | `al-agent-task` | optional |
+| `al-agent.instructions.prompt.md` | `al-agent-instructions` (D7) | optional |
+| `al-agent.test.prompt.md` | `al-agent-test` | optional |
+| `al-agent.build-instructions.prompt.md` | `al-agent-instructions` (D7; identical duplicate) | optional |
+| `al-doc-update.aproda.prompt.md` | `aproda-al-doc-update` | `aproda.primitives` |
 
-Slash commands change accordingly (`/al-spec.create` → `/skill-al-spec-create`); every
+Slash commands change accordingly (`/al-spec.create` → `/al-spec-create`); every
 `@workspace use <workflow>` reference in agents and docs is rewritten.
 
 ## Conversion rules (Phase 2)
@@ -170,19 +170,17 @@ Slash commands change accordingly (`/al-spec.create` → `/skill-al-spec-create`
 
    The table is derived from the former prompt's `tools:` list, reduced to what the body actually uses
    (generic `read`/`edit`/`search` are not listed). Former `agent:`/`model:` → dropped, noted in D-57.
-4. D7 merge: the prompt's unique sections are appended to `skill-agent-instructions/SKILL.md`; its
-   frontmatter is not given `disable-model-invocation` (it stays agent-loadable).
+4. D7: `al-agent-instructions` is converted like the others; `skill-agent-instructions` is not changed.
 5. Bodies otherwise unchanged (scope boundary).
 
 ## Catalogs and registries to update (Phase 3, per D-46)
 
 | File | Change |
 |---|---|
-| `skills/index.md` | Add a *Workflow skills* section with the 10 new skills; note on `skill-agent-instructions` that it is also the instructions workflow |
-| `skills/skill-agent-instructions/SKILL.md` | D7 merge (Upstream file → D-7 register row + `inPlaceEdits` entry) |
-| `agents/al-agent-builder.agent.md` | "Run `al-agent.instructions` workflow" → "load / run `skill-agent-instructions`" |
+| `skills/index.md` | Add a *Workflow skills* section with the 11 workflow skills |
+| `agents/al-agent-builder.agent.md` | "Run `al-agent.instructions` workflow" → "Run `al-agent-instructions` workflow" |
 | `.github/copilot-instructions.md` | Workflows table, Usage block, quick-routing names, Skills table note, header + footer counts |
-| `.github/readme.aproda.md` | Inventory: `skill-aproda-al-doc-update` replaces the prompt |
+| `.github/readme.aproda.md` | Inventory: `aproda-al-doc-update` replaces the prompt |
 | `aldc.yaml` | `required.workflows`, `optional.workflows`, `aproda.primitives.workflows` → skill paths; `required.catalog` drops `prompts/index.md`, `prompts/README.md` |
 | `tools/aproda-sync/aproda-sync.json` | `inPlaceEdits`: remove the 9 `prompts/*` rows |
 | `tools/aproda-sync/Sync-AprodaLayer.ps1` | `$staleCleanup` tombstones: 12 prompts + `prompts/index.md` + `prompts/README.md` + VS Code-migration leftovers `skills/skill-agent-instructions/{al-*}` (12 folders); remove `prompts/` only if empty |
@@ -190,7 +188,7 @@ Slash commands change accordingly (`/al-spec.create` → `/skill-al-spec-create`
 | `docs/copilot-reference.md` | Workspace Structure tree, BC Agents Pack workflow names |
 | `.github/decisions.aproda.md` | D-57; D-4/D-46 annotated; D-7 register rows for the 9 in-place-edited prompts retired |
 | `skills/skill-aproda-aldc/SKILL.md`, `skills/skill-aproda-aldc-release/SKILL.md` | Workflow = skill; catalog step |
-| `agents/*.agent.md` | `@workspace use al-…` → `/skill-al-…` |
+| `agents/*.agent.md` | `@workspace use al-…` → `/al-…` |
 | `.gitignore`, `.npmignore`, `package.json`, `collections/al-development.collection.yml`, `mkdocs.yml`, `scripts/*.js` | Path references to `prompts/` |
 | `CHANGELOG.aproda.md` | Release note incl. renamed slash commands |
 
@@ -203,15 +201,15 @@ Slash commands change accordingly (`/al-spec.create` → `/skill-al-spec-create`
 |---|---|---|
 | 0 | Backlog entry, this plan, D-57 (proposed), branch | ✅ 2026-12-17 |
 | 1 | Diff script: each prompt vs. its VS Code-migrated `SKILL.md` and vs. our converted skill; classify each workflow as tool-dependent or not (D8); evidence `E-009-evidence-run-1.md` | ✅ 2026-12-17 |
-| 2 | Convert 10 workflows + D7 merge (rules above) | ✅ 2026-12-17 — HITL review in the PR |
+| 2 | Convert 11 workflows (rules above; renamed to Upstream's names 2026-12-18) | ✅ 2026-12-17 — HITL review in the PR |
 | 3 | Catalogs and registries (table above) | ✅ 2026-12-17 — COMPLIANT, 2 known warnings |
-| 4 | Live test in a new Copilot-harness session, in a project pulled from this branch: skills visible in *Chat: Open Customizations → Skills*, invocable as slash commands, one representative run each for `/skill-al-build` and `/skill-al-spec-create` with tool activity compared to the former prompt | ⏳ open — needs a human in VS Code |
+| 4 | Live test in a new Copilot-harness session, in a project pulled from this branch: skills visible in *Chat: Open Customizations → Skills*, invocable as slash commands, one representative run each for `/al-build` and `/al-spec-create` with tool activity compared to the former prompt | ⏳ open — needs a human in VS Code |
 | 5 | Delete `prompts/`, add tombstones | Pull dry run on a copy of *Aproda DO CH PTE* and *Aproda DMS on Azure Base*: no prompts, no nested `skill-agent-instructions/al-*`, no duplicates; then release — ✅ 2026-12-17 dry run passed on both copies; release pending |
 
 ## Risks
 
-- **Upstream merge conflict:** Upstream still ships `prompts/`. Deleting them is an in-place change
-  (D-2): every future Upstream merge touching a prompt conflicts and must be ported to the skill by hand.
+- **Upstream merge conflict:** Upstream `main` made the same migration with the same names (`056f9c2`);
+  the next Upstream merge conflicts on skill content only (our Aproda edits vs. Upstream's), not on paths.
 - **Muscle memory:** slash command names change; release note + `copilot-instructions.md` must lead with the mapping.
 - **Project-own prompts:** projects may hold their own `*.prompt.md`; tombstones list exact file names only.
 - **Agent tool IDs (outside this epic, same deadline):** the guide warns that Local tool IDs may not have
