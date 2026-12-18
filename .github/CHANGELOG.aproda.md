@@ -11,6 +11,7 @@
 - **Prompt files replaced by workflow skills (E-009, D-57).** Copilot-harness sessions do not load `*.prompt.md`, and the Local harness that does is removed in February 2027. The 12 prompts became 10 flat skills under `skills/` plus `skill-agent-instructions`, which absorbed the two identical agent-instructions prompts. Every workflow skill sets `disable-model-invocation: true` (only you start it). Each one that depends on specific tools first checks they are available and tells you if one is missing. Model pins are dropped.
 - **Pull cleanup.** The pull removes the old `prompts/*.prompt.md`, `prompts/index.md`, `prompts/README.md`, and the output of VS Code's built-in migration (`skills/skill-agent-instructions/al-*/`, flat `skills/al-*/`). Only exact names are removed; project-own prompts and skills stay.
 - **Catalogs:** `skills/index.md` gains a *Workflow Skills* section; entrypoint Workflows table, routing and counts, `docs/copilot-reference.md`, agents, `readme.aproda.md`, onboarding and the `.gitignore` block updated. `aldc-validate` reports any remaining prompt file.
+- **`deploy-run-verify.config.jsonc` is git-ignored (D-8 addendum).** It holds user- and machine-specific paths. If your project already tracks it, run once: `git rm --cached <path>/deploy-run-verify.config.jsonc` and commit.
 
 ## 1.2.0_aproda.19
 

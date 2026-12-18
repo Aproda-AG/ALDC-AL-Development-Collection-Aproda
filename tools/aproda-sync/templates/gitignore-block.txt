@@ -5,6 +5,7 @@
 **/PowerShell/_temp/
 **/PowerShell/_runner/
 **/.aproda/translation/.cache/
+deploy-run-verify.config.jsonc
 
 /.github/aldc.yaml
 /aldc.yaml
